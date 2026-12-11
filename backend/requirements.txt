@@ -11,7 +11,7 @@ python-dotenv>=1.2.2
 # ===========================================
 sqlalchemy[asyncio]>=2.1.8
 asyncpg>=0.32.0
-alembic>=1.19.1
+alembic>=1.20.1
 psycopg2-binary>=2.9.12  # For alembic sync operations
 
 # ===========================================

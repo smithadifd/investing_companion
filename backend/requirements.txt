@@ -1,8 +1,8 @@
 # ===========================================
 # Core Framework
 # ===========================================
-fastapi>=0.143.0
-uvicorn[standard]>=0.51.0
+fastapi>=0.168.0
+uvicorn[standard]>=0.56.0
 python-multipart>=0.0.34
 python-dotenv>=1.2.2
 
@@ -73,5 +73,5 @@ pytest>=8.0.0
 pytest-asyncio>=1.4.0
 pytest-cov>=7.1.0
 httpx>=0.28.1  # For TestClient
-ruff==0.17.6  # Linting; pinned + paired with backend/ruff.toml so local == CI
-mypy>=1.8.0  # Type checking
+ruff==0.17.7  # Linting; pinned + paired with backend/ruff.toml so local == CI
+mypy>=2.4.1  # Type checking

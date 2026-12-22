@@ -68,6 +68,7 @@ import type {
   RatioUpdate,
   RegistrationStatus,
   SchwabConnectResponse,
+  SymbolWatchlistItem,
   SchwabStatus,
   SessionInfo,
   TechnicalIndicators,
@@ -483,6 +484,15 @@ class ApiClient {
   async getWatchlist(id: number, includeQuotes = true): Promise<Watchlist> {
     return this.fetch<Watchlist>(
       `/watchlists/${id}?include_quotes=${includeQuotes}`
+    );
+  }
+
+  /**
+   * Every watchlist item for one symbol, across the user's watchlists
+   */
+  async getWatchlistItemsForSymbol(symbol: string): Promise<SymbolWatchlistItem[]> {
+    return this.fetch<SymbolWatchlistItem[]>(
+      `/watchlists/by-symbol/${encodeURIComponent(symbol)}`
     );
   }
 

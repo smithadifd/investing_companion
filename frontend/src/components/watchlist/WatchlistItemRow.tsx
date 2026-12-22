@@ -11,14 +11,24 @@ interface WatchlistItemRowProps {
   item: WatchlistItem;
   onEdit: () => void;
   onRemove: () => void;
+  /** Opens the read-only thesis/zones view (the phone row's thesis line). */
+  onShowDetails: () => void;
 }
+
+// Columns in the watchlist table; the phone summary row spans all of them
+const TABLE_COLUMNS = 6;
 
 function parseNumber(value: number | string | null | undefined): number {
   if (value === null || value === undefined) return 0;
   return typeof value === 'string' ? parseFloat(value) : value;
 }
 
-export function WatchlistItemRow({ item, onEdit, onRemove }: WatchlistItemRowProps) {
+export function WatchlistItemRow({
+  item,
+  onEdit,
+  onRemove,
+  onShowDetails,
+}: WatchlistItemRowProps) {
   const quote = item.quote;
   const changePercent = quote ? parseNumber(quote.change_percent) : 0;
   const isBigMove = Math.abs(changePercent) >= 3;
@@ -31,8 +41,12 @@ export function WatchlistItemRow({ item, onEdit, onRemove }: WatchlistItemRowPro
       : 'bg-red-500/5'
     : '';
 
+  const zones = item.zone_statuses ?? [];
+  const thesis = item.thesis?.trim();
+
   return (
-    <tr className={`border-b border-neutral-200 dark:border-neutral-700 last:border-0 hover:bg-neutral-50 dark:hover:bg-neutral-700/50 transition-colors group ${rowBgClass}`}>
+    <>
+    <tr className={`border-b-0 sm:border-b border-neutral-200 dark:border-neutral-700 sm:[&:nth-last-child(2)]:border-b-0 hover:bg-neutral-50 dark:hover:bg-neutral-700/50 transition-colors group ${rowBgClass}`}>
       <td className="p-4">
         <Link
           href={`/equity/${item.equity.symbol}`}
@@ -103,7 +117,7 @@ export function WatchlistItemRow({ item, onEdit, onRemove }: WatchlistItemRowPro
         )}
       </td>
       <td className="p-4">
-        <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="flex items-center justify-end gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
           <button
             onClick={onEdit}
             className="p-1.5 text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-50 hover:bg-neutral-100 dark:hover:bg-neutral-700 rounded transition-colors"
@@ -121,5 +135,32 @@ export function WatchlistItemRow({ item, onEdit, onRemove }: WatchlistItemRowPro
         </div>
       </td>
     </tr>
+    {/* Phone only: zone chips and one line of thesis under the row; the
+        target/notes cells that carry them on wider screens are hidden here. */}
+    <tr
+      data-testid="watchlist-row-phone-summary"
+      className={`sm:hidden border-b border-neutral-200 dark:border-neutral-700 last:border-0 ${rowBgClass}`}
+    >
+      <td colSpan={TABLE_COLUMNS} className="px-4 pb-3 pt-0">
+        {/* Keep phone content inside the scrollport: page gutters + cell padding + borders. */}
+        <div className="sticky left-0 w-full max-w-[calc(100vw-4rem-2px)]">
+          {zones.length > 0 && (
+            <div className="mb-1">
+              <ZoneStatusChips zones={zones} />
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={onShowDetails}
+            className="block w-full min-h-10 text-left text-sm text-neutral-600 dark:text-neutral-400"
+          >
+            <span className="line-clamp-1" data-testid="watchlist-row-thesis-line">
+              {thesis || 'No thesis yet. Tap to see details, then Edit to add one.'}
+            </span>
+          </button>
+        </div>
+      </td>
+    </tr>
+    </>
   );
 }

@@ -16,6 +16,7 @@ from app.schemas.watchlist import (
     AllWatchlistMovers,
     EntryZone,
     MoverItem,
+    SymbolWatchlistItem,
     WatchlistCreate,
     WatchlistExport,
     WatchlistExportItem,
@@ -155,6 +156,36 @@ class WatchlistService:
             created_at=watchlist.created_at,
             updated_at=watchlist.updated_at,
         )
+
+    async def items_for_symbol(self, symbol: str) -> list[SymbolWatchlistItem]:
+        """Every item for ``symbol`` across the caller's watchlists (read-only).
+
+        One quote is fetched for the symbol and shared by every item, so the
+        zone statuses agree across lists. A symbol on no watchlist (or one the
+        app has never seen) returns an empty list.
+        """
+        stmt = (
+            select(WatchlistItem, Watchlist.name)
+            .join(Watchlist, Watchlist.id == WatchlistItem.watchlist_id)
+            .join(Equity, Equity.id == WatchlistItem.equity_id)
+            .options(selectinload(WatchlistItem.equity))
+            .where(Equity.symbol == symbol.strip().upper())
+            .order_by(Watchlist.is_default.desc(), Watchlist.name, WatchlistItem.id)
+        )
+        rows = (await self.db.execute(self._scope(stmt))).all()
+        if not rows:
+            return []
+
+        quote = await self.equity_service.get_quote(rows[0][0].equity.symbol)
+        return [
+            SymbolWatchlistItem.model_validate(
+                {
+                    **_item_response(item, item.equity, quote).model_dump(),
+                    "watchlist_name": watchlist_name,
+                }
+            )
+            for item, watchlist_name in rows
+        ]
 
     async def create_watchlist(self, data: WatchlistCreate) -> WatchlistResponse:
         """Create a new watchlist."""

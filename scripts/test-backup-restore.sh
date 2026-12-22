@@ -68,7 +68,7 @@ show() {
 
 assert_contains() {
     local desc="$1" haystack="$2" needle="$3"
-    if grep -qF -- "$needle" <<< "$haystack"; then
+    if [[ "$haystack" == *"$needle"* ]]; then
         check "$desc" 0
     else
         check "$desc" 1
@@ -79,7 +79,7 @@ assert_contains() {
 
 assert_not_contains() {
     local desc="$1" haystack="$2" needle="$3"
-    if grep -qF -- "$needle" <<< "$haystack"; then
+    if [[ "$haystack" == *"$needle"* ]]; then
         check "$desc" 1
         echo "    did not expect: $needle"
         show "$haystack"
@@ -345,7 +345,35 @@ expect_failed_backup() {
     assert_not_contains "retention did not run" "$OUT" "Cleaning up backups"
 }
 
+# Check rejection as well as acceptance, isolating deliberate assertion failures
+# with local counters so a broken matcher cannot silently pass the safety tests.
+# shellcheck disable=SC2329  # invoked through status_of
+matcher_result() {
+    local expected_failures="$1" PASS=0 FAIL=0
+    shift
+    "$@" > "$WORKDIR/matcher-result.log"
+    [ "$FAIL" -eq "$expected_failures" ]
+}
+
 echo "=== test-backup-restore.sh ==="
+echo ""
+
+echo "-- assertions: literal, contiguous multiline substrings --"
+MATCH_HAYSTACK=$'prefix\n[database]*\nstaging\nsuffix'
+MATCH_NEEDLE=$'[database]*\nstaging'
+MATCH_SEPARATED=$'[database]*\ngap\nstaging'
+check "contains accepts literal multiline substring" \
+    "$(status_of matcher_result 0 assert_contains fixture "$MATCH_HAYSTACK" "$MATCH_NEEDLE")"
+check "contains rejects noncontiguous multiline text" \
+    "$(status_of matcher_result 1 assert_contains fixture "$MATCH_SEPARATED" "$MATCH_NEEDLE")"
+check "contains rejects absent text" \
+    "$(status_of matcher_result 1 assert_contains fixture "$MATCH_HAYSTACK" missing)"
+check "not-contains rejects literal multiline substring" \
+    "$(status_of matcher_result 1 assert_not_contains fixture "$MATCH_HAYSTACK" "$MATCH_NEEDLE")"
+check "not-contains accepts noncontiguous multiline text" \
+    "$(status_of matcher_result 0 assert_not_contains fixture "$MATCH_SEPARATED" "$MATCH_NEEDLE")"
+check "not-contains accepts absent text" \
+    "$(status_of matcher_result 0 assert_not_contains fixture "$MATCH_HAYSTACK" missing)"
 echo ""
 
 # --- Backup ------------------------------------------------------------------

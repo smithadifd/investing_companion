@@ -19,6 +19,7 @@ import { WatchlistItemRow } from '@/components/watchlist/WatchlistItemRow';
 import { AddEquityModal } from '@/components/watchlist/AddEquityModal';
 import { EditWatchlistModal } from '@/components/watchlist/EditWatchlistModal';
 import { EditItemModal } from '@/components/watchlist/EditItemModal';
+import { WatchlistItemDetailModal } from '@/components/watchlist/WatchlistItemDetailModal';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { SortableHeader, type SortConfig } from '@/components/ui/SortableHeader';
 import type { WatchlistItem } from '@/lib/api/types';
@@ -37,6 +38,7 @@ export default function WatchlistDetailPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingItem, setEditingItem] = useState<WatchlistItem | null>(null);
+  const [detailItem, setDetailItem] = useState<WatchlistItem | null>(null);
   const [removingItem, setRemovingItem] = useState<WatchlistItem | null>(null);
   const [sortConfig, setSortConfig] = useState<SortConfig<SortKey>>({
     key: 'change',
@@ -308,6 +310,7 @@ export default function WatchlistDetailPage() {
                       item={item}
                       onEdit={() => setEditingItem(item)}
                       onRemove={() => setRemovingItem(item)}
+                      onShowDetails={() => setDetailItem(item)}
                     />
                   ))}
                 </tbody>
@@ -329,6 +332,17 @@ export default function WatchlistDetailPage() {
         <EditWatchlistModal
           watchlist={watchlist}
           onClose={() => setShowEditModal(false)}
+        />
+      )}
+
+      {detailItem && (
+        <WatchlistItemDetailModal
+          item={detailItem}
+          onClose={() => setDetailItem(null)}
+          onEdit={() => {
+            setEditingItem(detailItem);
+            setDetailItem(null);
+          }}
         />
       )}
 

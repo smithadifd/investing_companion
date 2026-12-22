@@ -7,8 +7,11 @@ Creates:
 - 2 watchlists (Tech Giants, Growth Picks) with items
 - Synthetic trades for a realistic portfolio
 - Sample alerts (some triggered, some active)
+- A thesis and entry zones on a few named watchlist items (demo mode only)
 
-Idempotent — skips creation if demo user already exists.
+Idempotent — skips creation if demo user already exists. The thesis enrichment
+runs on every seed, so a database seeded before it existed gains the values too;
+it only ever fills empty fields.
 
 Usage:
     cd backend
@@ -21,7 +24,9 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
+from app.core.demo import is_demo_mode
 from app.db.session import AsyncSessionLocal
+from app.db.models.equity import Equity
 from app.db.models.user import User
 from app.db.models.trade import Trade, TradeType
 from app.db.models.watchlist import Watchlist, WatchlistItem
@@ -31,6 +36,46 @@ from app.services.equity import EquityService
 
 DEMO_EMAIL = "demo@example.com"
 DEMO_PASSWORD = "demo1234!"
+
+# Synthetic theses and entry zones for the public demo, keyed by the
+# (watchlist name, symbol) of items seed_watchlists creates. Illustrative
+# text only; the zone statuses are computed live from the current quote.
+DEMO_THESES: dict[tuple[str, str], dict] = {
+    ("Tech Giants", "AAPL"): {
+        "thesis": (
+            "Services keep growing faster than hardware, which holds margins up "
+            "while unit sales stay flat. Buy pullbacks into the zones rather than "
+            "chase strength. The thesis breaks if services growth drops below "
+            "hardware growth for two quarters in a row."
+        ),
+        "entry_zones": [
+            {"tier": "Starter", "low": "215", "high": "230"},
+            {"tier": "Add", "low": None, "high": "200"},
+        ],
+    },
+    ("Tech Giants", "NVDA"): {
+        "thesis": (
+            "Data-centre demand outruns supply through the next product cycle. "
+            "Size small: the stock moves on every supply-chain headline. The "
+            "thesis breaks if hyperscaler capex guidance is cut."
+        ),
+        "entry_zones": [
+            {"tier": "Half starter", "low": "150", "high": "165"},
+            {"tier": "Aggressive", "low": None, "high": "130"},
+        ],
+    },
+    ("Growth Picks", "CRWD"): {
+        "thesis": (
+            "Platform consolidation: customers add modules faster than they "
+            "churn. Wait for an entry zone after earnings volatility. The thesis "
+            "breaks if net new ARR shrinks year over year."
+        ),
+        "entry_zones": [
+            {"tier": "Starter", "low": "380", "high": "410"},
+            {"tier": "Add", "low": None, "high": "340"},
+        ],
+    },
+}
 
 
 async def ensure_equity(db, symbol: str, name: str) -> int:
@@ -122,6 +167,57 @@ async def seed_watchlists(db, user_id: int) -> None:
     print(f"Created 2 watchlists ({len(tech_tickers)} + {len(growth_tickers)} items)")
 
 
+def _is_empty(value) -> bool:
+    """True for a field nobody has filled: None, blank text or an empty list."""
+    if value is None:
+        return True
+    if isinstance(value, str):
+        return not value.strip()
+    if isinstance(value, list):
+        return len(value) == 0
+    return False
+
+
+async def enrich_demo_theses(db) -> int:
+    """Fill a thesis and entry zones on the named demo items where they are empty.
+
+    Demo-only and idempotent. Outside demo mode it does nothing. In demo mode it
+    touches only the synthetic (unowned) items named in DEMO_THESES, writes a
+    field only when that field is empty, and never overwrites an existing
+    value. It runs on every seed because seed_watchlists skips entirely once any
+    watchlist exists, so an already-seeded demo database would otherwise never
+    gain these values. Returns the number of fields written.
+    """
+    if not is_demo_mode():
+        print("Not in demo mode, skipping thesis enrichment")
+        return 0
+
+    written = 0
+    for (watchlist_name, symbol), values in DEMO_THESES.items():
+        stmt = (
+            select(WatchlistItem)
+            .join(Watchlist, Watchlist.id == WatchlistItem.watchlist_id)
+            .join(Equity, Equity.id == WatchlistItem.equity_id)
+            .where(
+                Watchlist.name == watchlist_name,
+                Watchlist.user_id.is_(None),
+                Equity.symbol == symbol,
+            )
+        )
+        for item in (await db.execute(stmt)).scalars().all():
+            if _is_empty(item.thesis):
+                item.thesis = values["thesis"]
+                written += 1
+            if _is_empty(item.entry_zones):
+                item.entry_zones = [dict(zone) for zone in values["entry_zones"]]
+                written += 1
+
+    if written:
+        await db.commit()
+    print(f"Thesis enrichment: {written} field(s) filled")
+    return written
+
+
 async def seed_trades(db, user_id: int) -> None:
     """Create synthetic trades for a realistic portfolio."""
     result = await db.execute(select(Trade).where(Trade.user_id == user_id).limit(1))
@@ -202,6 +298,7 @@ async def main():
     async with AsyncSessionLocal() as db:
         user = await seed_demo_user(db)
         await seed_watchlists(db, user.id)
+        await enrich_demo_theses(db)
         await seed_trades(db, user.id)
         await seed_alerts(db, user.id)
 

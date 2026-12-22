@@ -10,6 +10,7 @@ from app.db.session import get_db
 from app.schemas.common import DataResponse, ResponseMeta
 from app.schemas.watchlist import (
     AllWatchlistMovers,
+    SymbolWatchlistItem,
     WatchlistCreate,
     WatchlistExport,
     WatchlistImport,
@@ -46,6 +47,26 @@ async def get_all_movers(
     service = WatchlistService(db, current_user.id)
     movers = await service.get_all_movers(limit)
     return DataResponse(data=movers, meta=ResponseMeta.now())
+
+
+@router.get(
+    "/by-symbol/{symbol}",
+    response_model=DataResponse[list[SymbolWatchlistItem]],
+)
+async def list_items_for_symbol(
+    symbol: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> DataResponse[list[SymbolWatchlistItem]]:
+    """Every watchlist item for a symbol across the caller's watchlists.
+
+    Read-only, for the equity page's thesis panel. Session auth only: the route
+    is deliberately absent from the API-token allow-list, so a token gets 403.
+    Registered before ``/{watchlist_id}`` routes so the literal segment wins.
+    """
+    service = WatchlistService(db, current_user.id)
+    items = await service.items_for_symbol(symbol)
+    return DataResponse(data=items, meta=ResponseMeta.now())
 
 
 @router.post("", response_model=DataResponse[WatchlistResponse], status_code=201)

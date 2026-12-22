@@ -87,6 +87,7 @@ export function useUpdateWatchlist() {
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: ['watchlists'] });
       queryClient.invalidateQueries({ queryKey: ['watchlist', id] });
+      queryClient.invalidateQueries({ queryKey: [SYMBOL_ITEMS_KEY] });
     },
   });
 }
@@ -101,6 +102,7 @@ export function useDeleteWatchlist() {
     mutationFn: (id: number) => api.deleteWatchlist(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['watchlists'] });
+      queryClient.invalidateQueries({ queryKey: [SYMBOL_ITEMS_KEY] });
     },
   });
 }
@@ -193,6 +195,7 @@ export function useImportWatchlist() {
     mutationFn: (data: WatchlistImport) => api.importWatchlist(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['watchlists'] });
+      queryClient.invalidateQueries({ queryKey: [SYMBOL_ITEMS_KEY] });
     },
   });
 }

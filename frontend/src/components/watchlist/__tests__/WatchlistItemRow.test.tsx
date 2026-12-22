@@ -51,6 +51,18 @@ describe('WatchlistItemRow at a narrow width', () => {
     expect(line).toHaveClass('line-clamp-1');
   });
 
+  it('bounds the thesis and chips to the visible phone table width', () => {
+    renderRow(makeItem());
+
+    const phone = screen.getByTestId('watchlist-row-phone-summary');
+    const content = within(phone).getByTestId('watchlist-row-thesis-line')
+      .closest('button')?.parentElement;
+    // Account for page gutters, cell padding and the card's two border pixels.
+    expect(content).toHaveClass('sticky', 'left-0', 'w-full', 'max-w-[calc(100vw-4rem-2px)]');
+    expect(content).toContainElement(within(phone).getByText('Starter'));
+    expect(content).toContainElement(within(phone).getByText('Add'));
+  });
+
   it('keeps the wide-screen target cell hidden on a phone', () => {
     renderRow(makeItem());
 

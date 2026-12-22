@@ -142,20 +142,23 @@ export function WatchlistItemRow({
       className={`sm:hidden border-b border-neutral-200 dark:border-neutral-700 last:border-0 ${rowBgClass}`}
     >
       <td colSpan={TABLE_COLUMNS} className="px-4 pb-3 pt-0">
-        {zones.length > 0 && (
-          <div className="mb-1">
-            <ZoneStatusChips zones={zones} />
-          </div>
-        )}
-        <button
-          type="button"
-          onClick={onShowDetails}
-          className="block w-full min-h-10 text-left text-sm text-neutral-600 dark:text-neutral-400"
-        >
-          <span className="line-clamp-1" data-testid="watchlist-row-thesis-line">
-            {thesis || 'No thesis yet. Tap to see details, then Edit to add one.'}
-          </span>
-        </button>
+        {/* Keep phone content inside the scrollport: page gutters + cell padding + borders. */}
+        <div className="sticky left-0 w-full max-w-[calc(100vw-4rem-2px)]">
+          {zones.length > 0 && (
+            <div className="mb-1">
+              <ZoneStatusChips zones={zones} />
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={onShowDetails}
+            className="block w-full min-h-10 text-left text-sm text-neutral-600 dark:text-neutral-400"
+          >
+            <span className="line-clamp-1" data-testid="watchlist-row-thesis-line">
+              {thesis || 'No thesis yet. Tap to see details, then Edit to add one.'}
+            </span>
+          </button>
+        </div>
       </td>
     </tr>
     </>

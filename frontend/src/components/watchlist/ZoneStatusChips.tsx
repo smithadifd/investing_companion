@@ -3,7 +3,7 @@
 import type { EntryZoneStatus, ZoneStatusValue } from '@/lib/api/types';
 import { formatCurrency } from '@/lib/utils/format';
 
-const STATUS_STYLES: Record<ZoneStatusValue, string> = {
+export const ZONE_STATUS_STYLES: Record<ZoneStatusValue, string> = {
   in_zone:
     'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400',
   approaching:
@@ -24,7 +24,7 @@ const STATUS_LABELS: Record<ZoneStatusValue, string> = {
   unknown: '?',
 };
 
-function bandLabel(zone: EntryZoneStatus): string {
+export function bandLabel(zone: EntryZoneStatus): string {
   if (zone.low !== null && zone.high !== null) {
     return `${formatCurrency(zone.low)}–${formatCurrency(zone.high)}`;
   }
@@ -46,7 +46,7 @@ export function ZoneStatusChips({ zones }: { zones: EntryZoneStatus[] }) {
         <span
           key={zone.tier}
           title={`${zone.tier}: ${bandLabel(zone)}`}
-          className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-full whitespace-nowrap ${STATUS_STYLES[zone.status]}`}
+          className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-full whitespace-nowrap ${ZONE_STATUS_STYLES[zone.status]}`}
         >
           <span className="font-medium">{zone.tier}</span>
           <span className="opacity-75">{STATUS_LABELS[zone.status]}</span>

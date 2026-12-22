@@ -1,0 +1,293 @@
+{
+  "schema_version": "1.8",
+  "advisor_actions_version": "1.6",
+  "generated_at": "2026-01-15T14:30:00Z",
+  "positions": [
+    {
+      "symbol": "SMPLA",
+      "name": "Sample Alpha Corp",
+      "account": "Sample Taxable",
+      "quantity": "40",
+      "avg_cost_basis": "50.00",
+      "current_price": "62.50",
+      "current_value": "2500.00",
+      "unrealized_pnl": "500.00",
+      "unrealized_pnl_percent": "25.00",
+      "realized_pnl": "0"
+    },
+    {
+      "symbol": "SMPLB",
+      "name": "Sample Beta Inc",
+      "account": null,
+      "quantity": "10",
+      "avg_cost_basis": "120.00",
+      "current_price": null,
+      "current_value": null,
+      "unrealized_pnl": null,
+      "unrealized_pnl_percent": null,
+      "realized_pnl": "35.00"
+    }
+  ],
+  "portfolio_value": "2500.00",
+  "total_invested": "3200.00",
+  "exposures": [
+    {
+      "theme": "Sample Theme",
+      "symbols": [
+        "SMPLA",
+        "SMPLB"
+      ],
+      "value": "2500.00",
+      "percent_of_portfolio": "100.0"
+    },
+    {
+      "theme": "Unpriced Theme",
+      "symbols": [
+        "SMPLB"
+      ],
+      "value": null,
+      "percent_of_portfolio": null
+    }
+  ],
+  "catalyst_exposures": [
+    {
+      "catalyst": "sample catalyst",
+      "symbols": [
+        "SMPLA"
+      ],
+      "value": "2500.00",
+      "percent_of_portfolio": "100.0",
+      "position_count": 1
+    },
+    {
+      "catalyst": "unpriced catalyst",
+      "symbols": [
+        "SMPLB"
+      ],
+      "value": null,
+      "percent_of_portfolio": null,
+      "position_count": 1
+    }
+  ],
+  "active_alerts": [
+    {
+      "id": 101,
+      "name": "SMPLA entry: < $60",
+      "symbol": "SMPLA",
+      "condition_type": "below",
+      "threshold_value": "60.00",
+      "comparison_period": null,
+      "last_checked_value": "61.20",
+      "last_checked_at": "2026-01-15T14:25:00Z",
+      "distance_percent": "-1.96",
+      "status": "approaching",
+      "last_triggered_at": null,
+      "notes": "First rung"
+    },
+    {
+      "id": 102,
+      "name": "SMPLB 5% drop",
+      "symbol": "SMPLB",
+      "condition_type": "percent_down",
+      "threshold_value": "5",
+      "comparison_period": "1d",
+      "last_checked_value": null,
+      "last_checked_at": null,
+      "distance_percent": null,
+      "status": "armed",
+      "last_triggered_at": null,
+      "notes": null
+    },
+    {
+      "id": 103,
+      "name": "SMPLA breakout > $70",
+      "symbol": "SMPLA",
+      "condition_type": "above",
+      "threshold_value": "70.00",
+      "comparison_period": null,
+      "last_checked_value": "61.20",
+      "last_checked_at": "2026-01-15T14:25:00Z",
+      "distance_percent": "14.38",
+      "status": "triggered_recently",
+      "last_triggered_at": "2026-01-14T15:00:00Z",
+      "notes": null
+    }
+  ],
+  "recent_triggers": [
+    {
+      "alert_id": 103,
+      "alert_name": "SMPLA breakout > $70",
+      "symbol": "SMPLA",
+      "triggered_at": "2026-01-14T15:00:00Z",
+      "triggered_value": "70.40",
+      "threshold_value": "70.00"
+    }
+  ],
+  "watchlist_targets": [
+    {
+      "id": 201,
+      "symbol": "SMPLA",
+      "watchlist": "Sample Theme",
+      "target_price": "75.00",
+      "latest_close": "62.00",
+      "latest_close_at": "2026-01-14T21:00:00Z",
+      "percent_to_target": "21.0",
+      "entry_zones": [
+        {
+          "tier": "Starter",
+          "low": "58",
+          "high": "60",
+          "status": "approaching",
+          "distance_percent": "-3.2"
+        },
+        {
+          "tier": "Aggressive",
+          "low": null,
+          "high": "52",
+          "status": "above",
+          "distance_percent": "-16.1"
+        },
+        {
+          "tier": "Breakout",
+          "low": "70",
+          "high": null,
+          "status": "below",
+          "distance_percent": null
+        }
+      ],
+      "thesis": "Made-up thesis: sample demand recovers by mid-year."
+    },
+    {
+      "id": 202,
+      "symbol": "SMPLC",
+      "watchlist": "Sample Theme",
+      "target_price": null,
+      "latest_close": null,
+      "latest_close_at": null,
+      "percent_to_target": null,
+      "entry_zones": [
+        {
+          "tier": "Add",
+          "low": "10",
+          "high": "12",
+          "status": "unknown",
+          "distance_percent": null
+        }
+      ],
+      "thesis": null
+    }
+  ],
+  "watchlist_theses": [
+    {
+      "id": 203,
+      "symbol": "SMPLD",
+      "watchlist": "Sample Ideas",
+      "thesis": "Made-up thesis with no target or zones yet."
+    },
+    {
+      "id": 201,
+      "symbol": "SMPLA",
+      "watchlist": "Sample Theme",
+      "thesis": "Made-up thesis: sample demand recovers by mid-year."
+    }
+  ],
+  "upcoming_events": [
+    {
+      "title": "SMPLA earnings",
+      "event_type": "earnings",
+      "event_date": "2026-01-20",
+      "event_time": "16:05:00",
+      "importance": "high",
+      "symbol": "SMPLA",
+      "days_away": 5
+    },
+    {
+      "title": "Sample CPI release",
+      "event_type": "cpi",
+      "event_date": "2026-01-22",
+      "event_time": null,
+      "importance": "medium",
+      "symbol": null,
+      "days_away": 7
+    }
+  ],
+  "trade_summary": {
+    "total_trades": 4,
+    "win_rate": "50.0",
+    "profit_factor": null,
+    "total_realized_pnl": "35.00",
+    "total_unrealized_pnl": "500.00"
+  },
+  "triggers": [
+    {
+      "id": 301,
+      "name": "Sample add on dip",
+      "rule": "SMPLA closes below 60",
+      "action": "Add 10 shares",
+      "tier": "starter",
+      "status": "active",
+      "signal": "approaching",
+      "linked_alert_ids": [
+        101
+      ],
+      "executed_at": null
+    },
+    {
+      "id": 302,
+      "name": "Sample trim",
+      "rule": "SMPLA trades above 70",
+      "action": "Trim a third",
+      "tier": null,
+      "status": "executed",
+      "signal": null,
+      "linked_alert_ids": [
+        103
+      ],
+      "executed_at": "2026-01-14T16:00:00Z"
+    },
+    {
+      "id": 303,
+      "name": "Sample idea nobody watches",
+      "rule": "SMPLD reports a profit",
+      "action": "Open a starter",
+      "tier": null,
+      "status": "active",
+      "signal": "unwatched",
+      "linked_alert_ids": [],
+      "executed_at": null
+    }
+  ],
+  "recent_handoffs": [
+    {
+      "received_at": "2026-01-13T18:00:00Z",
+      "source": "sample_advisor",
+      "summary": "Sample block: one alert, one note",
+      "applied_count": 2,
+      "skipped_count": 1,
+      "flagged_count": 0
+    }
+  ],
+  "lessons": [
+    {
+      "symbol": "SMPLB",
+      "thesis_outcome": "partial",
+      "lesson": "Made-up lesson: sized too big before earnings.",
+      "tags": [
+        "sizing",
+        "earnings"
+      ],
+      "recorded_at": "2026-01-10T12:00:00Z"
+    },
+    {
+      "symbol": "SMPLA",
+      "thesis_outcome": "unclear",
+      "lesson": "Made-up lesson without tags.",
+      "tags": [],
+      "recorded_at": "2026-01-05T12:00:00Z"
+    }
+  ],
+  "unsupported_features": [
+    "percent_from_high_on_ratios",
+    "options_data"
+  ]
+}

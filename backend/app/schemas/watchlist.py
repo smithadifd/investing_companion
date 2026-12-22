@@ -160,6 +160,15 @@ class WatchlistItemResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class SymbolWatchlistItem(WatchlistItemResponse):
+    """A watchlist item for one symbol, with the name of the list that holds it.
+
+    Read side of the equity page: one row per watchlist holding the symbol.
+    """
+
+    watchlist_name: str
+
+
 class WatchlistBase(BaseModel):
     """Base fields for watchlists."""
 

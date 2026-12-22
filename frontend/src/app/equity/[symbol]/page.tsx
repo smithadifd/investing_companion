@@ -13,6 +13,7 @@ import { PeriodSelector } from '@/components/equity/PeriodSelector';
 import { TechnicalSummaryCard } from '@/components/equity/TechnicalSummaryCard';
 import { PeerComparison } from '@/components/equity/PeerComparison';
 import { AddToWatchlistButton } from '@/components/watchlist/AddToWatchlistButton';
+import { WatchlistThesisPanel } from '@/components/equity/WatchlistThesisPanel';
 import { AIAnalysisPanel } from '@/components/ai/AIAnalysisPanel';
 import { EquityEvents } from '@/components/equity/EquityEvents';
 import { EquityNews } from '@/components/news/EquityNews';
@@ -116,6 +117,9 @@ export default function EquityPage() {
             <AddToWatchlistButton symbol={symbol} />
           </div>
         </div>
+
+        {/* Why this name is watched: thesis, zones, target and lessons */}
+        <WatchlistThesisPanel symbol={symbol} />
 
         {/* Tab navigation */}
         <div className="flex flex-wrap gap-2 mb-4">

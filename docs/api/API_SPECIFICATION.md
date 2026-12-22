@@ -152,6 +152,7 @@ Response:
 | GET | `/watchlists` | List all watchlists |
 | POST | `/watchlists` | Create watchlist |
 | GET | `/watchlists/{id}` | Get watchlist with items |
+| GET | `/watchlists/by-symbol/{symbol}` | Items for one symbol across the caller's watchlists, each with its list name (session auth only; not open to API tokens) |
 | PUT | `/watchlists/{id}` | Update watchlist |
 | DELETE | `/watchlists/{id}` | Delete watchlist |
 | POST | `/watchlists/{id}/items` | Add item to watchlist |

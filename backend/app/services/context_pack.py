@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -33,6 +33,7 @@ from app.schemas.context_pack import (
     PackTradeSummary,
     PackTrigger,
     PackWatchlistItem,
+    PackWatchlistThesis,
 )
 from app.services.economic_event import EconomicEventService
 from app.services.entry_zones import build_zone_statuses, parse_zones
@@ -101,6 +102,7 @@ class ContextPackService:
         alerts = await self.active_alerts(user_id)
         triggers = await self._recent_triggers(user_id)
         targets = await self.watchlist_targets(user_id)
+        theses = await self.watchlist_theses(user_id)
         events = await self._upcoming_events(user_id)
         handoffs = [
             PackHandoff(
@@ -111,7 +113,7 @@ class ContextPackService:
                 skipped_count=r.skipped_count,
                 flagged_count=r.flagged_count,
             )
-            for r in await self.handoff_service.recent(limit=5)
+            for r in await self.handoff_service.recent(user_id, limit=5)
         ]
         lessons = [
             PackLesson(
@@ -123,8 +125,13 @@ class ContextPackService:
             )
             for les in await self.lesson_service.recent_lessons(user_id, limit=20)
         ]
+        playbook_triggers = await TriggerService(self.db, user_id).list_triggers()
+        own_alert_ids = await self._owned_alert_ids(
+            {a.id for t in playbook_triggers for a in t.alerts}, user_id
+        )
         playbook = [
             PackPlaybookTrigger(
+                id=t.id,
                 name=t.name,
                 rule=t.rule,
                 action=t.action,
@@ -132,9 +139,12 @@ class ContextPackService:
                 status=t.status.value,
                 # None on executed triggers - closed history has no live signal
                 signal=t.signal.value if t.signal else None,
+                linked_alert_ids=sorted(
+                    a.id for a in t.alerts if a.id in own_alert_ids
+                ),
                 executed_at=t.executed_at,
             )
-            for t in await TriggerService(self.db, user_id).list_triggers()
+            for t in playbook_triggers
         ]
 
         return ContextPack(
@@ -147,6 +157,7 @@ class ContextPackService:
             active_alerts=alerts,
             recent_triggers=triggers,
             watchlist_targets=targets,
+            watchlist_theses=theses,
             upcoming_events=events,
             triggers=playbook,
             recent_handoffs=handoffs,
@@ -271,6 +282,7 @@ class ContextPackService:
 
             packed.append(
                 PackAlert(
+                    id=a.id,
                     name=a.name,
                     symbol=symbol,
                     condition_type=a.condition_type,
@@ -304,6 +316,7 @@ class ContextPackService:
         result = await self.db.execute(stmt)
         return [
             PackTrigger(
+                alert_id=h.alert_id,
                 alert_name=h.alert.name,
                 symbol=h.alert.equity.symbol if h.alert.equity else None,
                 triggered_at=h.triggered_at,
@@ -316,7 +329,21 @@ class ContextPackService:
     async def watchlist_targets(
         self, user_id: UUID | None = None
     ) -> list[PackWatchlistItem]:
-        """Items with a target price or entry zones, plus status vs the latest close."""
+        """Items with a target price or entry zones, plus status vs the latest close.
+
+        An item has zones only when entry_zones is a non-empty JSON array. SQL
+        NULL, JSON null and [] all mean "no zones": rows written before the
+        column stored absent zones as SQL NULL hold JSON null, and ``IS NOT
+        NULL`` counts that as a value.
+        """
+        # The CASE keeps jsonb_array_length away from non-arrays, which it rejects.
+        zone_count = case(
+            (
+                func.jsonb_typeof(WatchlistItem.entry_zones) == "array",
+                func.jsonb_array_length(WatchlistItem.entry_zones),
+            ),
+            else_=0,
+        )
         stmt = (
             select(WatchlistItem, Watchlist.name, Equity)
             .join(Watchlist, Watchlist.id == WatchlistItem.watchlist_id)
@@ -324,7 +351,7 @@ class ContextPackService:
             .where(
                 or_(
                     WatchlistItem.target_price.is_not(None),
-                    WatchlistItem.entry_zones.is_not(None),
+                    zone_count > 0,
                 )
             )
             .order_by(Watchlist.name, Equity.symbol)
@@ -338,13 +365,18 @@ class ContextPackService:
 
         packed: list[PackWatchlistItem] = []
         for item, wl_name, equity in rows:
-            latest_close = await self.db.scalar(
-                select(PriceHistory.close)
-                .where(PriceHistory.equity_id == equity.id)
-                .order_by(PriceHistory.timestamp.desc())
-                .limit(1)
-            )
-            close = Decimal(str(latest_close)) if latest_close is not None else None
+            latest = (
+                await self.db.execute(
+                    select(PriceHistory.close, PriceHistory.timestamp)
+                    .where(PriceHistory.equity_id == equity.id)
+                    .order_by(PriceHistory.timestamp.desc())
+                    .limit(1)
+                )
+            ).first()
+            # The close and its timestamp come from the same row, or both
+            # stay null: a close without its time reads as fresh when it isn't.
+            close = Decimal(str(latest.close)) if latest is not None else None
+            close_at = latest.timestamp if latest is not None else None
             target = (
                 Decimal(str(item.target_price))
                 if item.target_price is not None
@@ -357,10 +389,12 @@ class ContextPackService:
             )
             packed.append(
                 PackWatchlistItem(
+                    id=item.id,
                     symbol=equity.symbol,
                     watchlist=wl_name,
                     target_price=target,
                     latest_close=close,
+                    latest_close_at=close_at,
                     percent_to_target=pct,
                     entry_zones=build_zone_statuses(
                         close, parse_zones(item.entry_zones)
@@ -369,6 +403,50 @@ class ContextPackService:
                 )
             )
         return packed
+
+    async def watchlist_theses(
+        self, user_id: UUID | None = None
+    ) -> list[PackWatchlistThesis]:
+        """Every item with a thesis, whether or not it has a target or zones.
+
+        watchlist_targets is for items with a target price or entry zones,
+        so it cannot be relied on to carry every thesis. Same ownership scope
+        as watchlist_targets.
+        """
+        stmt = (
+            select(WatchlistItem.id, WatchlistItem.thesis, Watchlist.name, Equity.symbol)
+            .join(Watchlist, Watchlist.id == WatchlistItem.watchlist_id)
+            .join(Equity, Equity.id == WatchlistItem.equity_id)
+            .where(WatchlistItem.thesis.is_not(None))
+            .order_by(Watchlist.name, Equity.symbol, WatchlistItem.id)
+        )
+        if user_id is not None:
+            stmt = stmt.where(
+                or_(Watchlist.user_id == user_id, Watchlist.user_id.is_(None))
+            )
+        result = await self.db.execute(stmt)
+        return [
+            PackWatchlistThesis(
+                id=item_id, symbol=symbol, watchlist=wl_name, thesis=thesis
+            )
+            for item_id, thesis, wl_name, symbol in result.all()
+            if thesis.strip()
+        ]
+
+    async def _owned_alert_ids(
+        self, alert_ids: set[int], user_id: UUID | None
+    ) -> set[int]:
+        """The subset of ``alert_ids`` the user owns.
+
+        A legacy trigger (no owner) is listed for every user and may link to
+        several users' alerts; the pack must name only the requester's.
+        """
+        if not alert_ids or user_id is None:
+            return alert_ids
+        result = await self.db.execute(
+            select(Alert.id).where(Alert.id.in_(alert_ids), Alert.user_id == user_id)
+        )
+        return set(result.scalars().all())
 
     async def _upcoming_events(self, user_id: UUID) -> list[PackEvent]:
         response = await self.event_service.get_upcoming_events(

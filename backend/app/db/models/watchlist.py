@@ -77,8 +77,11 @@ class WatchlistItem(Base):
     target_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     thesis: Mapped[str | None] = mapped_column(Text)
     # Tiered entry zones: [{"tier": "Half starter", "low": "50", "high": "52"}]
-    # Bounds are decimal strings; at least one bound per zone. None = no zones.
-    entry_zones: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    # Bounds are decimal strings; at least one bound per zone. None = no zones,
+    # stored as SQL NULL (none_as_null), not as a JSON null.
+    entry_zones: Mapped[list | None] = mapped_column(
+        JSONB(none_as_null=True), nullable=True
+    )
     # Single-catalyst cluster tags (lowercase): ["uranium restart", "carry
     # unwind"]. Drives catalyst-cluster exposure alongside theme exposure.
     # Watchlists are global (single-user install), so these tags are global too.

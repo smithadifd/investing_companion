@@ -137,6 +137,11 @@ export interface WatchlistItem {
   quote: Quote | null;
 }
 
+/** A watchlist item for one symbol, with the name of the list that holds it. */
+export interface SymbolWatchlistItem extends WatchlistItem {
+  watchlist_name: string;
+}
+
 export interface WatchlistSummary {
   id: number;
   name: string;

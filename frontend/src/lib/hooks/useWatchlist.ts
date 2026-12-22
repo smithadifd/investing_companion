@@ -12,6 +12,9 @@ import type {
   WatchlistUpdate,
 } from '@/lib/api/types';
 
+// Query key of the per-symbol item lookup; item writes invalidate it
+const SYMBOL_ITEMS_KEY = 'watchlist-items-by-symbol';
+
 /**
  * Get all watchlists
  */
@@ -47,6 +50,18 @@ export function useWatchlist(id: number | null, includeQuotes = true) {
 }
 
 /**
+ * Every watchlist item for one symbol (thesis, zones, target), across lists
+ */
+export function useSymbolWatchlistItems(symbol: string) {
+  return useQuery({
+    queryKey: [SYMBOL_ITEMS_KEY, symbol],
+    queryFn: () => api.getWatchlistItemsForSymbol(symbol),
+    enabled: Boolean(symbol),
+    staleTime: 30 * 1000, // 30 seconds
+  });
+}
+
+/**
  * Create a new watchlist
  */
 export function useCreateWatchlist() {
@@ -72,6 +87,7 @@ export function useUpdateWatchlist() {
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: ['watchlists'] });
       queryClient.invalidateQueries({ queryKey: ['watchlist', id] });
+      queryClient.invalidateQueries({ queryKey: [SYMBOL_ITEMS_KEY] });
     },
   });
 }
@@ -86,6 +102,7 @@ export function useDeleteWatchlist() {
     mutationFn: (id: number) => api.deleteWatchlist(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['watchlists'] });
+      queryClient.invalidateQueries({ queryKey: [SYMBOL_ITEMS_KEY] });
     },
   });
 }
@@ -107,6 +124,7 @@ export function useAddWatchlistItem() {
     onSuccess: (_, { watchlistId }) => {
       queryClient.invalidateQueries({ queryKey: ['watchlists'] });
       queryClient.invalidateQueries({ queryKey: ['watchlist', watchlistId] });
+      queryClient.invalidateQueries({ queryKey: [SYMBOL_ITEMS_KEY] });
     },
   });
 }
@@ -129,6 +147,7 @@ export function useUpdateWatchlistItem() {
     }) => api.updateWatchlistItem(watchlistId, itemId, data),
     onSuccess: (_, { watchlistId }) => {
       queryClient.invalidateQueries({ queryKey: ['watchlist', watchlistId] });
+      queryClient.invalidateQueries({ queryKey: [SYMBOL_ITEMS_KEY] });
       // Catalyst tags feed the dashboard's catalyst-exposure card
       queryClient.invalidateQueries({ queryKey: ['dashboard', 'exposure'] });
     },
@@ -152,6 +171,7 @@ export function useRemoveWatchlistItem() {
     onSuccess: (_, { watchlistId }) => {
       queryClient.invalidateQueries({ queryKey: ['watchlists'] });
       queryClient.invalidateQueries({ queryKey: ['watchlist', watchlistId] });
+      queryClient.invalidateQueries({ queryKey: [SYMBOL_ITEMS_KEY] });
     },
   });
 }
@@ -175,6 +195,7 @@ export function useImportWatchlist() {
     mutationFn: (data: WatchlistImport) => api.importWatchlist(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['watchlists'] });
+      queryClient.invalidateQueries({ queryKey: [SYMBOL_ITEMS_KEY] });
     },
   });
 }

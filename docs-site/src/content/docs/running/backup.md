@@ -29,7 +29,7 @@ From the project root:
 ./scripts/backup.sh /volume1/backups/investing
 ```
 
-The script reads `POSTGRES_USER` and `POSTGRES_DB` from `.env.production` if that file is present, falling back to `investing_prod` and `investing_companion`. It checks that the `investing_db` container is running, runs the dump, verifies the gzip with `gunzip -t`, then deletes files matching `investing_companion_*.sql.gz` that are older than `RETENTION_DAYS` (default: 30).
+The script reads `POSTGRES_USER` and `POSTGRES_DB` from `.env.production` if that file is present, falling back to `investing_prod` and `investing_companion`. It checks that the `investing_db` container is running and writes the dump under a temporary name. The dump is kept only if `pg_dump` exits cleanly, the gzip passes `gunzip -t`, the uncompressed dump is at least 1 KiB, and it ends with pg_dump's `-- PostgreSQL database dump complete` line. If any check fails, the script removes the partial file and exits non-zero without deleting any old backup. Only after a good dump does it delete files matching `investing_companion_*.sql.gz` that are older than `RETENTION_DAYS` (default: 30).
 
 Output files are named `investing_companion_YYYYMMDD_HHMMSS.sql.gz`.
 
@@ -81,11 +81,13 @@ docker compose -f docker-compose.prod.yml stop api celery_worker celery_beat fro
 ./scripts/restore.sh /path/to/backup.sql.gz
 ```
 
-The script verifies the backup file with `gunzip -t`, then prompts you to type `RESTORE` to confirm. After confirmation it:
+The script checks the backup file the same way the backup script does (gzip integrity, minimum size, completion line) before anything is dropped, then prompts you to type `RESTORE` to confirm. After confirmation it:
 
 1. Drops the existing database inside `investing_db`
 1. Creates a fresh empty database with the same name
-1. Pipes the decompressed dump into `psql`
+1. Pipes the decompressed dump into `psql` with `ON_ERROR_STOP` in a single transaction
+
+If `psql` hits an SQL error, the load stops and is rolled back, and the script exits non-zero without printing success. The database was already dropped at that point, so restore again from a known-good backup before starting the app.
 
 Then restart everything:
 

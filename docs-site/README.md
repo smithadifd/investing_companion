@@ -39,13 +39,14 @@ npm run preview    # serves the build on a local port
 
 ## Deploy
 
-Pull requests that touch `docs-site/**` are built by the
-[`docs-site-check`](../.github/workflows/docs-site-check.yml) workflow.
-It only builds; it never deploys.
+Pull requests and pushes to `main` that touch `docs-site/**` are built by
+the [`docs-site`](../.github/workflows/docs-site.yml) workflow. It only
+builds; it never deploys.
 
-Pushes to `main` that touch `docs-site/**` run the
-[`docs-site`](../.github/workflows/docs-site.yml) workflow, which builds
-and publishes to GitHub Pages. No action required beyond merging.
+Pushes to `main` that touch `docs-site/**` also run the
+[`docs-site-deploy`](../.github/workflows/docs-site-deploy.yml) workflow,
+which builds and publishes to GitHub Pages, from `main` only. No action
+required beyond merging.
 
 ## Content conventions
 

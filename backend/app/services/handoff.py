@@ -45,9 +45,18 @@ class HandoffService:
         )
         return self._to_response(log)
 
-    async def recent(self, limit: int = 5) -> list[HandoffReceiptResponse]:
+    async def recent(
+        self, user_id: UUID, limit: int = 5
+    ) -> list[HandoffReceiptResponse]:
+        """The user's newest receipts, newest first.
+
+        A receipt records what an advisor reported doing for one user, so it is
+        never shared: rows with no user (written before receipts carried one)
+        are shown to nobody, unlike shared watchlists with a null owner.
+        """
         stmt = (
             select(HandoffLog)
+            .where(HandoffLog.user_id == user_id)
             .order_by(HandoffLog.created_at.desc())
             .limit(limit)
         )

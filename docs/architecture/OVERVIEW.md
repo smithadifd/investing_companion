@@ -238,7 +238,8 @@ investing_companion/
 │   │   └── utils/               # Helpers
 │   ├── tests/
 │   ├── alembic/                 # Database migrations
-│   └── requirements.txt
+│   ├── requirements.in          # Direct dependencies (edit this)
+│   └── requirements.txt         # Generated lock
 ├── frontend/
 │   ├── src/
 │   │   ├── app/                 # Next.js App Router pages

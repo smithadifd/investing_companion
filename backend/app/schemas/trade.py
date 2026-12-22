@@ -231,6 +231,20 @@ class PositionSummary(BaseModel):
     current_value: Decimal | None = Field(None, description="Current market value")
     unrealized_pnl: Decimal | None = Field(None, description="Unrealized P&L")
     unrealized_pnl_percent: Decimal | None = Field(None, description="Unrealized P&L %")
+    day_change: Decimal | None = Field(
+        None,
+        description=(
+            "Quantity held now times the quote's day change; null when the "
+            "position is closed or the day change is unknown"
+        ),
+    )
+    day_change_percent: Decimal | None = Field(
+        None,
+        description="Day change %, signed for the holder (a short gains when the price falls)",
+    )
+    quote_stale: bool | None = Field(
+        None, description="Whether the price is delayed; null without a price"
+    )
     realized_pnl: Decimal = Field(
         default=Decimal("0"), description="Realized P&L from closed trades"
     )
@@ -245,6 +259,10 @@ class PortfolioSummary(BaseModel):
     current_value: Decimal | None = None
     total_unrealized_pnl: Decimal | None = None
     total_realized_pnl: Decimal
+    day_change: Decimal | None = Field(
+        None, description="Day change over priced positions; null when none has one"
+    )
+    unpriced_count: int = Field(0, description="Open positions without a price")
     positions: list[PositionSummary]
     position_count: int
     total_trades: int

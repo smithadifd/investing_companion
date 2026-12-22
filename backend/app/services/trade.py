@@ -529,6 +529,8 @@ class TradeService:
             p.unrealized_pnl for p in positions if p.unrealized_pnl is not None
         )
         total_realized = sum(p.realized_pnl for p in positions)
+        day_changes = [p.day_change for p in positions if p.day_change is not None]
+        open_positions = [p for p in positions if p.quantity != 0]
 
         # Count total trades
         count_stmt = select(func.count(Trade.id)).where(Trade.user_id == user_id)
@@ -540,10 +542,26 @@ class TradeService:
             current_value=current_value if positions else None,
             total_unrealized_pnl=total_unrealized if positions else None,
             total_realized_pnl=total_realized,
+            day_change=sum(day_changes) if day_changes else None,
+            unpriced_count=len([p for p in open_positions if p.current_value is None]),
             positions=positions,
-            position_count=len([p for p in positions if p.quantity != 0]),
+            position_count=len(open_positions),
             total_trades=total_trades,
         )
+
+    async def get_portfolio_view(
+        self, user_id: UUID, by_account: bool = False
+    ) -> PortfolioSummary:
+        """The portfolio as the app shows it: with no price at all, no total.
+
+        ``get_portfolio`` totals to 0 when no open position has a price, and the
+        context pack exports that total, so it stays as it is there. On screen a
+        0 would read as a worthless portfolio.
+        """
+        portfolio = await self.get_portfolio(user_id, by_account=by_account)
+        if 0 < portfolio.position_count == portfolio.unpriced_count:
+            portfolio.current_value = None
+        return portfolio
 
     async def get_performance(
         self,
@@ -1055,6 +1073,9 @@ class TradeService:
             current_value = None
             unrealized_pnl = None
             unrealized_pnl_percent = None
+            day_change = None
+            day_change_percent = None
+            quote_stale = None
 
             if net_quantity != 0 and with_quotes:
                 quote = await self.equity_service.get_quote(equity.symbol)
@@ -1066,6 +1087,16 @@ class TradeService:
                         unrealized_pnl_percent = (
                             unrealized_pnl / abs(total_cost)
                         ) * 100
+                    quote_stale = quote.stale
+                    # Providers send a change of 0 when they have no previous
+                    # close to measure from: that is unknown, not flat.
+                    if quote.previous_close is not None or quote.change != 0:
+                        day_change = net_quantity * quote.change
+                        day_change_percent = (
+                            quote.change_percent
+                            if net_quantity > 0
+                            else -quote.change_percent
+                        )
 
             positions.append(
                 PositionSummary(
@@ -1082,6 +1113,9 @@ class TradeService:
                     current_value=current_value,
                     unrealized_pnl=unrealized_pnl,
                     unrealized_pnl_percent=unrealized_pnl_percent,
+                    day_change=day_change,
+                    day_change_percent=day_change_percent,
+                    quote_stale=quote_stale,
                     realized_pnl=realized_pnl,
                     first_trade_at=first_trade,
                     last_trade_at=last_trade,

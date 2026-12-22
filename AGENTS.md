@@ -41,7 +41,7 @@ docker compose exec api alembic upgrade head  # run migrations (hits the running
 
 # --- Backend (local, hot reload) ---
 cd backend && python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt               # the generated lock (see Conventions)
 uvicorn app.main:app --reload --port 8000     # API at :8000, docs at /docs
 pytest --cov=app                              # tests (~286 backend test fns)
 ruff check backend/                           # lint (CI gate)
@@ -153,6 +153,11 @@ state, Zustand for client state; component files `ComponentName.tsx`, hooks `use
 
 **General** — Conventional Commits (`feat:`, `fix:`, `docs:`, …). Public repo with branch protection:
 work on a feature branch → PR → CI green → squash-merge.
+
+**Backend dependencies** — edit the direct ranges in `backend/requirements.in`, then run from `backend/`:
+`uv pip compile requirements.in -o requirements.txt --universal --python-version 3.12`, and commit both files.
+`backend/requirements.txt` is the generated lock (never hand-edit it); CI and both backend Dockerfiles
+install it. A recompile keeps existing pins; add `--upgrade-package <name>` to move one.
 
 Release class: versioned
 

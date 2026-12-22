@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.trade import Trade
+from app.services.equity import EquityService
 from tests.factories import (
     create_test_account,
     create_test_equity,
@@ -166,6 +167,30 @@ class TestAccountEndpoints:
         ]
         assert len(agg_pfba) == 1
         assert len(per_pfba) == 2
+
+    async def test_portfolio_without_a_price_has_no_total(
+        self, authed_client: AsyncClient, db: AsyncSession, test_user, monkeypatch
+    ):
+        """A held position with no quote is unknown, not worth zero."""
+        asked: list[str] = []
+
+        async def no_quote(self, symbol: str):
+            asked.append(symbol)
+            return None
+
+        monkeypatch.setattr(EquityService, "get_quote", no_quote)
+        equity = await create_test_equity(db, symbol="PFNOPX")
+        await create_test_trade(db, equity, test_user)
+        await db.commit()
+
+        response = await authed_client.get("/api/v1/trades/portfolio")
+
+        assert response.status_code == 200
+        portfolio = response.json()["data"]
+        assert asked == ["PFNOPX"]  # the route read its quote from the stub
+        assert portfolio["position_count"] == 1
+        assert portfolio["unpriced_count"] == 1
+        assert portfolio["current_value"] is None
 
     async def test_delete_leaves_trades_unassigned(
         self, authed_client: AsyncClient, db: AsyncSession, test_user

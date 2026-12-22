@@ -13,11 +13,14 @@ on:
       - '.github/workflows/docs-site.yml'
   workflow_dispatch:
 
-# Allow only one concurrent deployment, skipping runs queued between an
-# in-progress run and the latest queued run.
+permissions:
+  contents: read
+
+# Builds only; docs-site-deploy.yml publishes. Kept apart from the deploy's
+# group, so a build can never replace a queued deploy.
 concurrency:
-  group: docs-site-pages
-  cancel-in-progress: false
+  group: docs-site-build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -41,25 +44,3 @@ jobs:
 
       - name: Build
         run: npm run build
-
-      - name: Upload artifact
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
-        with:
-          path: docs-site/dist
-
-  deploy:
-    name: Deploy to GitHub Pages
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy
-        id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1

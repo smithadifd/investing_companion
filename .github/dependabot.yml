@@ -1,6 +1,8 @@
 version: 2
 updates:
-  - package-ecosystem: "pip"
+  # The uv ecosystem, not pip: backend/requirements.txt is compiled by
+  # `uv pip compile` (the command is in its header) from requirements.in.
+  - package-ecosystem: "uv"
     directory: "/backend"
     schedule:
       interval: "weekly"

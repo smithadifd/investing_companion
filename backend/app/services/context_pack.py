@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -329,7 +329,21 @@ class ContextPackService:
     async def watchlist_targets(
         self, user_id: UUID | None = None
     ) -> list[PackWatchlistItem]:
-        """Items with a target price or entry zones, plus status vs the latest close."""
+        """Items with a target price or entry zones, plus status vs the latest close.
+
+        An item has zones only when entry_zones is a non-empty JSON array. SQL
+        NULL, JSON null and [] all mean "no zones": rows written before the
+        column stored absent zones as SQL NULL hold JSON null, and ``IS NOT
+        NULL`` counts that as a value.
+        """
+        # The CASE keeps jsonb_array_length away from non-arrays, which it rejects.
+        zone_count = case(
+            (
+                func.jsonb_typeof(WatchlistItem.entry_zones) == "array",
+                func.jsonb_array_length(WatchlistItem.entry_zones),
+            ),
+            else_=0,
+        )
         stmt = (
             select(WatchlistItem, Watchlist.name, Equity)
             .join(Watchlist, Watchlist.id == WatchlistItem.watchlist_id)
@@ -337,7 +351,7 @@ class ContextPackService:
             .where(
                 or_(
                     WatchlistItem.target_price.is_not(None),
-                    WatchlistItem.entry_zones.is_not(None),
+                    zone_count > 0,
                 )
             )
             .order_by(Watchlist.name, Equity.symbol)

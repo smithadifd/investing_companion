@@ -4,7 +4,7 @@ timestamp, and a thesis for every watchlist item."""
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from sqlalchemy import null, update
+from sqlalchemy import null, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.alert import AlertHistory
@@ -131,17 +131,22 @@ class TestPack18Fields:
     async def test_thesis_reaches_the_pack_when_zones_are_stored_as_json_null(
         self, db: AsyncSession, test_user
     ):
-        """The add-item path writes absent zones as JSON null, not SQL NULL.
+        """Rows written before entry_zones stored None as SQL NULL hold JSON null.
 
-        watchlist_targets' filter does not treat JSON null as absent, so such
-        an item still shows there today (issue: pending (hand-back)). This row
-        leaves watchlist_targets as it is; the thesis must reach
-        watchlist_theses whichever way the zones were stored.
+        The thesis must reach watchlist_theses whichever way the zones were
+        stored, and with no target and no zones the item is not a target.
         """
         equity = await create_test_equity(db, symbol="V18J")
         wl = await create_test_watchlist(db, name="V18 Json", user_id=test_user.id)
         item = await create_test_watchlist_item(
             db, wl, equity, thesis="Thesis on an item added the usual way",
+        )
+        await db.execute(
+            text(
+                "UPDATE watchlist_items SET entry_zones = 'null'::jsonb "
+                "WHERE id = :id"
+            ),
+            {"id": item.id},
         )
 
         pack = await ContextPackService(db).build(test_user.id)
@@ -149,6 +154,7 @@ class TestPack18Fields:
         theses = {t.symbol: t for t in pack.watchlist_theses}
         assert theses["V18J"].id == item.id
         assert theses["V18J"].thesis == "Thesis on an item added the usual way"
+        assert "V18J" not in [w.symbol for w in pack.watchlist_targets]
 
     async def test_blank_thesis_is_not_a_thesis(self, db: AsyncSession, test_user):
         equity = await create_test_equity(db, symbol="V18B")

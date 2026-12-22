@@ -1,6 +1,8 @@
 export { NeedsAttention } from './NeedsAttention';
 export { TradeReadiness } from './TradeReadiness';
 export { CatalystExposure } from './CatalystExposure';
+export { PortfolioPulse } from './PortfolioPulse';
+export { WatchlistHighlights } from './WatchlistHighlights';
 export { WatchlistMovers } from './WatchlistMovers';
 export { NotificationsFeed } from './NotificationsFeed';
 export { MarketSnapshot } from './MarketSnapshot';

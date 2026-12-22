@@ -2,7 +2,7 @@
  * React Query hooks for watchlist data
  */
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import type {
   WatchlistCreate,
@@ -47,6 +47,31 @@ export function useWatchlist(id: number | null, includeQuotes = true) {
     enabled: id !== null,
     staleTime: 30 * 1000, // 30 seconds
   });
+}
+
+/**
+ * Every item with its quote across all watchlists. Each list is its own
+ * request (shared with `useWatchlist`), so one that is slow or fails leaves the
+ * others' items in place and is counted instead.
+ */
+export function useAllWatchlistItems() {
+  const { data: watchlists, isError } = useWatchlists();
+  const lists = useQueries({
+    queries: (watchlists ?? []).map(({ id }) => ({
+      queryKey: ['watchlist', id, true],
+      queryFn: () => api.getWatchlist(id, true),
+      staleTime: 30 * 1000, // 30 seconds
+    })),
+  });
+
+  return {
+    items: lists.flatMap((list) => list.data?.items ?? []),
+    listCount: watchlists?.length ?? 0,
+    pendingCount: lists.filter((list) => list.isPending).length,
+    failedCount: lists.filter((list) => list.isError).length,
+    isLoading: !watchlists && !isError,
+    isError: !watchlists && isError,
+  };
 }
 
 /**

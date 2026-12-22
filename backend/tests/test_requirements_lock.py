@@ -1,4 +1,3 @@
-\
 """requirements.txt is the lock generated from requirements.in; it must not fall behind it."""
 
 from pathlib import Path
@@ -29,7 +28,9 @@ def _locked_versions() -> dict[str, list[str]]:
             and specifiers[0].operator == "=="
             and not specifiers[0].version.endswith(".*")
         ), f"lock line is not an exact pin: {pin}; {REGENERATE}"
-        versions.setdefault(canonicalize_name(pin.name), []).append(specifiers[0].version)
+        versions.setdefault(canonicalize_name(pin.name), []).append(
+            specifiers[0].version
+        )
     return versions
 
 

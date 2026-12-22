@@ -90,6 +90,7 @@ The script checks the backup file the same way the backup script does (gzip inte
 If staging fails, the script drops only staging, exits non-zero, and leaves the live database unchanged. If the second rename fails, both databases are kept: the script lists the database names that now exist and prints the SQL to rename the previous database back to live. Keep services stopped while following those recovery instructions. No failure prints success.
 
 On success, the script prints the kept `<db>_pre_restore_<ts>` name and its size. **It never drops that database automatically.** After checking the restored data, the operator must explicitly drop the kept database when it is no longer needed.
+If no live database exists, staging is promoted directly: none is kept, and a pre-swap failure reports the missing live name and lists any earlier `<db>_pre_restore_*` copies.
 
 Then restart everything:
 

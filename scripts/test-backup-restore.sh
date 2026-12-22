@@ -197,6 +197,13 @@ if [ "\${1:-}" = "exec" ]; then
     if [ "\$tool" = "psql" ] && [ "\$interactive" -eq 0 ]; then
         sql="\${!#}"
         case "\$sql" in
+            'SELECT EXISTS (SELECT 1 FROM pg_database '*)
+                [ "\$mode" != restore_exists_error ] || exit 3
+                case "\$mode" in
+                    restore_missing_*) echo f ;;
+                    *) echo t ;;
+                esac
+                ;;
             'CREATE DATABASE '*)
                 [ "\$mode" != restore_create_error ] || exit 3
                 stage="\${sql#*\"}"
@@ -212,13 +219,18 @@ if [ "\${1:-}" = "exec" ]; then
                 ;;
             'SELECT timescaledb_post_restore();')
                 [ "\$mode" != restore_post_error ] || exit 3
+                [ "\$mode" != restore_missing_post_error ] || exit 3
                 ;;
             'SELECT pg_size_pretty('*)
                 [ "\$mode" != restore_size_error ] || exit 3
                 echo '42 MB'
                 ;;
             'SELECT pg_terminate_backend('*)
-                [ "\$mode" != restore_terminate_error ] || exit 3
+                if [[ "\$sql" == *"_restore_"* ]]; then
+                    [ "\$mode" != restore_stage_terminate_error ] || exit 3
+                else
+                    [ "\$mode" != restore_terminate_error ] || exit 3
+                fi
                 ;;
             'ALTER DATABASE "investing_companion" RENAME TO '*)
                 [ "\$mode" != restore_live_rename_error ] || exit 3
@@ -235,6 +247,12 @@ if [ "\${1:-}" = "exec" ]; then
                 ;;
             'SELECT datname FROM pg_database '*)
                 [ "\$mode" != restore_catalog_error ] || exit 3
+                case "\$sql" in
+                    *'WHERE left(datname,'*)
+                        echo investing_companion_pre_restore_20260101_000000
+                        exit 0
+                        ;;
+                esac
                 stage="\$(cat "$DB_STATE.stage")"
                 kept="\${stage/_restore_/_pre_restore_}"
                 case "\$(cat "$DB_STATE")" in
@@ -460,6 +478,60 @@ assert_contains "identifier limit reason printed" "$OUT" "ERROR: database name i
 assert_not_contains "long database name never reaches SQL" "$(cat "$DOCKER_LOG")" psql
 echo ""
 
+echo "-- restore: exact 63-byte and 64-byte kept-name boundaries --"
+# _pre_restore_ is 13 bytes; YYYYMMDD_HHMMSS is 15: bases of 35/36 bytes.
+DB_35=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+DB_36="${DB_35}a"
+run_restore restore_ok "$FIXTURES/good.sql.gz" "$DB_35"
+check "63-byte kept name is accepted" "$(status_of [ "$EXIT" -eq 0 ])"
+assert_contains "63-byte kept name is retained" "$(restore_output)" "Kept database: ${DB_35}_pre_restore_STAMP (42 MB)"
+run_restore restore_ok "$FIXTURES/good.sql.gz" "$DB_36"
+check "64-byte kept name is refused" "$(status_of [ "$EXIT" -ne 0 ])"
+assert_contains "64-byte boundary explains refusal" "$OUT" "ERROR: database name is too long for staging and retained database names"
+assert_not_contains "64-byte boundary never reaches SQL" "$(cat "$DOCKER_LOG")" psql
+echo ""
+
+echo "-- restore: missing live database is restored without keeping a phantom --"
+run_restore restore_missing_ok "$FIXTURES/good.sql.gz"
+LOG_MISSING="$(restore_log)"
+check "missing live restores successfully" "$(status_of [ "$EXIT" -eq 0 ])"
+assert_contains "missing live reports none kept" "$OUT" "No live database existed, so none was kept."
+assert_not_contains "missing live has no unchanged claim" "$OUT" "is unchanged"
+assert_not_contains "missing live has no size query" "$LOG_MISSING" pg_database_size
+assert_not_contains "missing live has no live termination" "$LOG_MISSING" "WHERE datname = 'investing_companion' AND"
+assert_not_contains "missing live is not renamed" "$LOG_MISSING" 'ALTER DATABASE "investing_companion"'
+assert_not_contains "missing live success drops nothing" "$LOG_MISSING" 'DROP DATABASE'
+assert_contains "missing live promotes staging" "$LOG_MISSING" 'ALTER DATABASE "investing_companion_restore_STAMP" RENAME TO "investing_companion";'
+assert_contains "missing live terminates staging after post_restore and before promotion" "$LOG_MISSING" \
+"exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d investing_companion_restore_STAMP -c SELECT timescaledb_post_restore();
+exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d postgres -c SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'investing_companion_restore_STAMP' AND pid <> pg_backend_pid();
+exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d postgres -c ALTER DATABASE \"investing_companion_restore_STAMP\" RENAME TO \"investing_companion\";"
+echo ""
+
+echo "-- restore: missing live, staging failure lists earlier kept copies --"
+run_restore restore_missing_post_error "$FIXTURES/good.sql.gz"
+LOG_MISSING="$(restore_log)"
+check "missing live staging failure exits non-zero" "$(status_of [ "$EXIT" -ne 0 ])"
+assert_contains "missing live failure is explicit" "$OUT" "No live database named 'investing_companion' exists."
+assert_contains "missing live failure lists earlier kept copies" "$OUT" "investing_companion_pre_restore_20260101_000000"
+assert_not_contains "missing live failure has no unchanged claim" "$OUT" "is unchanged"
+assert_contains "missing live failure drops staging" "$LOG_MISSING" 'DROP DATABASE IF EXISTS "investing_companion_restore_STAMP";'
+assert_not_contains "missing live failure never swaps" "$LOG_MISSING" 'ALTER DATABASE'
+assert_not_contains "missing live failure has no success line" "$OUT" "Restore completed successfully"
+echo ""
+
+echo "-- restore: existence query errors are not treated as missing --"
+run_restore restore_exists_error "$FIXTURES/good.sql.gz"
+LOG_FAIL="$(restore_log)"
+check "existence query failure exits non-zero" "$(status_of [ "$EXIT" -ne 0 ])"
+assert_contains "existence query failure printed" "$OUT" "ERROR: Restore FAILED"
+assert_not_contains "existence query failure never creates staging" "$LOG_FAIL" 'CREATE DATABASE'
+assert_not_contains "existence query failure never swaps" "$LOG_FAIL" 'ALTER DATABASE'
+assert_not_contains "existence query failure does not assert missing" "$OUT" "No live database"
+assert_not_contains "existence query failure does not assert unchanged" "$OUT" "is unchanged"
+assert_not_contains "existence query failure has no success line" "$OUT" "Restore completed successfully"
+echo ""
+
 echo "-- restore: staging failures never touch live --"
 for MODE in restore_create_error restore_extension_error restore_pre_error restore_sqlerror restore_post_error restore_size_error; do
     run_restore "$MODE" "$FIXTURES/good.sql.gz"
@@ -489,7 +561,7 @@ assert_not_contains "cleanup failure prints no success" "$OUT" "Restore complete
 echo ""
 
 echo "-- restore: swap cannot begin --"
-for MODE in restore_terminate_error restore_live_rename_error; do
+for MODE in restore_terminate_error restore_stage_terminate_error restore_live_rename_error; do
     run_restore "$MODE" "$FIXTURES/good.sql.gz"
     LOG_FAIL="$(restore_log)"
     check "$MODE: exit code is non-zero" "$(status_of [ "$EXIT" -ne 0 ])"
@@ -532,6 +604,7 @@ assert_contains "operator owns dropping kept database" "$OUT" "It is kept; the o
 assert_not_contains "success never drops any database" "$LOG_OK" 'DROP DATABASE'
 assert_eq "docker calls: stage, Timescale pre/load/post, size, terminate, rename live then staging" "$LOG_OK" \
 "ps --format {{.Names}}
+exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d postgres -At -c SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'investing_companion');
 exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d postgres -c CREATE DATABASE \"investing_companion_restore_STAMP\" TEMPLATE template0;
 exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d investing_companion_restore_STAMP -c CREATE EXTENSION IF NOT EXISTS timescaledb;
 exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d investing_companion_restore_STAMP -c SELECT timescaledb_pre_restore();
@@ -539,6 +612,7 @@ exec -i investing_db psql -X -v ON_ERROR_STOP=1 --single-transaction -U investin
 exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d investing_companion_restore_STAMP -c SELECT timescaledb_post_restore();
 exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d postgres -At -c SELECT pg_size_pretty(pg_database_size('investing_companion'));
 exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d postgres -c SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'investing_companion' AND pid <> pg_backend_pid();
+exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d postgres -c SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'investing_companion_restore_STAMP' AND pid <> pg_backend_pid();
 exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d postgres -c ALTER DATABASE \"investing_companion\" RENAME TO \"investing_companion_pre_restore_STAMP\";
 exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d postgres -c ALTER DATABASE \"investing_companion_restore_STAMP\" RENAME TO \"investing_companion\";"
 if [ -f "$PSQL_STDIN" ] && cmp -s "$PSQL_STDIN" "$GOOD_SQL"; then

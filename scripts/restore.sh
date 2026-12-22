@@ -48,6 +48,7 @@ STAGING_DB=""
 KEPT_DB=""
 STAGING_CREATED=0
 LIVE_RENAMED=0
+LIVE_EXISTS=unknown
 
 sql_identifier() {
     printf '"%s"' "${1//\"/\"\"}"
@@ -72,7 +73,21 @@ on_exit() {
                     echo "Could not drop staging database '${STAGING_DB}'; the operator must remove it."
                 fi
             fi
-            echo "Nothing was dropped from live; the live database '${DB_NAME}' is unchanged."
+            case "$LIVE_EXISTS" in
+                t)
+                    echo "Nothing was dropped from live; the live database '${DB_NAME}' is unchanged."
+                    ;;
+                f)
+                    echo "No live database named '${DB_NAME}' exists."
+                    echo "Earlier kept databases (${DB_NAME}_pre_restore_*):"
+                    if ! admin_sql -At -c "SELECT datname FROM pg_database WHERE left(datname, length($(sql_literal "${DB_NAME}_pre_restore_"))) = $(sql_literal "${DB_NAME}_pre_restore_") ORDER BY datname;"; then
+                        echo "Could not query earlier kept databases; inspect pg_database before taking recovery action."
+                    fi
+                    ;;
+                *)
+                    echo "Nothing was dropped from live; live database existence was not established."
+                    ;;
+            esac
         else
             echo "Database names now present:"
             if ! admin_sql -At -c "SELECT datname FROM pg_database WHERE datname IN ($(sql_literal "$DB_NAME"), $(sql_literal "$STAGING_DB"), $(sql_literal "$KEPT_DB")) ORDER BY datname;"; then
@@ -188,6 +203,10 @@ if [ "$(printf '%s' "$KEPT_DB" | wc -c)" -gt 63 ]; then
     exit 1
 fi
 
+# Check once before staging, so failure reporting also knows when live is absent.
+# A catalog error must abort, not be interpreted as a missing database.
+LIVE_EXISTS=$(admin_sql -At -c "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $(sql_literal "$DB_NAME"));")
+
 echo "Restoring backup into staging database '${STAGING_DB}'..."
 admin_sql -c "CREATE DATABASE $(sql_identifier "$STAGING_DB") TEMPLATE template0;"
 STAGING_CREATED=1
@@ -203,18 +222,28 @@ docker exec "$CONTAINER_NAME" psql -X -v ON_ERROR_STOP=1 -U "$DB_USER" -d "$STAG
 
 # Read the old database's size before the swap, so a failed query cannot leave
 # live renamed. App services must remain stopped throughout the restore.
-KEPT_SIZE=$(admin_sql -At -c "SELECT pg_size_pretty(pg_database_size($(sql_literal "$DB_NAME")));")
-admin_sql -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $(sql_literal "$DB_NAME") AND pid <> pg_backend_pid();"
-admin_sql -c "ALTER DATABASE $(sql_identifier "$DB_NAME") RENAME TO $(sql_identifier "$KEPT_DB");"
-LIVE_RENAMED=1
+if [ "$LIVE_EXISTS" = t ]; then
+    KEPT_SIZE=$(admin_sql -At -c "SELECT pg_size_pretty(pg_database_size($(sql_literal "$DB_NAME")));")
+    admin_sql -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $(sql_literal "$DB_NAME") AND pid <> pg_backend_pid();"
+fi
+# post_restore may restart TimescaleDB workers connected to staging.
+admin_sql -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $(sql_literal "$STAGING_DB") AND pid <> pg_backend_pid();"
+if [ "$LIVE_EXISTS" = t ]; then
+    admin_sql -c "ALTER DATABASE $(sql_identifier "$DB_NAME") RENAME TO $(sql_identifier "$KEPT_DB");"
+    LIVE_RENAMED=1
+fi
 admin_sql -c "ALTER DATABASE $(sql_identifier "$STAGING_DB") RENAME TO $(sql_identifier "$DB_NAME");"
 
 echo ""
 echo "========================================"
 echo "Restore completed successfully at $(date)"
 echo "========================================"
-echo "Kept database: ${KEPT_DB} (${KEPT_SIZE})"
-echo "It is kept; the operator must drop it explicitly when no longer needed."
+if [ "$LIVE_EXISTS" = t ]; then
+    echo "Kept database: ${KEPT_DB} (${KEPT_SIZE})"
+    echo "It is kept; the operator must drop it explicitly when no longer needed."
+else
+    echo "No live database existed, so none was kept."
+fi
 echo ""
 echo "Next steps:"
 echo "  1. Restart the application services"

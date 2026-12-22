@@ -111,7 +111,7 @@ class ContextPackService:
                 skipped_count=r.skipped_count,
                 flagged_count=r.flagged_count,
             )
-            for r in await self.handoff_service.recent(limit=5)
+            for r in await self.handoff_service.recent(user_id, limit=5)
         ]
         lessons = [
             PackLesson(

@@ -69,6 +69,11 @@ jobs:
           shellcheck scripts/deploy-demo.sh scripts/test-deploy-demo.sh
           python3 -m pytest scripts/test_deploy_demo.py -q
 
+      - name: Validate backup and restore scripts
+        run: |
+          shellcheck scripts/backup.sh scripts/restore.sh scripts/test-backup-restore.sh
+          bash scripts/test-backup-restore.sh
+
       - name: Lint with ruff
         run: ruff check backend/
 

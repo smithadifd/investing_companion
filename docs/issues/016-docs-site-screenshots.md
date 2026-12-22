@@ -46,7 +46,7 @@ Capture one image per feature page:
    ```
 
 5. Rebuild locally with `npm run build` from `docs-site/` to confirm
-   the images resolve. Push to `main`; the `Docs site` workflow
+   the images resolve. Push to `main`; the `Docs site deploy` workflow
    deploys to `docs.smithadifd.com`.
 
 ## Notes

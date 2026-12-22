@@ -72,8 +72,26 @@ async def run_in_executor(func, *args) -> Any:
 # ISO 4217 codes for currencies users realistically reference. Used to map bare
 # currency codes to Yahoo's forex ticker format (issue #49).
 _CURRENCY_CODES = {
-    "EUR", "JPY", "GBP", "CHF", "CAD", "AUD", "NZD", "CNY", "CNH", "HKD",
-    "SGD", "KRW", "INR", "MXN", "BRL", "ZAR", "SEK", "NOK", "DKK", "TRY",
+    "EUR",
+    "JPY",
+    "GBP",
+    "CHF",
+    "CAD",
+    "AUD",
+    "NZD",
+    "CNY",
+    "CNH",
+    "HKD",
+    "SGD",
+    "KRW",
+    "INR",
+    "MXN",
+    "BRL",
+    "ZAR",
+    "SEK",
+    "NOK",
+    "DKK",
+    "TRY",
 }
 
 _PAIR_RE = re.compile(r"^([A-Z]{3})/([A-Z]{3})$")
@@ -96,14 +114,18 @@ def normalize_symbol(symbol: str) -> str:
         return s
 
     m = _PAIR_RE.match(s)
-    if m and (m.group(1) in _CURRENCY_CODES or m.group(1) == "USD") and (
-        m.group(2) in _CURRENCY_CODES or m.group(2) == "USD"
+    if (
+        m
+        and (m.group(1) in _CURRENCY_CODES or m.group(1) == "USD")
+        and (m.group(2) in _CURRENCY_CODES or m.group(2) == "USD")
     ):
         return f"{m.group(1)}{m.group(2)}=X"
 
     m = _JOINED_PAIR_RE.match(s)
-    if m and (m.group(1) in _CURRENCY_CODES or m.group(1) == "USD") and (
-        m.group(2) in _CURRENCY_CODES or m.group(2) == "USD"
+    if (
+        m
+        and (m.group(1) in _CURRENCY_CODES or m.group(1) == "USD")
+        and (m.group(2) in _CURRENCY_CODES or m.group(2) == "USD")
     ):
         return f"{s}=X"
 
@@ -136,7 +158,9 @@ def _parse_extended_quote(info: dict) -> dict | None:
     def _result(price: Decimal, change_percent: Decimal | None, session: str) -> dict:
         return {
             "price": float(price),
-            "change_percent": float(change_percent) if change_percent is not None else 0.0,
+            "change_percent": float(change_percent)
+            if change_percent is not None
+            else 0.0,
             "session": session,
         }
 
@@ -310,7 +334,9 @@ class YahooFinanceProvider(MarketDataProvider):
 
         previous_close = _safe_decimal(info.get("regularMarketPreviousClose"))
         change = _safe_decimal(info.get("regularMarketChange")) or Decimal("0")
-        change_percent = _safe_decimal(info.get("regularMarketChangePercent")) or Decimal("0")
+        change_percent = _safe_decimal(
+            info.get("regularMarketChangePercent")
+        ) or Decimal("0")
 
         quote = QuoteResponse(
             symbol=symbol.upper(),
@@ -330,7 +356,9 @@ class YahooFinanceProvider(MarketDataProvider):
 
         # Cache the result
         try:
-            await cache_service.set(cache_key, quote.model_dump(mode="json"), QUOTE_CACHE_TTL)
+            await cache_service.set(
+                cache_key, quote.model_dump(mode="json"), QUOTE_CACHE_TTL
+            )
             logger.debug(f"Cached quote for {symbol} (TTL: {QUOTE_CACHE_TTL}s)")
         except Exception as e:
             logger.warning(f"Cache write error for {symbol}: {e}")
@@ -499,8 +527,12 @@ class YahooFinanceProvider(MarketDataProvider):
 
         # Cache the result
         try:
-            await cache_service.set(cache_key, fundamentals.model_dump(mode="json"), FUNDAMENTALS_CACHE_TTL)
-            logger.debug(f"Cached fundamentals for {symbol} (TTL: {FUNDAMENTALS_CACHE_TTL}s)")
+            await cache_service.set(
+                cache_key, fundamentals.model_dump(mode="json"), FUNDAMENTALS_CACHE_TTL
+            )
+            logger.debug(
+                f"Cached fundamentals for {symbol} (TTL: {FUNDAMENTALS_CACHE_TTL}s)"
+            )
         except Exception as e:
             logger.warning(f"Cache write error for fundamentals {symbol}: {e}")
 

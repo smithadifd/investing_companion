@@ -32,9 +32,27 @@ class TestCrossCheckPath:
         "percent_input,fraction_input,rate,price,expected",
         [
             # both shapes of the SAME real yield collapse to one canonical fraction
-            (Decimal("2.5"), Decimal("0.025"), Decimal("2.12"), Decimal("81.56"), Decimal("0.025")),      # KO
-            (Decimal("5.05"), Decimal("0.0505"), Decimal("1.11"), Decimal("21.81"), Decimal("0.0505")),   # T
-            (Decimal("0.32"), Decimal("0.0032"), Decimal("1.08"), Decimal("333.74"), Decimal("0.0032")),  # AAPL (sub-1%)
+            (
+                Decimal("2.5"),
+                Decimal("0.025"),
+                Decimal("2.12"),
+                Decimal("81.56"),
+                Decimal("0.025"),
+            ),  # KO
+            (
+                Decimal("5.05"),
+                Decimal("0.0505"),
+                Decimal("1.11"),
+                Decimal("21.81"),
+                Decimal("0.0505"),
+            ),  # T
+            (
+                Decimal("0.32"),
+                Decimal("0.0032"),
+                Decimal("1.08"),
+                Decimal("333.74"),
+                Decimal("0.0032"),
+            ),  # AAPL (sub-1%)
         ],
     )
     def test_both_shapes_collapse_to_same_fraction(
@@ -53,14 +71,17 @@ class TestFallbackPath:
     @pytest.mark.parametrize(
         "percent_input,expected",
         [
-            (Decimal("2.5"), Decimal("0.025")),    # ticket example
+            (Decimal("2.5"), Decimal("0.025")),  # ticket example
             (Decimal("5.05"), Decimal("0.0505")),  # T
-            (Decimal("12.0"), Decimal("0.12")),    # would overflow Numeric(5,4) if left raw
+            (
+                Decimal("12.0"),
+                Decimal("0.12"),
+            ),  # would overflow Numeric(5,4) if left raw
             # The exact case that shipped unguarded: a genuine sub-1% percent
             # yield whose value is itself < 1. The old `raw>1 ? ÷100 : keep`
             # fallback wrongly KEPT these (rendering 32% / 50%).
             (Decimal("0.32"), Decimal("0.0032")),  # AAPL 0.32%
-            (Decimal("0.5"), Decimal("0.005")),    # 0.5%
+            (Decimal("0.5"), Decimal("0.005")),  # 0.5%
         ],
     )
     def test_no_ground_truth_scales_down_unconditionally(self, percent_input, expected):
@@ -76,7 +97,9 @@ class TestFallbackPath:
 
     def test_fallback_emits_warning(self, caplog):
         """The no-cross-check branch warns so a future pin-shape change is visible."""
-        with caplog.at_level(logging.WARNING, logger="app.services.data_providers.yahoo"):
+        with caplog.at_level(
+            logging.WARNING, logger="app.services.data_providers.yahoo"
+        ):
             _normalize_dividend_yield(Decimal("2.5"))
         assert any(
             "without a rate/price cross-check" in r.getMessage() for r in caplog.records
@@ -84,8 +107,12 @@ class TestFallbackPath:
 
     def test_rate_price_ignored_when_price_missing_or_zero(self):
         """Unusable ground truth falls through to the percent-scale fallback."""
-        assert _normalize_dividend_yield(Decimal("2.5"), Decimal("1.08"), None) == Decimal("0.025")
-        assert _normalize_dividend_yield(Decimal("2.5"), Decimal("1.08"), Decimal("0")) == Decimal("0.025")
+        assert _normalize_dividend_yield(
+            Decimal("2.5"), Decimal("1.08"), None
+        ) == Decimal("0.025")
+        assert _normalize_dividend_yield(
+            Decimal("2.5"), Decimal("1.08"), Decimal("0")
+        ) == Decimal("0.025")
 
 
 class TestCanonicalScaleAndEdges:
@@ -93,10 +120,9 @@ class TestCanonicalScaleAndEdges:
         # downstream multiplies by 100; a 2.5% yield must render as 2.50%.
         assert _normalize_dividend_yield(Decimal("2.5")) * 100 == Decimal("2.5")
         # a fraction-shaped input resolves correctly via the cross-check path.
-        assert (
-            _normalize_dividend_yield(Decimal("0.025"), Decimal("2.12"), Decimal("81.56")) * 100
-            == Decimal("2.5")
-        )
+        assert _normalize_dividend_yield(
+            Decimal("0.025"), Decimal("2.12"), Decimal("81.56")
+        ) * 100 == Decimal("2.5")
 
     def test_float_inputs_supported(self):
         """yfinance hands over Python floats, not Decimals."""

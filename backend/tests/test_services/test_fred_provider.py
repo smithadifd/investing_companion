@@ -99,7 +99,9 @@ class TestRecurrenceKeyOrdinal:
 
     def test_same_month_different_ordinal_keys_are_distinct(self):
         third = macro_recurrence_key(EventType.GDP, date(2026, 4, 9), ordinal="Third")
-        advance = macro_recurrence_key(EventType.GDP, date(2026, 4, 30), ordinal="Advance")
+        advance = macro_recurrence_key(
+            EventType.GDP, date(2026, 4, 30), ordinal="Advance"
+        )
         assert third != advance
 
     def test_ordinal_is_slugified(self):
@@ -327,8 +329,11 @@ class TestSeedSpecsDedup:
     def test_live_and_seed_share_key_scheme(self):
         """A live CPI date and the seeded CPI date for the same month collide on
         recurrence_key — so a live refresh updates the seeded row in place."""
-        seed = {s.recurrence_key for s in seed_statistical_specs(2026)
-                if s.event_type == EventType.CPI.value}
+        seed = {
+            s.recurrence_key
+            for s in seed_statistical_specs(2026)
+            if s.event_type == EventType.CPI.value
+        }
         live_key = macro_recurrence_key(EventType.CPI, date(2026, 1, 30))
         # Seeded Jan CPI key exists and equals the live Jan key regardless of day.
         assert "cpi_2026_01" in seed

@@ -35,11 +35,15 @@ async def list_triggers(
     current_user: User = Depends(get_current_user),
     service: TriggerService = Depends(get_trigger_service),
 ) -> DataResponse[list[TriggerResponse]]:
-    return DataResponse(data=await service.list_triggers(include_retired=include_retired))
+    return DataResponse(
+        data=await service.list_triggers(include_retired=include_retired)
+    )
 
 
 @router.post(
-    "", response_model=DataResponse[TriggerResponse], status_code=status.HTTP_201_CREATED
+    "",
+    response_model=DataResponse[TriggerResponse],
+    status_code=status.HTTP_201_CREATED,
 )
 async def create_trigger(
     data: TriggerCreate,
@@ -50,7 +54,9 @@ async def create_trigger(
     try:
         return DataResponse(data=await service.create_trigger(data))
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
+        )
 
 
 @router.get("/{trigger_id}", response_model=DataResponse[TriggerResponse])
@@ -61,7 +67,9 @@ async def get_trigger(
 ) -> DataResponse[TriggerResponse]:
     trigger = await service.get_trigger(trigger_id)
     if not trigger:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Trigger not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Trigger not found"
+        )
     return DataResponse(data=trigger)
 
 
@@ -76,9 +84,13 @@ async def update_trigger(
     try:
         trigger = await service.update_trigger(trigger_id, data)
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
+        )
     if not trigger:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Trigger not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Trigger not found"
+        )
     return DataResponse(data=trigger)
 
 
@@ -91,7 +103,9 @@ async def delete_trigger(
 ) -> None:
     deleted = await service.delete_trigger(trigger_id)
     if not deleted:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Trigger not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Trigger not found"
+        )
 
 
 @router.post("/{trigger_id}/execute", response_model=DataResponse[TriggerResponse])
@@ -105,7 +119,9 @@ async def execute_trigger(
     """Mark the pre-committed action as taken."""
     trigger = await service.execute_trigger(trigger_id, note=data.note)
     if not trigger:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Trigger not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Trigger not found"
+        )
     return DataResponse(data=trigger)
 
 
@@ -119,9 +135,13 @@ async def rearm_trigger(
     try:
         trigger = await service.rearm_trigger(trigger_id)
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
+        )
     if not trigger:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Trigger not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Trigger not found"
+        )
     return DataResponse(data=trigger)
 
 
@@ -138,5 +158,7 @@ async def retire_trigger(
     """
     trigger = await service.retire_trigger(trigger_id)
     if not trigger:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Trigger not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Trigger not found"
+        )
     return DataResponse(data=trigger)

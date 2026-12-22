@@ -50,6 +50,7 @@ async def two_users(db: AsyncSession):
 # Watchlists
 # ---------------------------------------------------------------------------
 
+
 class TestWatchlistIsolation:
     async def test_b_cannot_see_or_touch_a_watchlist(
         self, client: AsyncClient, db: AsyncSession, two_users
@@ -73,16 +74,22 @@ class TestWatchlistIsolation:
         assert wl_id in [w["id"] for w in a_list.json()["data"]]
 
         # B cannot read / update / delete A's watchlist
-        assert (await client.get(f"/api/v1/watchlists/{wl_id}", headers=hb)).status_code == 404
+        assert (
+            await client.get(f"/api/v1/watchlists/{wl_id}", headers=hb)
+        ).status_code == 404
         assert (
             await client.put(
                 f"/api/v1/watchlists/{wl_id}", json={"name": "hijack"}, headers=hb
             )
         ).status_code == 404
-        assert (await client.delete(f"/api/v1/watchlists/{wl_id}", headers=hb)).status_code == 404
+        assert (
+            await client.delete(f"/api/v1/watchlists/{wl_id}", headers=hb)
+        ).status_code == 404
 
         # A still can (proves the 404s are isolation, not a broken route)
-        assert (await client.get(f"/api/v1/watchlists/{wl_id}", headers=ha)).status_code == 200
+        assert (
+            await client.get(f"/api/v1/watchlists/{wl_id}", headers=ha)
+        ).status_code == 200
 
     async def test_service_scope_hides_other_users_watchlist(
         self, db: AsyncSession, two_users
@@ -97,6 +104,7 @@ class TestWatchlistIsolation:
 # Ratios
 # ---------------------------------------------------------------------------
 
+
 class TestRatioIsolation:
     async def test_b_cannot_see_or_delete_a_custom_ratio(
         self, client: AsyncClient, db: AsyncSession, two_users
@@ -106,7 +114,11 @@ class TestRatioIsolation:
 
         resp = await client.post(
             "/api/v1/ratios",
-            json={"name": "A ratio", "numerator_symbol": "AAA", "denominator_symbol": "BBB"},
+            json={
+                "name": "A ratio",
+                "numerator_symbol": "AAA",
+                "denominator_symbol": "BBB",
+            },
             headers=ha,
         )
         assert resp.status_code == 201
@@ -115,10 +127,16 @@ class TestRatioIsolation:
         b_list = await client.get("/api/v1/ratios", headers=hb)
         assert ratio_id not in [r["id"] for r in b_list.json()["data"]]
 
-        assert (await client.get(f"/api/v1/ratios/{ratio_id}", headers=hb)).status_code == 404
-        assert (await client.delete(f"/api/v1/ratios/{ratio_id}", headers=hb)).status_code == 404
+        assert (
+            await client.get(f"/api/v1/ratios/{ratio_id}", headers=hb)
+        ).status_code == 404
+        assert (
+            await client.delete(f"/api/v1/ratios/{ratio_id}", headers=hb)
+        ).status_code == 404
         # A can still read it
-        assert (await client.get(f"/api/v1/ratios/{ratio_id}", headers=ha)).status_code == 200
+        assert (
+            await client.get(f"/api/v1/ratios/{ratio_id}", headers=ha)
+        ).status_code == 200
 
     async def test_system_ratios_stay_visible_to_all(
         self, client: AsyncClient, db: AsyncSession, two_users
@@ -156,6 +174,7 @@ class TestRatioIsolation:
 # Alerts
 # ---------------------------------------------------------------------------
 
+
 class TestAlertIsolation:
     async def test_b_cannot_see_or_touch_a_alert(
         self, client: AsyncClient, db: AsyncSession, two_users
@@ -171,18 +190,24 @@ class TestAlertIsolation:
         a_list = await client.get("/api/v1/alerts", headers=ha)
         assert alert.id in [x["id"] for x in a_list.json()["data"]]
 
-        assert (await client.get(f"/api/v1/alerts/{alert.id}", headers=hb)).status_code == 404
+        assert (
+            await client.get(f"/api/v1/alerts/{alert.id}", headers=hb)
+        ).status_code == 404
         assert (
             await client.put(
                 f"/api/v1/alerts/{alert.id}", json={"name": "hijack"}, headers=hb
             )
         ).status_code == 404
-        assert (await client.delete(f"/api/v1/alerts/{alert.id}", headers=hb)).status_code == 404
+        assert (
+            await client.delete(f"/api/v1/alerts/{alert.id}", headers=hb)
+        ).status_code == 404
         assert (
             await client.post(f"/api/v1/alerts/{alert.id}/toggle", headers=hb)
         ).status_code == 404
 
-        assert (await client.get(f"/api/v1/alerts/{alert.id}", headers=ha)).status_code == 200
+        assert (
+            await client.get(f"/api/v1/alerts/{alert.id}", headers=ha)
+        ).status_code == 200
 
     async def test_alert_stats_are_per_user(
         self, client: AsyncClient, db: AsyncSession, two_users
@@ -210,6 +235,7 @@ class TestAlertIsolation:
 # Triggers
 # ---------------------------------------------------------------------------
 
+
 class TestTriggerIsolation:
     async def test_b_cannot_see_a_trigger_or_link_a_alert(
         self, client: AsyncClient, db: AsyncSession, two_users
@@ -221,7 +247,12 @@ class TestTriggerIsolation:
 
         resp = await client.post(
             "/api/v1/triggers",
-            json={"name": "A trigger", "rule": "if x", "action": "do y", "alert_ids": [alert_a.id]},
+            json={
+                "name": "A trigger",
+                "rule": "if x",
+                "action": "do y",
+                "alert_ids": [alert_a.id],
+            },
             headers=ha,
         )
         assert resp.status_code == 201
@@ -229,13 +260,22 @@ class TestTriggerIsolation:
 
         b_list = await client.get("/api/v1/triggers", headers=hb)
         assert trigger_id not in [t["id"] for t in b_list.json()["data"]]
-        assert (await client.get(f"/api/v1/triggers/{trigger_id}", headers=hb)).status_code == 404
-        assert (await client.delete(f"/api/v1/triggers/{trigger_id}", headers=hb)).status_code == 404
+        assert (
+            await client.get(f"/api/v1/triggers/{trigger_id}", headers=hb)
+        ).status_code == 404
+        assert (
+            await client.delete(f"/api/v1/triggers/{trigger_id}", headers=hb)
+        ).status_code == 404
 
         # B cannot link A's alert to a trigger of B's own (unknown-alert -> 422)
         resp = await client.post(
             "/api/v1/triggers",
-            json={"name": "B trigger", "rule": "r", "action": "a", "alert_ids": [alert_a.id]},
+            json={
+                "name": "B trigger",
+                "rule": "r",
+                "action": "a",
+                "alert_ids": [alert_a.id],
+            },
             headers=hb,
         )
         assert resp.status_code == 422
@@ -257,17 +297,14 @@ class TestTriggerIsolation:
 # Context pack (the interactive advisor export) — aggregation must be scoped
 # ---------------------------------------------------------------------------
 
+
 class TestContextPackIsolation:
-    async def test_b_context_pack_excludes_a_data(
-        self, db: AsyncSession, two_users
-    ):
+    async def test_b_context_pack_excludes_a_data(self, db: AsyncSession, two_users):
         a, b = two_users
         equity = await create_test_equity(db, symbol="CPISO")
 
         # A's alert, its trigger history, a watchlist target, and a playbook trigger
-        alert_a = await create_test_alert(
-            db, equity, name="A-cp-alert", user_id=a.id
-        )
+        alert_a = await create_test_alert(db, equity, name="A-cp-alert", user_id=a.id)
         db.add(
             AlertHistory(
                 alert_id=alert_a.id,
@@ -279,7 +316,9 @@ class TestContextPackIsolation:
         wl_a = await create_test_watchlist(db, name="A theme", user_id=a.id)
         await create_test_watchlist_item(db, wl_a, equity, target_price=123)
         trig_a = await TriggerService(db, a.id).create_trigger(
-            TriggerCreate(name="A-cp-trigger", rule="if", action="do", alert_ids=[alert_a.id])
+            TriggerCreate(
+                name="A-cp-trigger", rule="if", action="do", alert_ids=[alert_a.id]
+            )
         )
 
         # B's pack must contain none of A's aggregated data
@@ -296,9 +335,7 @@ class TestContextPackIsolation:
         assert "A-cp-trigger" in [x.name for x in pack_a.triggers]
         assert trig_a.id  # created
 
-    async def test_watchlist_theses_are_per_user(
-        self, db: AsyncSession, two_users
-    ):
+    async def test_watchlist_theses_are_per_user(self, db: AsyncSession, two_users):
         a, b = two_users
         eq_a = await create_test_equity(db, symbol="THISA")
         eq_b = await create_test_equity(db, symbol="THISB")
@@ -334,7 +371,9 @@ class TestContextPackIsolation:
         alert_b = await create_test_alert(db, equity, name="B rung", user_id=b.id)
         await TriggerService(db).create_trigger(
             TriggerCreate(
-                name="Legacy shared", rule="if", action="do",
+                name="Legacy shared",
+                rule="if",
+                action="do",
                 alert_ids=[alert_a.id, alert_b.id],
             )
         )
@@ -367,6 +406,7 @@ class TestContextPackIsolation:
 # two UserSetting rows keyed only by `key`, with no user_id filter, so they
 # were process-global: B's write clobbered A's read (and vice versa).
 # ---------------------------------------------------------------------------
+
 
 class TestAISettingsIsolation:
     async def test_b_write_does_not_change_a_read(

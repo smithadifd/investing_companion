@@ -9,6 +9,7 @@ Revises: 20260611_002
 Create Date: 2026-06-11
 
 """
+
 from collections.abc import Sequence
 
 from alembic import op
@@ -16,28 +17,25 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision: str = '20260611_003'
-down_revision: str | None = '20260611_002'
+revision: str = "20260611_003"
+down_revision: str | None = "20260611_002"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    op.add_column("alerts", sa.Column("confirm_checks", sa.Integer(), nullable=True))
     op.add_column(
-        'alerts',
-        sa.Column('confirm_checks', sa.Integer(), nullable=True)
-    )
-    op.add_column(
-        'alerts',
+        "alerts",
         sa.Column(
-            'consecutive_met_count',
+            "consecutive_met_count",
             sa.Integer(),
             nullable=False,
-            server_default='0',
-        )
+            server_default="0",
+        ),
     )
 
 
 def downgrade() -> None:
-    op.drop_column('alerts', 'consecutive_met_count')
-    op.drop_column('alerts', 'confirm_checks')
+    op.drop_column("alerts", "consecutive_met_count")
+    op.drop_column("alerts", "confirm_checks")

@@ -122,7 +122,9 @@ class TestRealizedPnlIncludesFees:
         await db.commit()
 
         await _trade(service, test_user.id, thin.id, TradeType.BUY, 100, 10, 30, 10)
-        await _trade(service, test_user.id, thin.id, TradeType.SELL, 100, "10.20", 30, 8)
+        await _trade(
+            service, test_user.id, thin.id, TradeType.SELL, 100, "10.20", 30, 8
+        )
         await _trade(service, test_user.id, real.id, TradeType.BUY, 50, 20, 10, 6)
         await _trade(service, test_user.id, real.id, TradeType.SELL, 50, 25, 10, 1)
 

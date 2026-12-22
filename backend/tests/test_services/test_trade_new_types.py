@@ -36,7 +36,9 @@ def _at(days_ago: int) -> datetime:
     return datetime.now(timezone.utc) - timedelta(days=days_ago)
 
 
-async def _create(service, user_id, equity_id, trade_type, qty, price, account_id, days_ago):
+async def _create(
+    service, user_id, equity_id, trade_type, qty, price, account_id, days_ago
+):
     return await service.create_trade(
         user_id,
         TradeCreate(
@@ -54,8 +56,10 @@ class TestEnumMembership:
     """The allow-list is an allow-list, and the three groups are disjoint."""
 
     def test_all_eight_members_are_classified(self):
-        classified = set(SHARE_AFFECTING_TRADE_TYPES) | set(NON_FILL_TRADE_TYPES) | set(
-            CASH_LEDGER_TRADE_TYPES
+        classified = (
+            set(SHARE_AFFECTING_TRADE_TYPES)
+            | set(NON_FILL_TRADE_TYPES)
+            | set(CASH_LEDGER_TRADE_TYPES)
         )
         assert classified == set(TradeType), (
             "A TradeType member with no group is exactly the fail-open hazard "
@@ -92,14 +96,23 @@ class TestDividendIsInertToShareCount:
         acct = await create_test_account(db, test_user, name="Roth")
         await db.commit()
 
-        await _create(service, test_user.id, equity.id, TradeType.BUY, 100, 50, acct.id, 30)
+        await _create(
+            service, test_user.id, equity.id, TradeType.BUY, 100, 50, acct.id, 30
+        )
         before = await service.get_open_positions(test_user.id, by_account=True)
         assert [p.quantity for p in before] == [Decimal("100")]
         cost_before = before[0].total_cost
 
         # 100 shares paying $1.20/share = $120 of cash, ZERO shares.
         await _create(
-            service, test_user.id, equity.id, TradeType.DIVIDEND, 100, "1.20", acct.id, 10
+            service,
+            test_user.id,
+            equity.id,
+            TradeType.DIVIDEND,
+            100,
+            "1.20",
+            acct.id,
+            10,
         )
 
         after = await service.get_open_positions(test_user.id, by_account=True)
@@ -296,9 +309,7 @@ class TestUpdateEnforcesTheSameShapeRules:
     """The rules are checked against the RESULTING row, so a partial patch
     cannot walk a trade into a shape the create path forbids."""
 
-    async def test_unassigning_a_dividend_is_refused(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_unassigning_a_dividend_is_refused(self, db: AsyncSession, test_user):
         from app.schemas.trade import TradeUpdate
 
         service = TradeService(db)
@@ -306,7 +317,14 @@ class TestUpdateEnforcesTheSameShapeRules:
         acct = await create_test_account(db, test_user, name="Roth")
         await db.commit()
         created = await _create(
-            service, test_user.id, equity.id, TradeType.DIVIDEND, 100, "1.20", acct.id, 5
+            service,
+            test_user.id,
+            equity.id,
+            TradeType.DIVIDEND,
+            100,
+            "1.20",
+            acct.id,
+            5,
         )
         assert created is not None
 
@@ -315,9 +333,7 @@ class TestUpdateEnforcesTheSameShapeRules:
                 created.id, test_user.id, TradeUpdate(account_id=None)
             )
 
-    async def test_adding_fees_to_a_split_is_refused(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_adding_fees_to_a_split_is_refused(self, db: AsyncSession, test_user):
         from app.schemas.trade import TradeUpdate
 
         service = TradeService(db)

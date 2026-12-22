@@ -38,7 +38,9 @@ from app.services.agents.strategy_brief import NEWS_LIMIT, _collect_news
 
 
 class TestCollectNewsTiebreak:
-    async def test_tied_published_at_resolves_id_descending_stably(self, db: AsyncSession):
+    async def test_tied_published_at_resolves_id_descending_stably(
+        self, db: AsyncSession
+    ):
         """Two news rows share one ``published_at``; the query must return
         them id-descending - not whichever order the DB happens to return
         for the tie - and the same way on every repeated call.
@@ -94,7 +96,9 @@ class TestCollectNewsCapBoundary:
     SQL gets to decide which rows are in vs. out, not just their order?
     """
 
-    async def test_cap_boundary_selects_id_descending_prefix_stably(self, db: AsyncSession):
+    async def test_cap_boundary_selects_id_descending_prefix_stably(
+        self, db: AsyncSession
+    ):
         """More rows share one ``published_at`` than the cap admits: the
         query must return exactly the id-descending PREFIX of the tie set
         (the highest-id rows), excluding the lowest-id rows entirely - not
@@ -131,11 +135,15 @@ class TestCollectNewsCapBoundary:
         await db.commit()
 
         expected_selected_ids = sorted(all_ids, reverse=True)[:NEWS_LIMIT]
-        expected_selected_urls = [id_to_url[news_id] for news_id in expected_selected_ids]
+        expected_selected_urls = [
+            id_to_url[news_id] for news_id in expected_selected_ids
+        ]
         expected_excluded_urls = {id_to_url[news_id] for news_id in all_ids} - set(
             expected_selected_urls
         )
-        assert len(expected_excluded_urls) == 3, "test setup: exactly 3 rows must fall outside the cap"
+        assert len(expected_excluded_urls) == 3, (
+            "test setup: exactly 3 rows must fall outside the cap"
+        )
 
         # Stable across 5 repeated calls, not just lucky once.
         for _ in range(5):

@@ -32,12 +32,18 @@ class AlertConditionType(str, Enum):
 
     ABOVE = "above"  # Price/ratio > threshold
     BELOW = "below"  # Price/ratio < threshold
-    CROSSES_ABOVE = "crosses_above"  # Price crosses above threshold (was below, now above)
-    CROSSES_BELOW = "crosses_below"  # Price crosses below threshold (was above, now below)
+    CROSSES_ABOVE = (
+        "crosses_above"  # Price crosses above threshold (was below, now above)
+    )
+    CROSSES_BELOW = (
+        "crosses_below"  # Price crosses below threshold (was above, now below)
+    )
     PERCENT_UP = "percent_up"  # +X% change in comparison_period
     PERCENT_DOWN = "percent_down"  # -X% change in comparison_period
     PERCENT_FROM_HIGH = "percent_from_high"  # X% drawdown from comparison_period high
-    ENTRY_ZONE = "entry_zone"  # Price enters a tiered entry zone on the linked watchlist item
+    ENTRY_ZONE = (
+        "entry_zone"  # Price enters a tiered entry zone on the linked watchlist item
+    )
 
 
 class Alert(Base, TimestampMixin):
@@ -129,12 +135,8 @@ class Alert(Base, TimestampMixin):
 
     # Relationships
     user: Mapped[Optional["User"]] = relationship(back_populates="alerts")
-    equity: Mapped[Optional["Equity"]] = relationship(
-        "Equity", lazy="selectin"
-    )
-    ratio: Mapped[Optional["Ratio"]] = relationship(
-        "Ratio", lazy="selectin"
-    )
+    equity: Mapped[Optional["Equity"]] = relationship("Equity", lazy="selectin")
+    ratio: Mapped[Optional["Ratio"]] = relationship("Ratio", lazy="selectin")
     history: Mapped[list["AlertHistory"]] = relationship(
         "AlertHistory",
         back_populates="alert",
@@ -151,7 +153,9 @@ class Alert(Base, TimestampMixin):
     )
 
     def __repr__(self) -> str:
-        target = f"equity={self.equity_id}" if self.equity_id else f"ratio={self.ratio_id}"
+        target = (
+            f"equity={self.equity_id}" if self.equity_id else f"ratio={self.ratio_id}"
+        )
         return f"<Alert(id={self.id}, name={self.name}, {target})>"
 
 
@@ -177,7 +181,9 @@ class AlertHistory(Base):
     )  # Snapshot of threshold at trigger time
 
     # Notification tracking
-    notification_sent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    notification_sent: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
+    )
     notification_channel: Mapped[str | None] = mapped_column(
         String(50), nullable=True
     )  # "discord", "email", etc.
@@ -200,9 +206,9 @@ class AlertHistory(Base):
 class AlertDeliveryStatus(str, Enum):
     """Lifecycle of a single alert-notification delivery."""
 
-    PENDING = "pending"      # enqueued, not yet delivered
+    PENDING = "pending"  # enqueued, not yet delivered
     DELIVERED = "delivered"  # confirmed sent to the channel
-    FAILED = "failed"        # retries exhausted; will not be retried
+    FAILED = "failed"  # retries exhausted; will not be retried
 
 
 class AlertDelivery(Base, TimestampMixin):

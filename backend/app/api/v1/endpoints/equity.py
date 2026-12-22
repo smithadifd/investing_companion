@@ -1,6 +1,5 @@
 """Equity API endpoints."""
 
-
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -165,7 +164,9 @@ async def get_peers(
     return DataResponse(data=peers, meta=ResponseMeta.now())
 
 
-@router.get("/{symbol}/events", response_model=DataResponse[list[EconomicEventResponse]])
+@router.get(
+    "/{symbol}/events", response_model=DataResponse[list[EconomicEventResponse]]
+)
 async def get_equity_events(
     symbol: str,
     include_past: bool = Query(False, description="Include past events"),

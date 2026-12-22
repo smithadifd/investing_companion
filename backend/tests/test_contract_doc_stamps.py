@@ -25,7 +25,9 @@ def test_handoff_schema_h1_matches_schema_version():
 def test_advisor_actions_stamp_matches_actions_version():
     # advisor-actions.md carries its stamp in the header block under the H1, not in the H1.
     text = _read("advisor-actions.md")
-    assert text.splitlines()[0].startswith("# "), "advisor-actions.md must open with an H1"
+    assert text.splitlines()[0].startswith("# "), (
+        "advisor-actions.md must open with an H1"
+    )
     header = "\n".join(text.splitlines()[:6])
     match = re.search(r"\*\*`advisor_actions_version`:\s*(\d+\.\d+)\*\*", header)
     assert match, "no advisor_actions_version stamp in advisor-actions.md header"

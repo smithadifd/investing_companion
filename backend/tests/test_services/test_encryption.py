@@ -32,7 +32,9 @@ def _legacy_fernet(secret: str) -> Fernet:
     return Fernet(base64.urlsafe_b64encode(kdf.derive(secret.encode())))
 
 
-def _service(monkeypatch, *, secret: str = SECRET, encryption_key: str = "") -> SettingsService:
+def _service(
+    monkeypatch, *, secret: str = SECRET, encryption_key: str = ""
+) -> SettingsService:
     monkeypatch.setattr(app_settings, "SECRET_KEY", secret)
     monkeypatch.setattr(app_settings, "ENCRYPTION_KEY", encryption_key)
     return SettingsService(db=None)  # db unused by cipher construction
@@ -41,6 +43,7 @@ def _service(monkeypatch, *, secret: str = SECRET, encryption_key: str = "") -> 
 # ---------------------------------------------------------------------------
 # THE non-bricking proof
 # ---------------------------------------------------------------------------
+
 
 def test_old_ciphertext_written_by_original_code_still_decrypts(monkeypatch):
     """A raw, UNVERSIONED Fernet token (what the original code wrote) must
@@ -88,6 +91,7 @@ def test_v2_round_trips_under_the_new_key(monkeypatch):
 # Write-version behavior + key independence
 # ---------------------------------------------------------------------------
 
+
 def test_writes_v1_when_encryption_key_absent(monkeypatch):
     svc = _service(monkeypatch, encryption_key="")
     assert svc._has_dedicated_key is False
@@ -109,11 +113,17 @@ def test_v2_is_independent_of_secret_key_rotation(monkeypatch):
     before = _service(monkeypatch, secret=SECRET, encryption_key=key)
     ciphertext = before._encrypt(plaintext)
 
-    after = _service(monkeypatch, secret="a-completely-different-rotated-secret-key!!", encryption_key=key)
+    after = _service(
+        monkeypatch,
+        secret="a-completely-different-rotated-secret-key!!",
+        encryption_key=key,
+    )
     assert after._decrypt(ciphertext) == plaintext
 
 
-def test_v2_ciphertext_not_readable_after_secret_key_rotation_would_have_broken_v1(monkeypatch):
+def test_v2_ciphertext_not_readable_after_secret_key_rotation_would_have_broken_v1(
+    monkeypatch,
+):
     """Contrast: a v1 value IS coupled to SECRET_KEY (documents why the split
     matters). Rotating SECRET_KEY breaks v1 decryption -> swallowed to a raise."""
     import pytest
@@ -122,7 +132,11 @@ def test_v2_ciphertext_not_readable_after_secret_key_rotation_would_have_broken_
     pre = _service(monkeypatch, secret=SECRET, encryption_key="")
     v1_value = pre._encrypt(plaintext)
 
-    rotated = _service(monkeypatch, secret="rotated-secret-key-32-chars-minimum-xx!!", encryption_key="")
+    rotated = _service(
+        monkeypatch,
+        secret="rotated-secret-key-32-chars-minimum-xx!!",
+        encryption_key="",
+    )
     with pytest.raises(Exception):
         rotated._decrypt(v1_value)
 
@@ -138,6 +152,7 @@ def test_encryption_key_accepts_passphrase_not_only_fernet_key(monkeypatch):
 # ---------------------------------------------------------------------------
 # ENCRYPTED_KEYS membership (fix #2)
 # ---------------------------------------------------------------------------
+
 
 def test_discord_webhook_url_is_encrypted_at_rest():
     assert SettingsService.DISCORD_WEBHOOK_URL in SettingsService.ENCRYPTED_KEYS

@@ -20,7 +20,9 @@ def _parse_finnhub_item(raw: dict) -> NewsItem | None:
     try:
         # Finnhub returns Unix timestamp in 'datetime' field
         timestamp = raw.get("datetime", 0)
-        published_at = datetime.utcfromtimestamp(timestamp) if timestamp else datetime.utcnow()
+        published_at = (
+            datetime.utcfromtimestamp(timestamp) if timestamp else datetime.utcnow()
+        )
 
         # Generate a stable ID from URL
         url = raw.get("url", "")
@@ -43,7 +45,9 @@ def _parse_finnhub_item(raw: dict) -> NewsItem | None:
 
         # Related tickers
         related = raw.get("related", "")
-        symbols = [s.strip() for s in related.split(",") if s.strip()] if related else []
+        symbols = (
+            [s.strip() for s in related.split(",") if s.strip()] if related else []
+        )
 
         return NewsItem(
             id=news_id,
@@ -101,7 +105,9 @@ class NewsService:
         items.sort(key=lambda x: x.published_at, reverse=True)
 
         now = datetime.utcnow()
-        response = NewsResponse(symbol=symbol.upper(), items=items[:limit], cached_at=now)
+        response = NewsResponse(
+            symbol=symbol.upper(), items=items[:limit], cached_at=now
+        )
 
         # Cache the result
         try:
@@ -110,7 +116,9 @@ class NewsService:
                 "cached_at": now.isoformat(),
             }
             await cache_service.set(cache_key, cache_data, SYMBOL_NEWS_CACHE_TTL)
-            logger.debug(f"Cached news for {symbol} ({len(items)} items, TTL: {SYMBOL_NEWS_CACHE_TTL}s)")
+            logger.debug(
+                f"Cached news for {symbol} ({len(items)} items, TTL: {SYMBOL_NEWS_CACHE_TTL}s)"
+            )
         except Exception as e:
             logger.warning(f"Cache write error for news {symbol}: {e}")
 
@@ -154,7 +162,9 @@ class NewsService:
                 "cached_at": now.isoformat(),
             }
             await cache_service.set(cache_key, cache_data, MARKET_NEWS_CACHE_TTL)
-            logger.debug(f"Cached market news ({len(items)} items, TTL: {MARKET_NEWS_CACHE_TTL}s)")
+            logger.debug(
+                f"Cached market news ({len(items)} items, TTL: {MARKET_NEWS_CACHE_TTL}s)"
+            )
         except Exception as e:
             logger.warning(f"Cache write error for market news: {e}")
 

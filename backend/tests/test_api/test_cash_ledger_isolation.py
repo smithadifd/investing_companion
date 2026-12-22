@@ -64,7 +64,9 @@ async def two_users(db: AsyncSession):
     return a, b
 
 
-async def _cash_row(db, user, account, kind=TradeType.DEPOSIT, amount="1000", days=10, **kw):
+async def _cash_row(
+    db, user, account, kind=TradeType.DEPOSIT, amount="1000", days=10, **kw
+):
     row = CashTransaction(
         user_id=user.id,
         account_id=account.id,
@@ -207,9 +209,14 @@ class TestDividendAndSplitRowIsolation:
         a_account = await create_test_account(db, a, name="A Roth")
         equity = await create_test_equity(db, symbol="XDIV")
         await create_test_trade(
-            db, equity, a, trade_type=TradeType.DIVIDEND,
-            quantity=Decimal("100"), price=Decimal("1.20"),
-            executed_at=_ago(5), account_id=a_account.id,
+            db,
+            equity,
+            a,
+            trade_type=TradeType.DIVIDEND,
+            quantity=Decimal("100"),
+            price=Decimal("1.20"),
+            executed_at=_ago(5),
+            account_id=a_account.id,
         )
         await db.commit()
         hb = await _headers(db, b)
@@ -225,9 +232,14 @@ class TestDividendAndSplitRowIsolation:
         a_account = await create_test_account(db, a, name="A Roth")
         equity = await create_test_equity(db, symbol="XDIV2")
         await create_test_trade(
-            db, equity, a, trade_type=TradeType.DIVIDEND,
-            quantity=Decimal("100"), price=Decimal("1.20"),
-            executed_at=_ago(5), account_id=a_account.id,
+            db,
+            equity,
+            a,
+            trade_type=TradeType.DIVIDEND,
+            quantity=Decimal("100"),
+            price=Decimal("1.20"),
+            executed_at=_ago(5),
+            account_id=a_account.id,
         )
         await db.commit()
 
@@ -248,18 +260,33 @@ class TestDividendAndSplitRowIsolation:
         a_account = await create_test_account(db, a, name="A Roth")
         b_account = await create_test_account(db, b, name="B Roth")
         await create_test_trade(
-            db, equity, a, quantity=Decimal("100"), price=Decimal("400"),
-            executed_at=_ago(30), account_id=a_account.id,
+            db,
+            equity,
+            a,
+            quantity=Decimal("100"),
+            price=Decimal("400"),
+            executed_at=_ago(30),
+            account_id=a_account.id,
         )
         await create_test_trade(
-            db, equity, b, quantity=Decimal("100"), price=Decimal("400"),
-            executed_at=_ago(30), account_id=b_account.id,
+            db,
+            equity,
+            b,
+            quantity=Decimal("100"),
+            price=Decimal("400"),
+            executed_at=_ago(30),
+            account_id=b_account.id,
         )
         # Only A records the split.
         await create_test_trade(
-            db, equity, a, trade_type=TradeType.SPLIT,
-            quantity=Decimal("4"), price=Decimal("0"),
-            executed_at=_ago(20), account_id=None,
+            db,
+            equity,
+            a,
+            trade_type=TradeType.SPLIT,
+            quantity=Decimal("4"),
+            price=Decimal("0"),
+            executed_at=_ago(20),
+            account_id=None,
         )
         await db.commit()
 

@@ -34,6 +34,7 @@ Revises: 20260723_002
 Create Date: 2026-07-24
 
 """
+
 from collections.abc import Sequence
 
 from alembic import op
@@ -41,61 +42,67 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision: str = '20260724_001'
-down_revision: str | None = '20260723_002'
+revision: str = "20260724_001"
+down_revision: str | None = "20260723_002"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
     op.add_column(
-        'trades',
+        "trades",
         sa.Column(
-            'source', sa.String(length=50),
-            nullable=False, server_default='manual',
+            "source",
+            sa.String(length=50),
+            nullable=False,
+            server_default="manual",
         ),
     )
     op.add_column(
-        'trades',
+        "trades",
         sa.Column(
-            'is_synthetic', sa.Boolean(),
-            nullable=False, server_default=sa.false(),
+            "is_synthetic",
+            sa.Boolean(),
+            nullable=False,
+            server_default=sa.false(),
         ),
     )
     op.add_column(
-        'trades',
+        "trades",
         sa.Column(
-            'basis_is_estimated', sa.Boolean(),
-            nullable=False, server_default=sa.false(),
+            "basis_is_estimated",
+            sa.Boolean(),
+            nullable=False,
+            server_default=sa.false(),
         ),
     )
     op.add_column(
-        'trades',
-        sa.Column('source_import_run_id', sa.Integer(), nullable=True),
+        "trades",
+        sa.Column("source_import_run_id", sa.Integer(), nullable=True),
     )
     op.create_foreign_key(
-        'fk_trades_source_import_run',
-        'trades', 'broker_import_runs',
-        ['source_import_run_id'], ['id'],
-        ondelete='SET NULL',
+        "fk_trades_source_import_run",
+        "trades",
+        "broker_import_runs",
+        ["source_import_run_id"],
+        ["id"],
+        ondelete="SET NULL",
     )
     # At most one synthetic trade per (user, account, equity, run). Partial so
     # ordinary (non-synthetic) trades never contend.
     op.create_index(
-        'uq_trades_synthetic_adoption',
-        'trades',
-        ['user_id', 'account_id', 'equity_id', 'source_import_run_id'],
+        "uq_trades_synthetic_adoption",
+        "trades",
+        ["user_id", "account_id", "equity_id", "source_import_run_id"],
         unique=True,
-        postgresql_where=sa.text('is_synthetic'),
+        postgresql_where=sa.text("is_synthetic"),
     )
 
 
 def downgrade() -> None:
-    op.drop_index('uq_trades_synthetic_adoption', table_name='trades')
-    op.drop_constraint(
-        'fk_trades_source_import_run', 'trades', type_='foreignkey'
-    )
-    op.drop_column('trades', 'source_import_run_id')
-    op.drop_column('trades', 'basis_is_estimated')
-    op.drop_column('trades', 'is_synthetic')
-    op.drop_column('trades', 'source')
+    op.drop_index("uq_trades_synthetic_adoption", table_name="trades")
+    op.drop_constraint("fk_trades_source_import_run", "trades", type_="foreignkey")
+    op.drop_column("trades", "source_import_run_id")
+    op.drop_column("trades", "basis_is_estimated")
+    op.drop_column("trades", "is_synthetic")
+    op.drop_column("trades", "source")

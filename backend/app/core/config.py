@@ -1,6 +1,7 @@
 """
 Application configuration using Pydantic Settings
 """
+
 import sys
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -65,7 +66,7 @@ class Settings(BaseSettings):
             if self.SECRET_KEY in _INSECURE_SECRET_KEYS:
                 errors.append(
                     "SECRET_KEY must be set to a secure value in production. "
-                    "Generate with: python -c \"import secrets; print(secrets.token_urlsafe(32))\""
+                    'Generate with: python -c "import secrets; print(secrets.token_urlsafe(32))"'
                 )
             if len(self.SECRET_KEY) < 32:
                 errors.append("SECRET_KEY must be at least 32 characters in production")
@@ -80,20 +81,27 @@ class Settings(BaseSettings):
                     "WARNING: ENCRYPTION_KEY is not set. Secrets-at-rest fall back "
                     "to the legacy SECRET_KEY-derived key; rotating SECRET_KEY will "
                     "then brick stored Schwab/Claude tokens. Set ENCRYPTION_KEY "
-                    "(python -c \"from cryptography.fernet import Fernet; "
-                    "print(Fernet.generate_key().decode())\").",
+                    '(python -c "from cryptography.fernet import Fernet; '
+                    'print(Fernet.generate_key().decode())").',
                     file=sys.stderr,
                 )
 
             # Check database password (extract from URL)
-            if "investing_dev" in self.DATABASE_URL or ":investing@" in self.DATABASE_URL:
+            if (
+                "investing_dev" in self.DATABASE_URL
+                or ":investing@" in self.DATABASE_URL
+            ):
                 errors.append(
                     "DATABASE_URL contains default development credentials. "
                     "Use strong credentials in production."
                 )
 
             # Check CORS origins
-            origins = self.CORS_ORIGINS if isinstance(self.CORS_ORIGINS, list) else [self.CORS_ORIGINS]
+            origins = (
+                self.CORS_ORIGINS
+                if isinstance(self.CORS_ORIGINS, list)
+                else [self.CORS_ORIGINS]
+            )
             if "*" in origins:
                 errors.append(
                     "CORS_ORIGINS must not contain '*' in production. "
@@ -119,7 +127,10 @@ class Settings(BaseSettings):
 
             if errors:
                 print("\n" + "=" * 60, file=sys.stderr)
-                print("FATAL: Production configuration validation failed!", file=sys.stderr)
+                print(
+                    "FATAL: Production configuration validation failed!",
+                    file=sys.stderr,
+                )
                 print("=" * 60, file=sys.stderr)
                 for error in errors:
                     print(f"  - {error}", file=sys.stderr)
@@ -152,7 +163,6 @@ class Settings(BaseSettings):
         if isinstance(v, str):
             return [entry.strip() for entry in v.split(",") if entry.strip()]
         return v
-
 
     # Authentication
     JWT_ALGORITHM: str = "HS256"

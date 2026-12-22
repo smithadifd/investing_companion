@@ -68,19 +68,21 @@ class TestBuildTradeReadiness:
         items = await build_trade_readiness(db, test_user.id)
         assert items == []
 
-    async def test_hit_trigger_with_position_context(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_hit_trigger_with_position_context(self, db: AsyncSession, test_user):
         equity = await create_test_equity(db, symbol="TR2")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             threshold_value=100.0,
             last_checked_value=50.0,
             last_triggered_at=datetime.now(timezone.utc) - timedelta(hours=3),
         )
         await create_test_trade(
-            db, equity, test_user,
-            quantity=Decimal("50"), price=Decimal("22.10"),
+            db,
+            equity,
+            test_user,
+            quantity=Decimal("50"),
+            price=Decimal("22.10"),
         )
         await _make_trigger(db, [alert.id], name="TR2 add")
 
@@ -126,9 +128,7 @@ class TestBuildTradeReadiness:
         items = await build_trade_readiness(db, test_user.id)
         assert items == []
 
-    async def test_inactive_linked_alert_counted(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_inactive_linked_alert_counted(self, db: AsyncSession, test_user):
         equity = await create_test_equity(db, symbol="TR5")
         live = await create_test_alert(
             db, equity, threshold_value=100.0, last_checked_value=98.0
@@ -142,9 +142,7 @@ class TestBuildTradeReadiness:
         assert len(items) == 1
         assert items[0].inactive_alert_count == 1
 
-    async def test_event_inside_window_attached(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_event_inside_window_attached(self, db: AsyncSession, test_user):
         equity = await create_test_equity(db, symbol="TR6")
         alert = await create_test_alert(
             db, equity, threshold_value=100.0, last_checked_value=98.0
@@ -161,9 +159,7 @@ class TestBuildTradeReadiness:
         assert events[0].symbol == "TR6"
         assert events[0].days_away == 2
 
-    async def test_event_outside_window_excluded(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_event_outside_window_excluded(self, db: AsyncSession, test_user):
         equity = await create_test_equity(db, symbol="TR7")
         alert = await create_test_alert(
             db, equity, threshold_value=100.0, last_checked_value=98.0
@@ -177,9 +173,7 @@ class TestBuildTradeReadiness:
         assert len(items) == 1
         assert items[0].upcoming_events == []
 
-    async def test_hit_sorts_before_approaching(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_hit_sorts_before_approaching(self, db: AsyncSession, test_user):
         eq_a = await create_test_equity(db, symbol="TR8")
         approaching = await create_test_alert(
             db, eq_a, threshold_value=100.0, last_checked_value=98.0
@@ -187,7 +181,8 @@ class TestBuildTradeReadiness:
         await _make_trigger(db, [approaching.id], name="Approaching one")
         eq_b = await create_test_equity(db, symbol="TR9")
         hit = await create_test_alert(
-            db, eq_b,
+            db,
+            eq_b,
             threshold_value=100.0,
             last_checked_value=50.0,
             last_triggered_at=datetime.now(timezone.utc) - timedelta(hours=1),
@@ -204,7 +199,9 @@ class TestBuildTradeReadiness:
         )
         await _make_trigger(db, [alert.id], name="TR11 entry")
         await create_test_lesson(
-            db, equity, test_user,
+            db,
+            equity,
+            test_user,
             thesis_outcome="wrong",
             lesson="Bought the first touch; zone broke.",
         )
@@ -242,12 +239,8 @@ class TestBuildTradeReadiness:
         ura = await create_test_equity(db, symbol="URA")
         ccj = await create_test_equity(db, symbol="CCJ")
         wl = await create_test_watchlist(db, name="Uranium")
-        await create_test_watchlist_item(
-            db, wl, ura, catalyst_tags=["uranium restart"]
-        )
-        await create_test_watchlist_item(
-            db, wl, ccj, catalyst_tags=["uranium restart"]
-        )
+        await create_test_watchlist_item(db, wl, ura, catalyst_tags=["uranium restart"])
+        await create_test_watchlist_item(db, wl, ccj, catalyst_tags=["uranium restart"])
         await create_test_trade(db, ccj, test_user, quantity=Decimal("10"))
         alert = await create_test_alert(
             db, ura, threshold_value=100.0, last_checked_value=98.0

@@ -49,7 +49,10 @@ def _alert_distance(alert: Alert) -> Decimal | None:
     """Percent move from last checked value to threshold (None for percent conditions)."""
     # Percent conditions and entry zones have no single threshold to
     # measure against (zone alerts store 0)
-    if alert.condition_type.startswith("percent") or alert.condition_type == "entry_zone":
+    if (
+        alert.condition_type.startswith("percent")
+        or alert.condition_type == "entry_zone"
+    ):
         return None
     if not alert.last_checked_value:
         return None
@@ -96,9 +99,7 @@ def derive_signal(alerts: list[Alert]) -> TriggerSignal:
 
 
 class TriggerService:
-    def __init__(
-        self, db: AsyncSession, user_id: uuid.UUID | None = None
-    ) -> None:
+    def __init__(self, db: AsyncSession, user_id: uuid.UUID | None = None) -> None:
         self.db = db
         self.user_id = user_id
 
@@ -148,7 +149,7 @@ class TriggerService:
         await self.db.flush()
         await self._set_alert_links(trigger, data.alert_ids)
         await self.db.commit()
-        return (await self.get_trigger(trigger.id))  # re-read with links loaded
+        return await self.get_trigger(trigger.id)  # re-read with links loaded
 
     async def update_trigger(
         self, trigger_id: int, data: TriggerUpdate

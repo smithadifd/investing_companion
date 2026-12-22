@@ -104,9 +104,7 @@ def _as_utc(value: datetime) -> datetime:
     return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
 
 
-async def _transaction_sync_lag(
-    session: AsyncSession, user_id
-) -> _SyncLag | None:
+async def _transaction_sync_lag(session: AsyncSession, user_id) -> _SyncLag | None:
     """Lag for ``user_id``'s Schwab transaction ingestion, or None.
 
     None means "nothing is linked": no ACTIVE Schwab ``AccountLink``, so no

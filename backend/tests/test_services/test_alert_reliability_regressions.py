@@ -23,7 +23,9 @@ from app.services.alert import AlertService
 from tests.factories import create_test_alert, create_test_equity, create_test_user
 
 
-def _mock_quote(price: float, high: float | None = None, low: float | None = None) -> QuoteResponse:
+def _mock_quote(
+    price: float, high: float | None = None, low: float | None = None
+) -> QuoteResponse:
     return QuoteResponse(
         symbol="TEST",
         price=price,
@@ -157,7 +159,8 @@ class TestSustainedCounterLockstep:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity = await create_test_equity(db, symbol="LOCK1")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_below",
             threshold_value=100.0,
             confirm_checks=3,
@@ -223,7 +226,8 @@ class TestIntradayWickReFire:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity = await create_test_equity(db, symbol="WICK1")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_below",
             threshold_value=52.0,
             was_above_threshold=True,
@@ -255,7 +259,8 @@ class TestIntradayWickReFire:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity = await create_test_equity(db, symbol="WICK2")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_above",
             threshold_value=50.0,
             was_above_threshold=False,
@@ -284,7 +289,8 @@ class TestIntradayWickReFire:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity = await create_test_equity(db, symbol="WICK3")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_below",
             threshold_value=52.0,
             was_above_threshold=True,
@@ -332,7 +338,8 @@ class TestIntradayWickReFire:
             for price, high, low in shapes:
                 for starting_latch in (True, False):
                     alert = await create_test_alert(
-                        db, equity,
+                        db,
+                        equity,
                         condition_type=condition,
                         threshold_value=float(threshold),
                         was_above_threshold=starting_latch,
@@ -374,7 +381,8 @@ class TestIntradayWickReFire:
         # Created at 52.50 — above the threshold — but the session low had
         # already touched 49.00 before the alert existed.
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_below",
             threshold_value=52.0,
             was_above_threshold=None,
@@ -404,7 +412,8 @@ class TestIntradayWickReFire:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity = await create_test_equity(db, symbol="BASE2")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_above",
             threshold_value=50.0,
             was_above_threshold=None,
@@ -445,11 +454,16 @@ class TestLatchInvalidatedOnConfigChange:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity = await create_test_equity(db, symbol="RELVL1")
         alert = await create_test_alert(
-            db, equity, condition_type="crosses_below", threshold_value=41.0,
+            db,
+            equity,
+            condition_type="crosses_below",
+            threshold_value=41.0,
         )
         service = AlertService(db)
         mock_yahoo = AsyncMock()
-        mock_yahoo.get_quote = AsyncMock(return_value=_mock_quote(49.80, high=50.0, low=49.5))
+        mock_yahoo.get_quote = AsyncMock(
+            return_value=_mock_quote(49.80, high=50.0, low=49.5)
+        )
         service.provider = mock_yahoo
 
         # Baseline, then a check that latches "above 41".
@@ -491,7 +505,10 @@ class TestLatchInvalidatedOnConfigChange:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity = await create_test_equity(db, symbol="SUST1")
         alert = await create_test_alert(
-            db, equity, condition_type="crosses_below", threshold_value=52.0,
+            db,
+            equity,
+            condition_type="crosses_below",
+            threshold_value=52.0,
             confirm_checks=2,
         )
         service = AlertService(db)
@@ -499,7 +516,9 @@ class TestLatchInvalidatedOnConfigChange:
         # Price ABOVE the threshold while the session low wicks through it.
         # The sustained evaluator ignores that; the latch does not, so it
         # accrues "below" while price is in fact above.
-        mock_yahoo.get_quote = AsyncMock(return_value=_mock_quote(52.50, high=53.0, low=51.0))
+        mock_yahoo.get_quote = AsyncMock(
+            return_value=_mock_quote(52.50, high=53.0, low=51.0)
+        )
         service.provider = mock_yahoo
 
         await service.process_alert(alert)
@@ -545,11 +564,16 @@ class TestLatchInvalidatedOnConfigChange:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity = await create_test_equity(db, symbol="NOOP1")
         alert = await create_test_alert(
-            db, equity, condition_type="crosses_below", threshold_value=52.0,
+            db,
+            equity,
+            condition_type="crosses_below",
+            threshold_value=52.0,
         )
         service = AlertService(db)
         mock_yahoo = AsyncMock()
-        mock_yahoo.get_quote = AsyncMock(return_value=_mock_quote(54.0, high=54.5, low=53.5))
+        mock_yahoo.get_quote = AsyncMock(
+            return_value=_mock_quote(54.0, high=54.5, low=53.5)
+        )
         service.provider = mock_yahoo
 
         await service.process_alert(alert)
@@ -557,11 +581,14 @@ class TestLatchInvalidatedOnConfigChange:
         assert alert.was_above_threshold is True
 
         # Re-send the SAME threshold and condition, plus a real edit elsewhere.
-        await service.update_alert(alert.id, AlertUpdate(
-            threshold_value=Decimal("52"),
-            condition_type=AlertConditionType.CROSSES_BELOW,
-            notes="unchanged config, new note",
-        ))
+        await service.update_alert(
+            alert.id,
+            AlertUpdate(
+                threshold_value=Decimal("52"),
+                condition_type=AlertConditionType.CROSSES_BELOW,
+                notes="unchanged config, new note",
+            ),
+        )
         await db.refresh(alert)
         assert alert.was_above_threshold is True, (
             "a no-op config PUT must not re-baseline"

@@ -91,7 +91,7 @@ class TestParseSchwabQuote:
 
     def test_pre_session_with_stale_trade_from_yesterday_degrades(self):
         now = _et(8, 0)
-        yesterday_post = _ms(_et(19, 0) .replace(day=8))
+        yesterday_post = _ms(_et(19, 0).replace(day=8))
         data = _schwab_data(quote={"tradeTime": yesterday_post})
         quote = _parse_schwab_quote(data, "pre", now)
         assert quote["session"] == "closed"
@@ -99,8 +99,11 @@ class TestParseSchwabQuote:
     def test_post_session_uses_postmarket_percent_when_present(self):
         now = _et(17, 0)
         data = _schwab_data(
-            quote={"tradeTime": _ms(_et(16, 45)), "postMarketPercentChange": -7.0,
-                   "lastPrice": 93.0}
+            quote={
+                "tradeTime": _ms(_et(16, 45)),
+                "postMarketPercentChange": -7.0,
+                "lastPrice": 93.0,
+            }
         )
         quote = _parse_schwab_quote(data, "post", now)
         assert quote == {"price": 93.0, "change_percent": -7.0, "session": "post"}
@@ -123,7 +126,10 @@ class TestParseSchwabQuote:
         assert quote == {"price": 100.0, "change_percent": -1.5, "session": "closed"}
 
     def test_no_price_data_returns_none(self):
-        assert _parse_schwab_quote({"quote": {}, "regular": {}}, "regular", _et(12, 0)) is None
+        assert (
+            _parse_schwab_quote({"quote": {}, "regular": {}}, "regular", _et(12, 0))
+            is None
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -192,7 +198,9 @@ class TestSchwabProviderRouting:
     async def test_non_equity_symbols_delegate_to_fallback(self, no_cache):
         fallback = AsyncMock()
         fallback.get_extended_quote.return_value = {
-            "price": 1.0, "change_percent": 0.5, "session": "regular",
+            "price": 1.0,
+            "change_percent": 0.5,
+            "session": "regular",
         }
         provider = _provider(fallback)
 
@@ -379,8 +387,7 @@ class TestQuoteRoleDefaultOff:
 
         assert sb.get_extended_quote_provider is get_extended_quote_provider
         assert (
-            premarket_pulse.get_extended_quote_provider
-            is get_extended_quote_provider
+            premarket_pulse.get_extended_quote_provider is get_extended_quote_provider
         )
 
         _configure_schwab(monkeypatch, quotes=False)
@@ -435,9 +442,7 @@ class TestGetExtendedQuoteProvider:
         assert isinstance(provider, SchwabProvider)
         assert provider.user_id == test_user.id
 
-    async def test_expired_token_falls_back_to_yahoo(
-        self, db, test_user, monkeypatch
-    ):
+    async def test_expired_token_falls_back_to_yahoo(self, db, test_user, monkeypatch):
         from app.services.data_providers import get_extended_quote_provider
         from app.services.data_providers.yahoo import YahooFinanceProvider
         from app.services.settings import SettingsService
@@ -668,9 +673,16 @@ class TestGetPositions:
     async def test_happy_path_returns_position_list(self, no_cache):
         provider = _provider(AsyncMock())
         provider._client = AsyncMock()
-        positions = [_position_fixture(), _position_fixture(instrument={
-            "assetType": "EQUITY", "cusip": "888888888", "symbol": "OTHR",
-        })]
+        positions = [
+            _position_fixture(),
+            _position_fixture(
+                instrument={
+                    "assetType": "EQUITY",
+                    "cusip": "888888888",
+                    "symbol": "OTHR",
+                }
+            ),
+        ]
         provider._client.get_account.return_value = _StubResponse(
             200, _account_details_fixture(positions)
         )

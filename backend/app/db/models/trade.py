@@ -109,7 +109,11 @@ class Trade(Base, TimestampMixin):
         index=True,
     )
     trade_type: Mapped[TradeType] = mapped_column(
-        Enum(TradeType, name="trade_type_enum", values_callable=lambda x: [e.value for e in x]),
+        Enum(
+            TradeType,
+            name="trade_type_enum",
+            values_callable=lambda x: [e.value for e in x],
+        ),
         nullable=False,
     )
     # Unsigned magnitude: direction is carried by ``trade_type`` (buy/sell/
@@ -330,7 +334,9 @@ class TradePair(Base):
         Index("idx_trade_pairs_user_equity", "user_id", "equity_id"),
         Index("idx_trade_pairs_open_trade", "open_trade_id"),
         Index("idx_trade_pairs_close_trade", "close_trade_id"),
-        Index("idx_trade_pairs_user_account_equity", "user_id", "account_id", "equity_id"),
+        Index(
+            "idx_trade_pairs_user_account_equity", "user_id", "account_id", "equity_id"
+        ),
     )
 
     def __repr__(self) -> str:

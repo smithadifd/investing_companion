@@ -171,7 +171,9 @@ def _log_redis_failure(operation: str, exc: Exception) -> None:
         (redis_exceptions.ConnectionError, redis_exceptions.TimeoutError, OSError),
     ):
         logger.warning(
-            "AI token budget %s failed, allowing request (fail open): %s", operation, exc
+            "AI token budget %s failed, allowing request (fail open): %s",
+            operation,
+            exc,
         )
     else:
         logger.error(
@@ -483,7 +485,9 @@ class AITokenBudget:
         if not ok:
             raise BudgetExceededError(int(current_or_total), limit)
 
-        return ReservationToken(id=reservation_id, who=who, day=day, reserved=tokens, tracked=True)
+        return ReservationToken(
+            id=reservation_id, who=who, day=day, reserved=tokens, tracked=True
+        )
 
     async def settle(
         self,
@@ -548,7 +552,9 @@ class AITokenBudget:
             result = await settle_script(
                 keys=[
                     self._day_key(reservation.who, reservation.day),
-                    self._reservation_key(reservation.who, reservation.day, reservation.id),
+                    self._reservation_key(
+                        reservation.who, reservation.day, reservation.id
+                    ),
                     self._settled_key(reservation.who, reservation.day, reservation.id),
                 ],
                 args=[actual, _SETTLED_MARKER_TTL_SECONDS, _KEY_TTL_SECONDS],
@@ -572,7 +578,9 @@ class AITokenBudget:
                 actual,
             )
 
-    async def release(self, user_id: uuid.UUID | None, reservation: ReservationToken) -> None:
+    async def release(
+        self, user_id: uuid.UUID | None, reservation: ReservationToken
+    ) -> None:
         """Convenience wrapper: settle a reservation with zero actual usage.
 
         Used when a call fails/is cancelled before any tokens are known to

@@ -79,6 +79,7 @@ def deliver_pending_notifications(self):
     exhausted retries to a terminal ``failed`` state, so nothing is lost. On an
     unexpected error the task retries with backoff.
     """
+
     async def _deliver():
         async with AsyncSessionLocal() as session:
             service = AlertService(session)
@@ -156,7 +157,10 @@ def send_morning_pulse():
             format_needs_attention_lines,
         )
         from app.services.catalysts import get_catalyst_lines
-        from app.services.notifications.formatters import MorningData, format_morning_pulse
+        from app.services.notifications.formatters import (
+            MorningData,
+            format_morning_pulse,
+        )
         from app.services.watchlist import WatchlistService
 
         yahoo = YahooFinanceProvider()
@@ -187,7 +191,10 @@ def send_morning_pulse():
             try:
                 q = await yahoo.get_quote("^TNX")
                 if q:
-                    ten_year_data = {"price": float(q.price), "change": float(q.change or 0)}
+                    ten_year_data = {
+                        "price": float(q.price),
+                        "change": float(q.change or 0),
+                    }
             except Exception as e:
                 logger.warning(f"Failed to fetch 10Y: {e}")
 
@@ -206,19 +213,23 @@ def send_morning_pulse():
                 try:
                     q = await yahoo.get_quote(symbol)
                     if q and q.change_percent is not None:
-                        overnight_moves.append({
-                            "name": name,
-                            "symbol": symbol,
-                            "change_percent": float(q.change_percent),
-                            "price": float(q.price),
-                        })
+                        overnight_moves.append(
+                            {
+                                "name": name,
+                                "symbol": symbol,
+                                "change_percent": float(q.change_percent),
+                                "price": float(q.price),
+                            }
+                        )
                 except Exception as e:
                     logger.warning(f"Failed to fetch {symbol}: {e}")
 
             # --- Today's calendar events ---
             event_service = EconomicEventService(session)
             today_result = await event_service.get_upcoming_events(
-                days_ahead=1, user_id=None, limit=15,
+                days_ahead=1,
+                user_id=None,
+                limit=15,
             )
             calendar_events = [
                 {
@@ -241,7 +252,9 @@ def send_morning_pulse():
             all_watchlists = await watchlist_service.list_watchlists()
             watchlist_symbols: list[str] = []
             for wl_summary in all_watchlists:
-                wl = await watchlist_service.get_watchlist(wl_summary.id, include_quotes=False)
+                wl = await watchlist_service.get_watchlist(
+                    wl_summary.id, include_quotes=False
+                )
                 if not wl:
                     continue
                 watchlist_symbols.extend(item.equity.symbol for item in wl.items)
@@ -257,19 +270,24 @@ def send_morning_pulse():
                     await provider_close()
 
             # --- Alert stats ---
-            active_count = await session.scalar(
-                select(func.count(Alert.id)).where(Alert.is_active == True)  # noqa: E712
-            ) or 0
-            # Triggered since previous close (21:30 UTC yesterday = 4:30 PM ET)
-            yesterday_close = (
-                datetime.now(timezone.utc).replace(hour=21, minute=30, second=0, microsecond=0)
-                - timedelta(days=1)
-            )
-            triggered_overnight = await session.scalar(
-                select(func.count(AlertHistory.id)).where(
-                    AlertHistory.triggered_at >= yesterday_close
+            active_count = (
+                await session.scalar(
+                    select(func.count(Alert.id)).where(Alert.is_active == True)  # noqa: E712
                 )
-            ) or 0
+                or 0
+            )
+            # Triggered since previous close (21:30 UTC yesterday = 4:30 PM ET)
+            yesterday_close = datetime.now(timezone.utc).replace(
+                hour=21, minute=30, second=0, microsecond=0
+            ) - timedelta(days=1)
+            triggered_overnight = (
+                await session.scalar(
+                    select(func.count(AlertHistory.id)).where(
+                        AlertHistory.triggered_at >= yesterday_close
+                    )
+                )
+                or 0
+            )
 
             # --- Needs attention: decisions first, data second ---
             # Shared with GET /api/v1/dashboard/needs-attention so the pulse
@@ -400,7 +418,9 @@ def send_eod_wrap():
                     if q:
                         market_data[symbol] = {
                             "price": float(q.price),
-                            "change_percent": float(q.change_percent) if q.change_percent else 0,
+                            "change_percent": float(q.change_percent)
+                            if q.change_percent
+                            else 0,
                         }
                 except Exception as e:
                     logger.warning(f"Failed to fetch {symbol}: {e}")
@@ -415,7 +435,9 @@ def send_eod_wrap():
             watchlist_symbols: list[str] = []
 
             for wl_summary in all_watchlists:
-                wl = await watchlist_service.get_watchlist(wl_summary.id, include_quotes=True)
+                wl = await watchlist_service.get_watchlist(
+                    wl_summary.id, include_quotes=True
+                )
                 if not wl:
                     continue
 
@@ -434,11 +456,13 @@ def send_eod_wrap():
                     # This is "My Positions"
                     my_positions = positions
                 elif positions:
-                    themes.append(ThemeData(
-                        name=wl.name,
-                        emoji=get_theme_emoji(wl.name),
-                        positions=positions,
-                    ))
+                    themes.append(
+                        ThemeData(
+                            name=wl.name,
+                            emoji=get_theme_emoji(wl.name),
+                            positions=positions,
+                        )
+                    )
 
             # A ticker in N watchlists must print once, not N times
             all_movers = dedupe_movers(all_movers)
@@ -468,9 +492,12 @@ def send_eod_wrap():
             today_start = datetime.now(timezone.utc).replace(
                 hour=0, minute=0, second=0, microsecond=0
             )
-            active_count = await session.scalar(
-                select(func.count(Alert.id)).where(Alert.is_active == True)  # noqa: E712
-            ) or 0
+            active_count = (
+                await session.scalar(
+                    select(func.count(Alert.id)).where(Alert.is_active == True)  # noqa: E712
+                )
+                or 0
+            )
 
             # Get triggered alerts today with details
             stmt = (
@@ -486,8 +513,10 @@ def send_eod_wrap():
             alerts_triggered: list[AlertTrigger] = []
             for h in triggered_rows:
                 alert = h.alert
-                symbol = alert.equity.symbol if alert.equity else (
-                    alert.ratio.name if alert.ratio else "?"
+                symbol = (
+                    alert.equity.symbol
+                    if alert.equity
+                    else (alert.ratio.name if alert.ratio else "?")
                 )
                 cond = alert.condition_type
                 threshold = float(h.threshold_value)
@@ -497,11 +526,13 @@ def send_eod_wrap():
                     name = f"{symbol} < {threshold:.2f}"
                 else:
                     name = f"{symbol} > {threshold:.2f}"
-                alerts_triggered.append(AlertTrigger(
-                    name=name,
-                    triggered_value=float(h.triggered_value),
-                    notes=alert.notes,
-                ))
+                alerts_triggered.append(
+                    AlertTrigger(
+                        name=name,
+                        triggered_value=float(h.triggered_value),
+                        notes=alert.notes,
+                    )
+                )
 
             # --- Standing triggers approaching their thresholds ---
             approaching: list[str] = []
@@ -551,7 +582,9 @@ def send_eod_wrap():
                 include_past=False,
             )
             tomorrow_events_raw = await event_service.list_events(
-                filters=filters, user_id=None, limit=10,
+                filters=filters,
+                user_id=None,
+                limit=10,
             )
             tomorrow_events = [
                 {
@@ -624,10 +657,14 @@ def check_notification_schedule():
 
         async with AsyncSessionLocal() as session:
             svc = SettingsService(session)
-            morning_time = await svc.get_setting(svc.MORNING_NOTIFICATION_TIME) or "08:00"
+            morning_time = (
+                await svc.get_setting(svc.MORNING_NOTIFICATION_TIME) or "08:00"
+            )
             eod_time = await svc.get_setting(svc.EOD_NOTIFICATION_TIME) or "16:30"
 
-            morning_last = await svc.get_setting(svc.MORNING_NOTIFICATION_LAST_SENT) or ""
+            morning_last = (
+                await svc.get_setting(svc.MORNING_NOTIFICATION_LAST_SENT) or ""
+            )
             eod_last = await svc.get_setting(svc.EOD_NOTIFICATION_LAST_SENT) or ""
 
             sent: list[str] = []

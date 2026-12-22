@@ -55,7 +55,9 @@ async def _cash(db, user, account, kind, amount, days_ago, **kw):
 
 async def _trade(db, equity, user, ttype, qty, price, days_ago, account_id, fees="0"):
     return await create_test_trade(
-        db, equity, user,
+        db,
+        equity,
+        user,
         trade_type=ttype,
         quantity=Decimal(str(qty)),
         price=Decimal(str(price)),
@@ -88,9 +90,13 @@ class TestCashBalanceFold:
         equity = await create_test_equity(db, symbol="FOLD")
         await _cash(db, test_user, acct, TradeType.DEPOSIT, "10000", 60)
         # buy 10 @ 100 + $5 fee  -> -1005
-        await _trade(db, equity, test_user, TradeType.BUY, 10, 100, 50, acct.id, fees="5")
+        await _trade(
+            db, equity, test_user, TradeType.BUY, 10, 100, 50, acct.id, fees="5"
+        )
         # sell 4 @ 150 - $2 fee  -> +598
-        await _trade(db, equity, test_user, TradeType.SELL, 4, 150, 40, acct.id, fees="2")
+        await _trade(
+            db, equity, test_user, TradeType.SELL, 4, 150, 40, acct.id, fees="2"
+        )
         # dividend on 6 shares @ 1.50, $1 withheld -> +8
         await _trade(
             db, equity, test_user, TradeType.DIVIDEND, 6, "1.50", 30, acct.id, fees="1"
@@ -127,7 +133,9 @@ class TestCashBalanceFold:
 
     async def test_balance_is_scoped_to_one_account(self, db: AsyncSession, test_user):
         roth = await create_test_account(db, test_user, name="Roth")
-        taxable = await create_test_account(db, test_user, name="Taxable", display_order=1)
+        taxable = await create_test_account(
+            db, test_user, name="Taxable", display_order=1
+        )
         await _cash(db, test_user, roth, TradeType.DEPOSIT, "5000", 30)
         await _cash(db, test_user, taxable, TradeType.DEPOSIT, "9000", 30)
         await db.commit()
@@ -307,7 +315,9 @@ class TestCashLedgerConstraints:
     async def test_amount_must_be_positive(self, db: AsyncSession, test_user):
         acct = await create_test_account(db, test_user, name="Roth")
         await db.commit()
-        with pytest.raises(IntegrityError, match="ck_cash_transactions_amount_positive"):
+        with pytest.raises(
+            IntegrityError, match="ck_cash_transactions_amount_positive"
+        ):
             await _cash(db, test_user, acct, TradeType.DEPOSIT, "-5", 1)
 
     async def test_a_non_cash_kind_cannot_be_stored(self, db: AsyncSession, test_user):
@@ -323,14 +333,26 @@ class TestCashLedgerConstraints:
     ):
         acct = await create_test_account(db, test_user, name="Roth")
         await _cash(
-            db, test_user, acct, TradeType.DEPOSIT, "100", 5,
-            external_transaction_id="ext-1", source="schwab_api",
+            db,
+            test_user,
+            acct,
+            TradeType.DEPOSIT,
+            "100",
+            5,
+            external_transaction_id="ext-1",
+            source="schwab_api",
         )
         await db.commit()
         with pytest.raises(IntegrityError, match="uq_cash_transactions_external_id"):
             await _cash(
-                db, test_user, acct, TradeType.DEPOSIT, "100", 5,
-                external_transaction_id="ext-1", source="schwab_api",
+                db,
+                test_user,
+                acct,
+                TradeType.DEPOSIT,
+                "100",
+                5,
+                external_transaction_id="ext-1",
+                source="schwab_api",
             )
 
     async def test_hand_entries_never_contend_on_the_partial_index(
@@ -345,6 +367,8 @@ class TestCashLedgerConstraints:
 
         service = CashLedgerService(db)
         assert await service.cash_balance(test_user.id, [acct.id]) == Decimal("200")
+
+
 class TestKindCheckSurvivesTheMigration:
     """A deploy-time hazard that no ordinary test can reach.
 

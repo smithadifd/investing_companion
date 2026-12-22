@@ -121,7 +121,9 @@ class TestBackfillAdoption:
         account = await create_test_account(db, test_user, name="Roth")
         await _link(db, test_user, account.id)
         run = await _run(db, test_user)
-        await _txn(db, test_user, run, external_id="schwab:aa:1", net_amount=Decimal("5000"))
+        await _txn(
+            db, test_user, run, external_id="schwab:aa:1", net_amount=Decimal("5000")
+        )
         await db.commit()
 
         result = await CashBackfillService(db).backfill(test_user.id, account.id)
@@ -145,8 +147,12 @@ class TestBackfillAdoption:
         await _link(db, test_user, account.id)
         run = await _run(db, test_user)
         await _txn(
-            db, test_user, run, external_id="schwab:aa:2",
-            transaction_type="ACH_DISBURSEMENT", net_amount=Decimal("-1200"),
+            db,
+            test_user,
+            run,
+            external_id="schwab:aa:2",
+            transaction_type="ACH_DISBURSEMENT",
+            net_amount=Decimal("-1200"),
         )
         await db.commit()
 
@@ -177,9 +183,7 @@ class TestBackfillAdoption:
         balance = await CashLedgerService(db).cash_balance(test_user.id, [account.id])
         assert balance == Decimal("5000")
 
-    async def test_coverage_follows_the_adopted_rows(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_coverage_follows_the_adopted_rows(self, db: AsyncSession, test_user):
         account = await create_test_account(db, test_user, name="Roth")
         await _link(db, test_user, account.id)
         run = await _run(db, test_user)
@@ -208,15 +212,14 @@ class TestBackfillBoundaries:
         assert len(result.skipped) == 1
         return result.skipped[0]
 
-    async def test_broker_dividends_are_not_adopted(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_broker_dividends_are_not_adopted(self, db: AsyncSession, test_user):
         """Q-B: dividends are manual-entry only, and they are equity-scoped
         `trades` rows - adopting one here would put dividend cash in the ledger
         with no equity and then DOUBLE-count it when the user records the
         dividend properly."""
         skipped = await self._one_skipped(
-            db, test_user,
+            db,
+            test_user,
             external_id="schwab:aa:5",
             transaction_type="DIVIDEND_OR_INTEREST",
             net_amount=Decimal("120"),
@@ -227,7 +230,8 @@ class TestBackfillBoundaries:
         """An internal transfer between two of the user's own accounts is not
         an external contribution to either of them."""
         skipped = await self._one_skipped(
-            db, test_user,
+            db,
+            test_user,
             external_id="schwab:aa:6",
             transaction_type="JOURNAL",
             net_amount=Decimal("2000"),
@@ -240,7 +244,8 @@ class TestBackfillBoundaries:
         """Positive allow-list: a Schwab type nobody has classified must be
         listed for review, never folded into the balance on a hunch."""
         skipped = await self._one_skipped(
-            db, test_user,
+            db,
+            test_user,
             external_id="schwab:aa:7",
             transaction_type="SOME_FUTURE_SCHWAB_TYPE",
             net_amount=Decimal("999"),
@@ -249,7 +254,8 @@ class TestBackfillBoundaries:
 
     async def test_a_fill_is_skipped(self, db: AsyncSession, test_user):
         skipped = await self._one_skipped(
-            db, test_user,
+            db,
+            test_user,
             external_id="schwab:aa:8",
             transaction_type="TRADE",
             net_amount=Decimal("-1500"),
@@ -263,7 +269,8 @@ class TestBackfillBoundaries:
         """An allow-listed type that nonetheless has a tradeable leg is not the
         plain cash movement it claims to be."""
         skipped = await self._one_skipped(
-            db, test_user,
+            db,
+            test_user,
             external_id="schwab:aa:9",
             transaction_type="CASH_RECEIPT",
             net_amount=Decimal("500"),
@@ -271,22 +278,20 @@ class TestBackfillBoundaries:
         )
         assert "instrument" in skipped.reason.lower()
 
-    async def test_a_zero_amount_movement_is_skipped(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_a_zero_amount_movement_is_skipped(self, db: AsyncSession, test_user):
         skipped = await self._one_skipped(
-            db, test_user,
+            db,
+            test_user,
             external_id="schwab:aa:10",
             transaction_type="ACH_RECEIPT",
             net_amount=Decimal("0"),
         )
         assert "amount" in skipped.reason.lower()
 
-    async def test_a_null_amount_movement_is_skipped(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_a_null_amount_movement_is_skipped(self, db: AsyncSession, test_user):
         skipped = await self._one_skipped(
-            db, test_user,
+            db,
+            test_user,
             external_id="schwab:aa:11",
             transaction_type="ACH_RECEIPT",
             net_amount=None,
@@ -332,8 +337,12 @@ class TestBackfillCrossUserIsolation:
         await _link(db, test_user, account.id)
         run_a = await _run(db, test_user)
         run_b = await _run(db, other)
-        await _txn(db, test_user, run_a, external_id="schwab:aa:a1", net_amount=Decimal("100"))
-        await _txn(db, other, run_b, external_id="schwab:aa:b1", net_amount=Decimal("99999"))
+        await _txn(
+            db, test_user, run_a, external_id="schwab:aa:a1", net_amount=Decimal("100")
+        )
+        await _txn(
+            db, other, run_b, external_id="schwab:aa:b1", net_amount=Decimal("99999")
+        )
         await db.commit()
 
         result = await CashBackfillService(db).backfill(test_user.id, account.id)
@@ -356,6 +365,8 @@ class TestBackfillCrossUserIsolation:
         assert (
             await CashBackfillService(db).backfill(test_user.id, b_account.id) is None
         )
+
+
 class TestCoverageProvenanceIsPersisted:
     """REVIEW FINDING 2 - "the ledger starts before the first trade" is not
     the same claim as "the ledger is COMPLETE".
@@ -382,9 +393,7 @@ class TestCoverageProvenanceIsPersisted:
     ):
         account = await create_test_account(db, test_user, name="Roth")
         await _link(db, test_user, account.id)
-        run = await _run(
-            db, test_user, window_start=_ago(59), window_end=_ago(0)
-        )
+        run = await _run(db, test_user, window_start=_ago(59), window_end=_ago(0))
         await _txn(db, test_user, run, external_id="schwab:cov:1", days_ago=45)
         await db.commit()
 
@@ -402,9 +411,11 @@ class TestCoverageProvenanceIsPersisted:
         account = await create_test_account(db, test_user, name="Roth")
         await _link(db, test_user, account.id)
         run = await _run(
-            db, test_user,
+            db,
+            test_user,
             notes="HISTORY GAP: requested window start predates ...",
-            window_start=_ago(59), window_end=_ago(0),
+            window_start=_ago(59),
+            window_end=_ago(0),
         )
         await _txn(db, test_user, run, external_id="schwab:cov:2", days_ago=45)
         await db.commit()
@@ -423,8 +434,13 @@ class TestCoverageProvenanceIsPersisted:
         run = await _run(db, test_user, window_start=_ago(59), window_end=_ago(0))
         await _txn(db, test_user, run, external_id="schwab:cov:3", days_ago=45)
         await create_test_trade(
-            db, equity, test_user, quantity=Decimal("10"), price=Decimal("100"),
-            executed_at=_ago(40), account_id=account.id,
+            db,
+            equity,
+            test_user,
+            quantity=Decimal("10"),
+            price=Decimal("100"),
+            executed_at=_ago(40),
+            account_id=account.id,
         )
         await db.commit()
 
@@ -433,9 +449,7 @@ class TestCoverageProvenanceIsPersisted:
         assert result.coverage.is_true_origin is True
         assert result.coverage.opening_balance_is_known is True
 
-    async def test_the_gap_the_old_heuristic_missed(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_the_gap_the_old_heuristic_missed(self, db: AsyncSession, test_user):
         """THE HEADLINE REGRESSION. Deposit 45 days ago, trade 40 days ago -
         the old check saw "cash predates trades" and called the opening balance
         KNOWN. But the pull was clamped, so years of earlier deposits were never
@@ -445,14 +459,21 @@ class TestCoverageProvenanceIsPersisted:
         equity = await create_test_equity(db, symbol="COVGAP")
         await _link(db, test_user, account.id)
         run = await _run(
-            db, test_user,
+            db,
+            test_user,
             notes="HISTORY GAP: requested window start predates ...",
-            window_start=_ago(59), window_end=_ago(0),
+            window_start=_ago(59),
+            window_end=_ago(0),
         )
         await _txn(db, test_user, run, external_id="schwab:cov:4", days_ago=45)
         await create_test_trade(
-            db, equity, test_user, quantity=Decimal("10"), price=Decimal("100"),
-            executed_at=_ago(40), account_id=account.id,
+            db,
+            equity,
+            test_user,
+            quantity=Decimal("10"),
+            price=Decimal("100"),
+            executed_at=_ago(40),
+            account_id=account.id,
         )
         await db.commit()
 
@@ -474,9 +495,11 @@ class TestCoverageProvenanceIsPersisted:
         account = await create_test_account(db, test_user, name="Roth")
         await _link(db, test_user, account.id)
         run = await _run(
-            db, test_user,
+            db,
+            test_user,
             notes="HISTORY GAP: requested window start predates ...",
-            window_start=_ago(59), window_end=_ago(0),
+            window_start=_ago(59),
+            window_end=_ago(0),
         )
         await _txn(db, test_user, run, external_id="schwab:cov:5", days_ago=45)
         await db.commit()
@@ -533,8 +556,13 @@ class TestCoverageProvenanceIsPersisted:
             )
         )
         await create_test_trade(
-            db, equity, test_user, quantity=Decimal("10"), price=Decimal("100"),
-            executed_at=_ago(300), account_id=account.id,
+            db,
+            equity,
+            test_user,
+            quantity=Decimal("10"),
+            price=Decimal("100"),
+            executed_at=_ago(300),
+            account_id=account.id,
         )
         await db.commit()
 
@@ -551,9 +579,11 @@ class TestCoverageCrossUserIsolation:
         a_account = await create_test_account(db, test_user, name="A Roth")
         await _link(db, test_user, a_account.id)
         run = await _run(
-            db, test_user,
+            db,
+            test_user,
             notes="HISTORY GAP: ...",
-            window_start=_ago(59), window_end=_ago(0),
+            window_start=_ago(59),
+            window_end=_ago(0),
         )
         await _txn(db, test_user, run, external_id="schwab:cov:iso", days_ago=45)
         await db.commit()

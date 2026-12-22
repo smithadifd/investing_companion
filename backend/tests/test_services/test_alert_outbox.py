@@ -42,7 +42,9 @@ from tests.factories import (
 )
 
 
-def _mock_quote(price: float, high: float | None = None, low: float | None = None) -> QuoteResponse:
+def _mock_quote(
+    price: float, high: float | None = None, low: float | None = None
+) -> QuoteResponse:
     return QuoteResponse(
         symbol="TEST",
         price=price,
@@ -132,6 +134,7 @@ class TestDeliver:
 
         # The linked history row is stamped sent.
         from app.db.models.alert import AlertHistory
+
         hist = await db.get(AlertHistory, d.alert_history_id)
         assert hist.notification_sent is True
         assert hist.notification_channel == "discord"
@@ -184,7 +187,9 @@ class TestNoDropNoDoubleSend:
         assert mock_discord.send_alert_notification.await_count == 2
 
     @patch("app.services.alert.discord_service")
-    async def test_crash_mid_send_neither_drops_nor_double_sends(self, mock_discord, db):
+    async def test_crash_mid_send_neither_drops_nor_double_sends(
+        self, mock_discord, db
+    ):
         # Simulate a crash mid-send: the send raises. The row must survive
         # (not dropped) and must be delivered exactly once on retry (not
         # double-sent).
@@ -238,6 +243,7 @@ class TestNoDropNoDoubleSend:
         assert d.last_error == "webhook 404"
         # Terminal failure is still recorded (queryable), never silently lost.
         from app.db.models.alert import AlertHistory
+
         hist = await db.get(AlertHistory, d.alert_history_id)
         assert hist.notification_sent is False
         assert hist.notification_error == "webhook 404"
@@ -287,8 +293,11 @@ class TestDeliveryHealth:
         alerts = []
         for suffix in ("ok", "fail", "pending"):
             alert = await create_test_alert(
-                db, equity, name=f"a-{suffix}",
-                condition_type="above", threshold_value=100.0,
+                db,
+                equity,
+                name=f"a-{suffix}",
+                condition_type="above",
+                threshold_value=100.0,
                 user_id=owner.id,
             )
             svc.provider = AsyncMock(
@@ -297,9 +306,7 @@ class TestDeliveryHealth:
             await svc.process_alert(alert)
             alerts.append(alert)
 
-        deliveries = {
-            a.id: (await _deliveries(db, a.id))[0] for a in alerts
-        }
+        deliveries = {a.id: (await _deliveries(db, a.id))[0] for a in alerts}
         deliveries[alerts[0].id].status = AlertDeliveryStatus.DELIVERED.value
         deliveries[alerts[0].id].delivered_at = datetime.now(timezone.utc)
         deliveries[alerts[1].id].status = AlertDeliveryStatus.FAILED.value
@@ -400,7 +407,9 @@ class TestInFlightLease:
         alert_b = await create_test_alert(
             db, equity_b, condition_type="above", threshold_value=100.0
         )
-        service.provider = AsyncMock(get_quote=AsyncMock(return_value=_mock_quote(105.0)))
+        service.provider = AsyncMock(
+            get_quote=AsyncMock(return_value=_mock_quote(105.0))
+        )
         await service.process_alert(alert_b)
 
         result = await service.deliver_pending()
@@ -454,12 +463,20 @@ class TestStableIdempotencyKey:
             user = await create_test_user(s, email=f"dedup-{suffix}@example.com")
             equity = await create_test_equity(s, symbol=f"DK{suffix[:5].upper()}")
             a1 = await create_test_alert(
-                s, equity, name="dup", condition_type="above",
-                threshold_value=100.0, user_id=user.id,
+                s,
+                equity,
+                name="dup",
+                condition_type="above",
+                threshold_value=100.0,
+                user_id=user.id,
             )
             a2 = await create_test_alert(
-                s, equity, name="ok", condition_type="above",
-                threshold_value=100.0, user_id=user.id,
+                s,
+                equity,
+                name="ok",
+                condition_type="above",
+                threshold_value=100.0,
+                user_id=user.id,
             )
             await s.commit()
             # Capture ids up front — after a savepoint rollback the ORM objects
@@ -483,17 +500,29 @@ class TestStableIdempotencyKey:
                 was1b, err1b = await service.process_alert(a1)
                 assert err1b is None
                 assert was1b is False  # deduped
-                dups = (await s.execute(
-                    select(AlertDelivery).where(AlertDelivery.alert_id == a1_id)
-                )).scalars().all()
+                dups = (
+                    (
+                        await s.execute(
+                            select(AlertDelivery).where(AlertDelivery.alert_id == a1_id)
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
                 assert len(dups) == 1  # enqueued once, not twice
 
                 # Session NOT poisoned: the next alert still commits.
                 was2, err2 = await service.process_alert(a2)
                 assert was2 is True and err2 is None
-                a2_dups = (await s.execute(
-                    select(AlertDelivery).where(AlertDelivery.alert_id == a2_id)
-                )).scalars().all()
+                a2_dups = (
+                    (
+                        await s.execute(
+                            select(AlertDelivery).where(AlertDelivery.alert_id == a2_id)
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
                 assert len(a2_dups) == 1
             finally:
                 # Clean up committed rows (deleting the user cascades to alerts
@@ -601,8 +630,12 @@ async def _make_zone_alert(session, symbol, user_id):
         session, wl, equity, entry_zones=[{"tier": "T1", "low": "50", "high": "52"}]
     )
     alert = await create_test_alert(
-        session, equity, condition_type="entry_zone", threshold_value=0,
-        watchlist_item_id=item.id, user_id=user_id,
+        session,
+        equity,
+        condition_type="entry_zone",
+        threshold_value=0,
+        watchlist_item_id=item.id,
+        user_id=user_id,
     )
     return equity, alert
 
@@ -629,14 +662,19 @@ class TestTrueConcurrencyDedup:
             user = await create_test_user(s0, email=f"cc-{suffix}@example.com")
             equity = await create_test_equity(s0, symbol=f"CC{suffix[:5].upper()}")
             alert = await create_test_alert(
-                s0, equity, condition_type="above", threshold_value=100.0,
+                s0,
+                equity,
+                condition_type="above",
+                threshold_value=100.0,
                 user_id=user.id,
             )
             await s0.commit()
             user_id, equity_id, alert_id = user.id, equity.id, alert.id
         try:
-            async with AsyncSession(engine, expire_on_commit=False) as s1, \
-                    AsyncSession(engine, expire_on_commit=False) as s2:
+            async with (
+                AsyncSession(engine, expire_on_commit=False) as s1,
+                AsyncSession(engine, expire_on_commit=False) as s2,
+            ):
                 a1 = await s1.get(Alert, alert_id)
                 a2 = await s2.get(Alert, alert_id)
                 svc1 = AlertService(s1)
@@ -664,9 +702,7 @@ class TestTrueConcurrencyDedup:
             await self._cleanup(engine, user_id, equity_id)
 
     @patch("app.services.alert.discord_service")
-    async def test_concurrent_zone_evaluations_enqueue_once(
-        self, mock_discord, engine
-    ):
+    async def test_concurrent_zone_evaluations_enqueue_once(self, mock_discord, engine):
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         suffix = uuid.uuid4().hex[:8]
         async with AsyncSession(engine, expire_on_commit=False) as s0:
@@ -676,13 +712,17 @@ class TestTrueConcurrencyDedup:
             )
             # Baseline above the zone: arms the tier, no fire.
             svc0 = AlertService(s0)
-            svc0.provider = AsyncMock(get_quote=AsyncMock(return_value=_mock_quote(55.0)))
+            svc0.provider = AsyncMock(
+                get_quote=AsyncMock(return_value=_mock_quote(55.0))
+            )
             await svc0.process_alert(alert)
             await s0.commit()
             user_id, equity_id, alert_id = user.id, equity.id, alert.id
         try:
-            async with AsyncSession(engine, expire_on_commit=False) as s1, \
-                    AsyncSession(engine, expire_on_commit=False) as s2:
+            async with (
+                AsyncSession(engine, expire_on_commit=False) as s1,
+                AsyncSession(engine, expire_on_commit=False) as s2,
+            ):
                 a1 = await s1.get(Alert, alert_id)
                 a2 = await s2.get(Alert, alert_id)
                 svc1 = AlertService(s1)

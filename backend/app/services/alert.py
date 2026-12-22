@@ -76,9 +76,7 @@ DELIVERY_SEND_TIMEOUT_SECONDS = 30
 # the lease, a per-read rather than total timeout) violates this, fail fast at
 # import instead of silently reopening the in-flight-reclaim window.
 _LEASE_SAFETY_MARGIN = 2  # require the lease to be at least 2x the send timeout
-assert (
-    DELIVERY_SEND_TIMEOUT_SECONDS * _LEASE_SAFETY_MARGIN <= DELIVERY_LEASE_SECONDS
-), (
+assert DELIVERY_SEND_TIMEOUT_SECONDS * _LEASE_SAFETY_MARGIN <= DELIVERY_LEASE_SECONDS, (
     "alert-delivery invariant violated: DELIVERY_SEND_TIMEOUT_SECONDS "
     f"({DELIVERY_SEND_TIMEOUT_SECONDS}s) x{_LEASE_SAFETY_MARGIN} must be <= "
     f"DELIVERY_LEASE_SECONDS ({DELIVERY_LEASE_SECONDS}s) so an in-flight send "
@@ -213,14 +211,10 @@ class AlertService:
         # quote fetching and target display
         if data.watchlist_item_id:
             item = await self.db.scalar(
-                select(WatchlistItem).where(
-                    WatchlistItem.id == data.watchlist_item_id
-                )
+                select(WatchlistItem).where(WatchlistItem.id == data.watchlist_item_id)
             )
             if not item:
-                raise ValueError(
-                    f"Watchlist item {data.watchlist_item_id} not found"
-                )
+                raise ValueError(f"Watchlist item {data.watchlist_item_id} not found")
             equity_id = item.equity_id
 
         alert = Alert(
@@ -331,10 +325,9 @@ class AlertService:
             data.condition_type is not None
             and data.condition_type.value != prior_condition
         )
-        threshold_changed = (
-            data.threshold_value is not None
-            and Decimal(str(data.threshold_value)) != Decimal(str(prior_threshold))
-        )
+        threshold_changed = data.threshold_value is not None and Decimal(
+            str(data.threshold_value)
+        ) != Decimal(str(prior_threshold))
         confirm_checks_changed = (
             "confirm_checks" in data.model_fields_set
             and alert.confirm_checks != prior_confirm_checks
@@ -404,9 +397,7 @@ class AlertService:
                 Alert.user_id == self.user_id
             )
         stmt = (
-            stmt.order_by(AlertHistory.triggered_at.desc())
-            .offset(offset)
-            .limit(limit)
+            stmt.order_by(AlertHistory.triggered_at.desc()).offset(offset).limit(limit)
         )
         result = await self.db.execute(stmt)
 
@@ -435,9 +426,9 @@ class AlertService:
             today_stmt = today_stmt.join(
                 Alert, AlertHistory.alert_id == Alert.id
             ).where(Alert.user_id == self.user_id)
-            week_stmt = week_stmt.join(
-                Alert, AlertHistory.alert_id == Alert.id
-            ).where(Alert.user_id == self.user_id)
+            week_stmt = week_stmt.join(Alert, AlertHistory.alert_id == Alert.id).where(
+                Alert.user_id == self.user_id
+            )
 
         # Serialized, NOT asyncio.gather: a single AsyncSession is a stateful
         # transaction object and is not safe for concurrent operations. These
@@ -465,9 +456,12 @@ class AlertService:
             return await self._check_zone_alert(alert)
 
         # Get current value (plus intraday high/low for crossing detection)
-        current_value, target_info, intraday_high, intraday_low = (
-            await self._get_current_value(alert)
-        )
+        (
+            current_value,
+            target_info,
+            intraday_high,
+            intraday_low,
+        ) = await self._get_current_value(alert)
 
         if current_value is None:
             return AlertCheckResult(
@@ -606,7 +600,9 @@ class AlertService:
                     self._mark_checked(alert, result.current_value, now=now)
                     if payload is not None:
                         await self._enqueue_delivery(
-                            alert, history, payload,
+                            alert,
+                            history,
+                            payload,
                             self._trigger_idempotency_key(alert, now),
                         )
                 await self.db.commit()
@@ -621,9 +617,7 @@ class AlertService:
                 )
                 return False, None
 
-            logger.info(
-                f"Alert {alert.id} ({alert.name}) triggered; delivery enqueued"
-            )
+            logger.info(f"Alert {alert.id} ({alert.name}) triggered; delivery enqueued")
             return True, None
 
         except Exception as e:
@@ -1021,8 +1015,9 @@ class AlertService:
         except asyncio.TimeoutError:
             # Aborted before the lease could expire -> failed/retryable, never
             # left in flight past its lease.
-            success, error = False, (
-                f"send exceeded {DELIVERY_SEND_TIMEOUT_SECONDS}s hard timeout"
+            success, error = (
+                False,
+                (f"send exceeded {DELIVERY_SEND_TIMEOUT_SECONDS}s hard timeout"),
             )
             logger.error(f"Deliveries {ids} send timed out")
         except Exception as e:  # noqa: BLE001 - any send error must not crash the batch
@@ -1071,6 +1066,7 @@ class AlertService:
         Scoped to the caller when ``user_id`` is set. Cheap: single-table
         counts backed by ``idx_alert_deliveries_status``.
         """
+
         def _scoped(stmt):
             if self.user_id is not None:
                 return stmt.where(AlertDelivery.user_id == self.user_id)
@@ -1078,9 +1074,7 @@ class AlertService:
 
         count_base = _scoped(select(func.count(AlertDelivery.id)))
         pending = await self.db.scalar(
-            count_base.where(
-                AlertDelivery.status == AlertDeliveryStatus.PENDING.value
-            )
+            count_base.where(AlertDelivery.status == AlertDeliveryStatus.PENDING.value)
         )
         delivered = await self.db.scalar(
             count_base.where(
@@ -1088,9 +1082,7 @@ class AlertService:
             )
         )
         failed = await self.db.scalar(
-            count_base.where(
-                AlertDelivery.status == AlertDeliveryStatus.FAILED.value
-            )
+            count_base.where(AlertDelivery.status == AlertDeliveryStatus.FAILED.value)
         )
         last_delivered_at = await self.db.scalar(
             _scoped(select(func.max(AlertDelivery.delivered_at)))
@@ -1179,7 +1171,9 @@ class AlertService:
             self._clear_quote_provenance()
             return
         sources = [quote.source for quote in present if getattr(quote, "source", None)]
-        self._quote_stale = any(bool(getattr(quote, "stale", False)) for quote in present)
+        self._quote_stale = any(
+            bool(getattr(quote, "stale", False)) for quote in present
+        )
         timestamps = [
             quote.timestamp
             for quote in present
@@ -1264,7 +1258,9 @@ class AlertService:
 
         if condition == "above":
             # Also trigger if intraday high breached threshold
-            effective_high = intraday_high if intraday_high is not None else current_value
+            effective_high = (
+                intraday_high if intraday_high is not None else current_value
+            )
             triggered = current_value > threshold or effective_high > threshold
             if triggered and current_value <= threshold:
                 desc = f"Intraday high {effective_high:.4f} > {threshold:.4f} (observed: {current_value:.4f})"
@@ -1287,7 +1283,9 @@ class AlertService:
                 return self._evaluate_sustained(alert, current_value, above=True)
             # Use was_above_threshold for reliable cross detection
             # Also check intraday high in case price crossed above and came back
-            effective_high = intraday_high if intraday_high is not None else current_value
+            effective_high = (
+                intraday_high if intraday_high is not None else current_value
+            )
             currently_above = current_value > threshold
             intraday_crossed_above = effective_high > threshold
 
@@ -1298,12 +1296,16 @@ class AlertService:
                 return False, desc
 
             # Trigger if we were below and now above, OR if intraday high crossed above
-            triggered = not alert.was_above_threshold and (currently_above or intraday_crossed_above)
+            triggered = not alert.was_above_threshold and (
+                currently_above or intraday_crossed_above
+            )
             if triggered:
                 if not currently_above and intraday_crossed_above:
                     desc = f"Intraday high {effective_high:.4f} crossed above {threshold:.4f} (observed: {current_value:.4f})"
                 else:
-                    desc = f"Crossed above {threshold:.4f} (observed {current_value:.4f})"
+                    desc = (
+                        f"Crossed above {threshold:.4f} (observed {current_value:.4f})"
+                    )
             else:
                 state = "above" if alert.was_above_threshold else "below"
                 desc = f"No cross: was {state} threshold, now {'above' if currently_above else 'below'} ({current_value:.4f})"
@@ -1324,12 +1326,16 @@ class AlertService:
                 return False, desc
 
             # Trigger if we were above and now below, OR if intraday low crossed below
-            triggered = alert.was_above_threshold and (currently_below or intraday_crossed_below)
+            triggered = alert.was_above_threshold and (
+                currently_below or intraday_crossed_below
+            )
             if triggered:
                 if not currently_below and intraday_crossed_below:
                     desc = f"Intraday low {effective_low:.4f} crossed below {threshold:.4f} (observed: {current_value:.4f})"
                 else:
-                    desc = f"Crossed below {threshold:.4f} (observed {current_value:.4f})"
+                    desc = (
+                        f"Crossed below {threshold:.4f} (observed {current_value:.4f})"
+                    )
             else:
                 state = "above" if alert.was_above_threshold else "below"
                 desc = f"No cross: was {state} threshold, now {'below' if currently_below else 'above'} ({current_value:.4f})"
@@ -1587,9 +1593,7 @@ class AlertService:
 
         return new_state, fired
 
-    def _zone_cooldown_passed(
-        self, alert: Alert, last_fired_at: str | None
-    ) -> bool:
+    def _zone_cooldown_passed(self, alert: Alert, last_fired_at: str | None) -> bool:
         """Per-tier cooldown so one tier firing never blocks another."""
         if not last_fired_at:
             return True
@@ -1726,11 +1730,13 @@ class AlertService:
                             # fire advances last_fired_at, so the next fire's
                             # "previous" value differs. ("init" for the first
                             # fire, when there is no prior timestamp.)
-                            prev_fired_at = (
-                                prev_zone_state.get(zone.tier) or {}
-                            ).get("last_fired_at") or "init"
+                            prev_fired_at = (prev_zone_state.get(zone.tier) or {}).get(
+                                "last_fired_at"
+                            ) or "init"
                             await self._enqueue_delivery(
-                                alert, history, payload,
+                                alert,
+                                history,
+                                payload,
                                 f"alert:{alert.id}:zone:{zone.tier}:{prev_fired_at}",
                             )
 
@@ -1757,9 +1763,7 @@ class AlertService:
             )
             return False, str(e)
 
-    async def _get_historical_reference_value(
-        self, alert: Alert
-    ) -> Decimal | None:
+    async def _get_historical_reference_value(self, alert: Alert) -> Decimal | None:
         """Get historical reference value for percent change alerts.
 
         Maps comparison_period to a lookback duration, then queries price_history
@@ -1853,7 +1857,9 @@ class AlertService:
                 PriceHistory.timestamp >= target_time - window,
                 PriceHistory.timestamp <= target_time + window,
             )
-            .order_by(func.abs(func.extract("epoch", PriceHistory.timestamp - target_time)))
+            .order_by(
+                func.abs(func.extract("epoch", PriceHistory.timestamp - target_time))
+            )
             .limit(1)
         )
         result = await self.db.execute(stmt)
@@ -1908,11 +1914,11 @@ class AlertService:
             rows = await self.price_history_service.sync_equity(
                 equity.id, equity.symbol, commit=False
             )
-            logger.info(
-                f"On-demand history backfill for {equity.symbol}: {rows} rows"
-            )
+            logger.info(f"On-demand history backfill for {equity.symbol}: {rows} rows")
         except Exception as e:
-            logger.warning(f"On-demand history backfill failed for {equity.symbol}: {e}")
+            logger.warning(
+                f"On-demand history backfill failed for {equity.symbol}: {e}"
+            )
 
     def _check_cooldown(self, alert: Alert) -> bool:
         """Check if alert is past cooldown period."""

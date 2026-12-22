@@ -47,11 +47,7 @@ def _item_response(
 ) -> WatchlistItemResponse:
     """Build an item response with zone statuses from the quote price."""
     zones = parse_zones(item.entry_zones)
-    price = (
-        Decimal(str(quote.price))
-        if quote and quote.price is not None
-        else None
-    )
+    price = Decimal(str(quote.price)) if quote and quote.price is not None else None
     return WatchlistItemResponse(
         id=item.id,
         watchlist_id=item.watchlist_id,
@@ -72,9 +68,7 @@ def _item_response(
 class WatchlistService:
     """Service for watchlist-related operations."""
 
-    def __init__(
-        self, db: AsyncSession, user_id: uuid.UUID | None = None
-    ) -> None:
+    def __init__(self, db: AsyncSession, user_id: uuid.UUID | None = None) -> None:
         self.db = db
         self.user_id = user_id
         self.equity_service = EquityService(db)
@@ -459,9 +453,8 @@ class WatchlistService:
         from decimal import Decimal
 
         # Get all watchlists with their items
-        stmt = (
-            select(Watchlist)
-            .options(selectinload(Watchlist.items).selectinload(WatchlistItem.equity))
+        stmt = select(Watchlist).options(
+            selectinload(Watchlist.items).selectinload(WatchlistItem.equity)
         )
         result = await self.db.execute(self._scope(stmt))
         watchlists = result.scalars().all()
@@ -471,7 +464,9 @@ class WatchlistService:
 
         # Collect all unique symbols and their watchlist info
         # Use dict to deduplicate by symbol (keep first occurrence)
-        symbol_to_info: dict[str, tuple[str, int, str]] = {}  # symbol -> (name, watchlist_id, watchlist_name)
+        symbol_to_info: dict[
+            str, tuple[str, int, str]
+        ] = {}  # symbol -> (name, watchlist_id, watchlist_name)
         for watchlist in watchlists:
             for item in watchlist.items:
                 if item.equity.symbol not in symbol_to_info:
@@ -490,8 +485,12 @@ class WatchlistService:
                     MoverItem(
                         symbol=symbol,
                         name=name,
-                        price=Decimal(str(quote.price)) if quote.price else Decimal("0"),
-                        change=Decimal(str(quote.change)) if quote.change else Decimal("0"),
+                        price=Decimal(str(quote.price))
+                        if quote.price
+                        else Decimal("0"),
+                        change=Decimal(str(quote.change))
+                        if quote.change
+                        else Decimal("0"),
                         change_percent=Decimal(str(quote.change_percent)),
                         watchlist_id=wl_id,
                         watchlist_name=wl_name,

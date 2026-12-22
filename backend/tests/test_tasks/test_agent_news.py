@@ -56,7 +56,9 @@ async def test_prunes_even_when_guard_denies(db, monkeypatch):
     monkeypatch.setattr(
         NewsCatalystAgent,
         "guard",
-        AsyncMock(return_value=AgentGuardResult(allowed=False, reason="agent_disabled")),
+        AsyncMock(
+            return_value=AgentGuardResult(allowed=False, reason="agent_disabled")
+        ),
     )
     execute_mock = AsyncMock()
     monkeypatch.setattr(NewsCatalystAgent, "execute", execute_mock)

@@ -24,7 +24,8 @@ async def _seed_state(db: AsyncSession):
     """Seed an equity with an alert, a target on a watchlist, and a close."""
     equity = await create_test_equity(db, symbol="CPK1", name="Pack Corp")
     await create_test_alert(
-        db, equity,
+        db,
+        equity,
         name="CPK1 entry: < $95",
         condition_type="below",
         threshold_value=95.0,
@@ -34,16 +35,22 @@ async def _seed_state(db: AsyncSession):
     # Give the watchlist item a target price
     from sqlalchemy import update
     from app.db.models.watchlist import WatchlistItem
+
     await db.execute(
         update(WatchlistItem)
         .where(WatchlistItem.watchlist_id == wl.id)
         .values(target_price=Decimal("90"), thesis="Test thesis")
     )
-    db.add(PriceHistory(
-        equity_id=equity.id,
-        timestamp=datetime.now(timezone.utc) - timedelta(days=1),
-        open=100, high=101, low=99, close=100,
-    ))
+    db.add(
+        PriceHistory(
+            equity_id=equity.id,
+            timestamp=datetime.now(timezone.utc) - timedelta(days=1),
+            open=100,
+            high=101,
+            low=99,
+            close=100,
+        )
+    )
     await db.flush()
     return equity
 
@@ -94,12 +101,16 @@ class TestContextPackService:
 
         positions = [
             PackPosition(
-                symbol="EXP1", quantity=Decimal("10"),
-                avg_cost_basis=Decimal("10"), current_value=Decimal("150"),
+                symbol="EXP1",
+                quantity=Decimal("10"),
+                avg_cost_basis=Decimal("10"),
+                current_value=Decimal("150"),
             ),
             PackPosition(
-                symbol="EXP2", quantity=Decimal("10"),
-                avg_cost_basis=Decimal("10"), current_value=Decimal("50"),
+                symbol="EXP2",
+                quantity=Decimal("10"),
+                avg_cost_basis=Decimal("10"),
+                current_value=Decimal("50"),
             ),
         ]
         value_by_symbol = service._value_by_symbol(positions)
@@ -112,19 +123,20 @@ class TestContextPackService:
         assert two.value == Decimal("150")
         assert two.percent_of_portfolio == Decimal("75.0")
 
-    async def test_entry_zones_in_watchlist_targets(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_entry_zones_in_watchlist_targets(self, db: AsyncSession, test_user):
         equity = await _seed_state(db)
         from sqlalchemy import update
         from app.db.models.watchlist import WatchlistItem
+
         await db.execute(
             update(WatchlistItem)
             .where(WatchlistItem.equity_id == equity.id)
-            .values(entry_zones=[
-                {"tier": "Half starter", "low": "95", "high": "98"},
-                {"tier": "Aggressive", "low": None, "high": "90"},
-            ])
+            .values(
+                entry_zones=[
+                    {"tier": "Half starter", "low": "95", "high": "98"},
+                    {"tier": "Aggressive", "low": None, "high": "90"},
+                ]
+            )
         )
         service = ContextPackService(db)
 
@@ -145,10 +157,13 @@ class TestContextPackService:
         self, db: AsyncSession, test_user
     ):
         from tests.factories import create_test_watchlist_item
+
         equity = await create_test_equity(db, symbol="CPZ1")
         wl = await create_test_watchlist(db, name="Zones Only")
         await create_test_watchlist_item(
-            db, wl, equity,
+            db,
+            wl,
+            equity,
             entry_zones=[{"tier": "Add", "low": "230", "high": "235"}],
         )
         service = ContextPackService(db)
@@ -179,7 +194,9 @@ class TestContextPackEndpoint:
         response = await client.get("/api/v1/export/context-pack")
         assert response.status_code == 401
 
-    async def test_returns_json_pack(self, authed_client: AsyncClient, db: AsyncSession):
+    async def test_returns_json_pack(
+        self, authed_client: AsyncClient, db: AsyncSession
+    ):
         await _seed_state(db)
         response = await authed_client.get("/api/v1/export/context-pack")
 

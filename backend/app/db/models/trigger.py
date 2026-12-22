@@ -74,9 +74,7 @@ class Trigger(Base, TimestampMixin):
         lazy="selectin",
     )
 
-    __table_args__ = (
-        Index("idx_triggers_status", "status"),
-    )
+    __table_args__ = (Index("idx_triggers_status", "status"),)
 
     def __repr__(self) -> str:
         return f"<Trigger(id={self.id}, name={self.name}, status={self.status})>"
@@ -94,11 +92,7 @@ class TriggerAlertLink(Base):
         ForeignKey("alerts.id", ondelete="CASCADE"), nullable=False
     )
 
-    trigger: Mapped["Trigger"] = relationship(
-        "Trigger", back_populates="alert_links"
-    )
+    trigger: Mapped["Trigger"] = relationship("Trigger", back_populates="alert_links")
     alert: Mapped["Alert"] = relationship("Alert", lazy="selectin")
 
-    __table_args__ = (
-        PrimaryKeyConstraint("trigger_id", "alert_id"),
-    )
+    __table_args__ = (PrimaryKeyConstraint("trigger_id", "alert_id"),)

@@ -67,11 +67,16 @@ async def test_upgrade_turns_json_null_into_sql_null_and_leaves_zones_alone(
         db, wl, await create_test_equity(db, symbol="MZN1")
     )
     with_zones = await create_test_watchlist_item(
-        db, wl, await create_test_equity(db, symbol="MZZ1"),
+        db,
+        wl,
+        await create_test_equity(db, symbol="MZZ1"),
         entry_zones=[{"tier": "Add", "low": "10", "high": "12"}],
     )
     empty = await create_test_watchlist_item(
-        db, wl, await create_test_equity(db, symbol="MZE1"), entry_zones=[],
+        db,
+        wl,
+        await create_test_equity(db, symbol="MZE1"),
+        entry_zones=[],
     )
     await db.execute(
         text("UPDATE watchlist_items SET entry_zones = 'null'::jsonb WHERE id = :id"),

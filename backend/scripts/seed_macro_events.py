@@ -120,27 +120,33 @@ from app.services.economic_event import EconomicEventService
 # FOMC meetings are typically 2-day events (Tue-Wed or Wed-Thu)
 # Statement released at 2:00 PM ET on the second day
 FOMC_DATES_2025: list[tuple[date, date]] = [
-    (date(2025, 1, 28), date(2025, 1, 29)),   # Jan 28-29
-    (date(2025, 3, 18), date(2025, 3, 19)),   # Mar 18-19 (SEP*)
-    (date(2025, 5, 6), date(2025, 5, 7)),     # May 6-7
-    (date(2025, 6, 17), date(2025, 6, 18)),   # Jun 17-18 (SEP*)
-    (date(2025, 7, 29), date(2025, 7, 30)),   # Jul 29-30
-    (date(2025, 9, 16), date(2025, 9, 17)),   # Sep 16-17 (SEP*)
-    (date(2025, 10, 28), date(2025, 10, 29)), # Oct 28-29 -- CORRECTED (was Nov 4-5)
-    (date(2025, 12, 9), date(2025, 12, 10)),  # Dec 9-10 (SEP*) -- CORRECTED (was Dec 16-17)
+    (date(2025, 1, 28), date(2025, 1, 29)),  # Jan 28-29
+    (date(2025, 3, 18), date(2025, 3, 19)),  # Mar 18-19 (SEP*)
+    (date(2025, 5, 6), date(2025, 5, 7)),  # May 6-7
+    (date(2025, 6, 17), date(2025, 6, 18)),  # Jun 17-18 (SEP*)
+    (date(2025, 7, 29), date(2025, 7, 30)),  # Jul 29-30
+    (date(2025, 9, 16), date(2025, 9, 17)),  # Sep 16-17 (SEP*)
+    (date(2025, 10, 28), date(2025, 10, 29)),  # Oct 28-29 -- CORRECTED (was Nov 4-5)
+    (
+        date(2025, 12, 9),
+        date(2025, 12, 10),
+    ),  # Dec 9-10 (SEP*) -- CORRECTED (was Dec 16-17)
 ]
 # * = Summary of Economic Projections meeting
 
 FOMC_DATES_2026: list[tuple[date, date]] = [
     # Fed's confirmed published 2026 calendar (see source note above).
-    (date(2026, 1, 27), date(2026, 1, 28)),   # Jan 27-28
-    (date(2026, 3, 17), date(2026, 3, 18)),   # Mar 17-18 (SEP*)
-    (date(2026, 4, 28), date(2026, 4, 29)),   # Apr 28-29 -- CORRECTED (was May 5-6)
-    (date(2026, 6, 16), date(2026, 6, 17)),   # Jun 16-17 (SEP*)
-    (date(2026, 7, 28), date(2026, 7, 29)),   # Jul 28-29
-    (date(2026, 9, 15), date(2026, 9, 16)),   # Sep 15-16 (SEP*)
-    (date(2026, 10, 27), date(2026, 10, 28)), # Oct 27-28 -- CORRECTED (was Nov 3-4)
-    (date(2026, 12, 8), date(2026, 12, 9)),   # Dec 8-9 (SEP*) -- CORRECTED (was Dec 15-16)
+    (date(2026, 1, 27), date(2026, 1, 28)),  # Jan 27-28
+    (date(2026, 3, 17), date(2026, 3, 18)),  # Mar 17-18 (SEP*)
+    (date(2026, 4, 28), date(2026, 4, 29)),  # Apr 28-29 -- CORRECTED (was May 5-6)
+    (date(2026, 6, 16), date(2026, 6, 17)),  # Jun 16-17 (SEP*)
+    (date(2026, 7, 28), date(2026, 7, 29)),  # Jul 28-29
+    (date(2026, 9, 15), date(2026, 9, 16)),  # Sep 15-16 (SEP*)
+    (date(2026, 10, 27), date(2026, 10, 28)),  # Oct 27-28 -- CORRECTED (was Nov 3-4)
+    (
+        date(2026, 12, 8),
+        date(2026, 12, 9),
+    ),  # Dec 8-9 (SEP*) -- CORRECTED (was Dec 15-16)
 ]
 
 
@@ -195,15 +201,15 @@ FOMC_DATES_2026: list[tuple[date, date]] = [
 # ============================================================================
 
 CPI_DATES_2025: list[date] = [
-    date(2025, 1, 15),   # Dec 2024 data
-    date(2025, 2, 12),   # Jan 2025 data
-    date(2025, 3, 12),   # Feb
-    date(2025, 4, 10),   # Mar
-    date(2025, 5, 13),   # Apr
-    date(2025, 6, 11),   # May
-    date(2025, 7, 15),   # Jun -- CORRECTED (was Jul 11)
-    date(2025, 8, 12),   # Jul -- CORRECTED (was Aug 13)
-    date(2025, 9, 11),   # Aug -- CORRECTED (was Sep 10)
+    date(2025, 1, 15),  # Dec 2024 data
+    date(2025, 2, 12),  # Jan 2025 data
+    date(2025, 3, 12),  # Feb
+    date(2025, 4, 10),  # Mar
+    date(2025, 5, 13),  # Apr
+    date(2025, 6, 11),  # May
+    date(2025, 7, 15),  # Jun -- CORRECTED (was Jul 11)
+    date(2025, 8, 12),  # Jul -- CORRECTED (was Aug 13)
+    date(2025, 9, 11),  # Aug -- CORRECTED (was Sep 10)
     date(2025, 10, 24),  # Sep -- CORRECTED (was Oct 15; shutdown COLA release)
     # Oct 2025 CPI was CANCELED outright by the Oct-Nov 2025 shutdown -- no
     # entry (was guessed Nov 13, 2025). See source block above.
@@ -211,15 +217,15 @@ CPI_DATES_2025: list[date] = [
 ]
 
 CPI_DATES_2026: list[date] = [
-    date(2026, 1, 13),   # Dec 2025 data -- CORRECTED (was Jan 14)
-    date(2026, 2, 13),   # Jan 2026 data -- CORRECTED (was Feb 11; second lapse)
-    date(2026, 3, 11),   # Feb
-    date(2026, 4, 10),   # Mar -- CORRECTED (was Apr 14)
-    date(2026, 5, 12),   # Apr
-    date(2026, 6, 10),   # May
-    date(2026, 7, 14),   # Jun
-    date(2026, 8, 12),   # Jul
-    date(2026, 9, 11),   # Aug -- CORRECTED (was Sep 15)
+    date(2026, 1, 13),  # Dec 2025 data -- CORRECTED (was Jan 14)
+    date(2026, 2, 13),  # Jan 2026 data -- CORRECTED (was Feb 11; second lapse)
+    date(2026, 3, 11),  # Feb
+    date(2026, 4, 10),  # Mar -- CORRECTED (was Apr 14)
+    date(2026, 5, 12),  # Apr
+    date(2026, 6, 10),  # May
+    date(2026, 7, 14),  # Jun
+    date(2026, 8, 12),  # Jul
+    date(2026, 9, 11),  # Aug -- CORRECTED (was Sep 15)
     date(2026, 10, 14),  # Sep -- CORRECTED (was Oct 13)
     date(2026, 11, 10),  # Oct -- CORRECTED (was Nov 12)
     date(2026, 12, 10),  # Nov -- CORRECTED (was Dec 9)
@@ -265,15 +271,15 @@ CPI_DATES_2026: list[date] = [
 # ============================================================================
 
 NFP_DATES_2025: list[date] = [
-    date(2025, 1, 10),   # Dec 2024 data
-    date(2025, 2, 7),    # Jan
-    date(2025, 3, 7),    # Feb
-    date(2025, 4, 4),    # Mar
-    date(2025, 5, 2),    # Apr
-    date(2025, 6, 6),    # May
-    date(2025, 7, 3),    # Jun
-    date(2025, 8, 1),    # Jul
-    date(2025, 9, 5),    # Aug
+    date(2025, 1, 10),  # Dec 2024 data
+    date(2025, 2, 7),  # Jan
+    date(2025, 3, 7),  # Feb
+    date(2025, 4, 4),  # Mar
+    date(2025, 5, 2),  # Apr
+    date(2025, 6, 6),  # May
+    date(2025, 7, 3),  # Jun
+    date(2025, 8, 1),  # Jul
+    date(2025, 9, 5),  # Aug
     date(2025, 11, 20),  # Sep -- CORRECTED (was Oct 3; shutdown-delayed)
     # Oct 2025 jobs report was never separately published (partial data
     # folded into the next report) by the Oct-Nov 2025 shutdown -- no entry
@@ -282,18 +288,18 @@ NFP_DATES_2025: list[date] = [
 ]
 
 NFP_DATES_2026: list[date] = [
-    date(2026, 1, 9),    # Dec 2025 data
-    date(2026, 2, 11),   # Jan 2026 data -- CORRECTED (was Feb 6; second lapse)
-    date(2026, 3, 6),    # Feb
-    date(2026, 4, 3),    # Mar
-    date(2026, 5, 8),    # Apr
-    date(2026, 6, 5),    # May
-    date(2026, 7, 2),    # Jun
-    date(2026, 8, 7),    # Jul
-    date(2026, 9, 4),    # Aug
-    date(2026, 10, 2),   # Sep
-    date(2026, 11, 6),   # Oct
-    date(2026, 12, 4),   # Nov
+    date(2026, 1, 9),  # Dec 2025 data
+    date(2026, 2, 11),  # Jan 2026 data -- CORRECTED (was Feb 6; second lapse)
+    date(2026, 3, 6),  # Feb
+    date(2026, 4, 3),  # Mar
+    date(2026, 5, 8),  # Apr
+    date(2026, 6, 5),  # May
+    date(2026, 7, 2),  # Jun
+    date(2026, 8, 7),  # Jul
+    date(2026, 9, 4),  # Aug
+    date(2026, 10, 2),  # Sep
+    date(2026, 11, 6),  # Oct
+    date(2026, 12, 4),  # Nov
 ]
 
 
@@ -355,23 +361,41 @@ GDP_DATES_2025: list[tuple[date, str]] = [
     # Oct 30 "Q3 2025 Advance" and Nov 26 "Q3 2025 Second" were CANCELED by
     # the shutdown and merged into the single Dec 23 release below (see the
     # block comment above) -- no October or November GDP release occurred.
-    (date(2025, 12, 23), "Q3 2025 Initial Estimate"),  # CORRECTED label (was "Q3 2025 Third"); date unchanged
+    (
+        date(2025, 12, 23),
+        "Q3 2025 Initial Estimate",
+    ),  # CORRECTED label (was "Q3 2025 Third"); date unchanged
 ]
 
 GDP_DATES_2026: list[tuple[date, str]] = [
-    (date(2026, 1, 22), "Q3 2025 Updated Estimate"),  # NEW -- replaces the would-be Dec 19, 2025 Third estimate
-    (date(2026, 2, 20), "Q4 2025 Advance"),   # CORRECTED -- moved from Jan 29, 2026 (shutdown)
-    (date(2026, 3, 13), "Q4 2025 Second"),    # CORRECTED -- moved from Feb 26, 2026 (shutdown)
-    (date(2026, 4, 9), "Q4 2025 Third"),      # RESTORED 2026-08-14 -- moved from Mar 27 (shutdown)
-    (date(2026, 4, 30), "Q1 2026 Advance"),   # RESTORED 2026-08-14 -- April's second real release
-    (date(2026, 5, 28), "Q1 2026 Second"),    # confirmed unchanged
-    (date(2026, 6, 25), "Q1 2026 Third"),     # confirmed unchanged
-    (date(2026, 7, 30), "Q2 2026 Advance"),   # confirmed unchanged
-    (date(2026, 8, 26), "Q2 2026 Second"),    # CORRECTED (was Aug 27)
-    (date(2026, 9, 30), "Q2 2026 Third"),     # CORRECTED (was Sep 24)
+    (
+        date(2026, 1, 22),
+        "Q3 2025 Updated Estimate",
+    ),  # NEW -- replaces the would-be Dec 19, 2025 Third estimate
+    (
+        date(2026, 2, 20),
+        "Q4 2025 Advance",
+    ),  # CORRECTED -- moved from Jan 29, 2026 (shutdown)
+    (
+        date(2026, 3, 13),
+        "Q4 2025 Second",
+    ),  # CORRECTED -- moved from Feb 26, 2026 (shutdown)
+    (
+        date(2026, 4, 9),
+        "Q4 2025 Third",
+    ),  # RESTORED 2026-08-14 -- moved from Mar 27 (shutdown)
+    (
+        date(2026, 4, 30),
+        "Q1 2026 Advance",
+    ),  # RESTORED 2026-08-14 -- April's second real release
+    (date(2026, 5, 28), "Q1 2026 Second"),  # confirmed unchanged
+    (date(2026, 6, 25), "Q1 2026 Third"),  # confirmed unchanged
+    (date(2026, 7, 30), "Q2 2026 Advance"),  # confirmed unchanged
+    (date(2026, 8, 26), "Q2 2026 Second"),  # CORRECTED (was Aug 27)
+    (date(2026, 9, 30), "Q2 2026 Third"),  # CORRECTED (was Sep 24)
     (date(2026, 10, 29), "Q3 2026 Advance"),  # confirmed unchanged
-    (date(2026, 11, 25), "Q3 2026 Second"),   # confirmed unchanged
-    (date(2026, 12, 23), "Q3 2026 Third"),    # CORRECTED (was Dec 22)
+    (date(2026, 11, 25), "Q3 2026 Second"),  # confirmed unchanged
+    (date(2026, 12, 23), "Q3 2026 Third"),  # CORRECTED (was Dec 22)
 ]
 
 
@@ -418,32 +442,32 @@ GDP_DATES_2026: list[tuple[date, str]] = [
 # ============================================================================
 
 PCE_DATES_2025: list[date] = [
-    date(2025, 1, 31),   # Dec 2024 data
-    date(2025, 2, 28),   # Jan 2025 data
-    date(2025, 3, 28),   # Feb
-    date(2025, 4, 30),   # Mar (released 10:00 AM)
-    date(2025, 5, 30),   # Apr
-    date(2025, 6, 27),   # May
-    date(2025, 7, 31),   # Jun
-    date(2025, 8, 29),   # Jul
-    date(2025, 9, 26),   # Aug
-    date(2025, 12, 5),   # Sep -- CORRECTED (was Oct 31; shutdown-delayed)
+    date(2025, 1, 31),  # Dec 2024 data
+    date(2025, 2, 28),  # Jan 2025 data
+    date(2025, 3, 28),  # Feb
+    date(2025, 4, 30),  # Mar (released 10:00 AM)
+    date(2025, 5, 30),  # Apr
+    date(2025, 6, 27),  # May
+    date(2025, 7, 31),  # Jun
+    date(2025, 8, 29),  # Jul
+    date(2025, 9, 26),  # Aug
+    date(2025, 12, 5),  # Sep -- CORRECTED (was Oct 31; shutdown-delayed)
     # Oct-2025 and Nov-2025 data were NOT released separately in 2025 -- BEA
     # combined them into the Jan 22, 2026 release in PCE_DATES_2026. The old
     # guesses (Nov 26 and Dec 23, 2025) are removed, not moved. See above.
 ]
 
 PCE_DATES_2026: list[date] = [
-    date(2026, 1, 22),   # Oct + Nov 2025 data, combined catch-up (10:00 AM)
-    date(2026, 2, 20),   # Dec 2025 data
-    date(2026, 3, 13),   # Jan 2026 -- moved from Feb 26 (BEA notice)
-    date(2026, 4, 9),    # Feb -- moved from Mar 27; April collision 1 of 2
-    date(2026, 4, 30),   # Mar -- back on cadence; April collision 2 of 2
-    date(2026, 5, 28),   # Apr
-    date(2026, 6, 25),   # May
-    date(2026, 7, 30),   # Jun
-    date(2026, 8, 26),   # Jul
-    date(2026, 9, 30),   # Aug
+    date(2026, 1, 22),  # Oct + Nov 2025 data, combined catch-up (10:00 AM)
+    date(2026, 2, 20),  # Dec 2025 data
+    date(2026, 3, 13),  # Jan 2026 -- moved from Feb 26 (BEA notice)
+    date(2026, 4, 9),  # Feb -- moved from Mar 27; April collision 1 of 2
+    date(2026, 4, 30),  # Mar -- back on cadence; April collision 2 of 2
+    date(2026, 5, 28),  # Apr
+    date(2026, 6, 25),  # May
+    date(2026, 7, 30),  # Jun
+    date(2026, 8, 26),  # Jul
+    date(2026, 9, 30),  # Aug
     date(2026, 10, 29),  # Sep
     date(2026, 11, 25),  # Oct
     date(2026, 12, 23),  # Nov
@@ -482,16 +506,16 @@ PCE_DATES_2026: list[date] = [
 # ============================================================================
 
 PPI_DATES_2026: list[date] = [
-    date(2026, 1, 14),   # Nov 2025 data -- January collision 1 of 2
-    date(2026, 1, 30),   # Dec 2025 data -- January collision 2 of 2
-    date(2026, 2, 27),   # Jan 2026 data
-    date(2026, 3, 18),   # Feb
-    date(2026, 4, 14),   # Mar
-    date(2026, 5, 13),   # Apr
-    date(2026, 6, 11),   # May
-    date(2026, 7, 15),   # Jun
-    date(2026, 8, 13),   # Jul
-    date(2026, 9, 10),   # Aug
+    date(2026, 1, 14),  # Nov 2025 data -- January collision 1 of 2
+    date(2026, 1, 30),  # Dec 2025 data -- January collision 2 of 2
+    date(2026, 2, 27),  # Jan 2026 data
+    date(2026, 3, 18),  # Feb
+    date(2026, 4, 14),  # Mar
+    date(2026, 5, 13),  # Apr
+    date(2026, 6, 11),  # May
+    date(2026, 7, 15),  # Jun
+    date(2026, 8, 13),  # Jul
+    date(2026, 9, 10),  # Aug
     date(2026, 10, 15),  # Sep
     date(2026, 11, 13),  # Oct
     date(2026, 12, 15),  # Nov
@@ -539,16 +563,16 @@ PPI_DATES_2026: list[date] = [
 # ============================================================================
 
 RETAIL_SALES_DATES_2026: list[date] = [
-    date(2026, 1, 14),   # Nov 2025 data
-    date(2026, 2, 10),   # Dec 2025 data
-    date(2026, 3, 6),    # Jan 2026
-    date(2026, 4, 1),    # Feb -- April collision 1 of 2
-    date(2026, 4, 21),   # Mar -- April collision 2 of 2
-    date(2026, 5, 14),   # Apr
-    date(2026, 6, 17),   # May
-    date(2026, 7, 16),   # Jun
-    date(2026, 8, 14),   # Jul
-    date(2026, 9, 16),   # Aug
+    date(2026, 1, 14),  # Nov 2025 data
+    date(2026, 2, 10),  # Dec 2025 data
+    date(2026, 3, 6),  # Jan 2026
+    date(2026, 4, 1),  # Feb -- April collision 1 of 2
+    date(2026, 4, 21),  # Mar -- April collision 2 of 2
+    date(2026, 5, 14),  # Apr
+    date(2026, 6, 17),  # May
+    date(2026, 7, 16),  # Jun
+    date(2026, 8, 14),  # Jul
+    date(2026, 9, 16),  # Aug
     date(2026, 10, 15),  # Sep
     date(2026, 11, 17),  # Oct
     date(2026, 12, 16),  # Nov
@@ -664,9 +688,7 @@ def _monthly_specs(
         MacroEventSpec(
             event_type=event_type.value,
             event_date=d,
-            recurrence_key=macro_recurrence_key(
-                event_type, d, ordinal=ordinals[d]
-            ),
+            recurrence_key=macro_recurrence_key(event_type, d, ordinal=ordinals[d]),
             **meta,
         )
         for d in dates
@@ -878,9 +900,7 @@ async def clear_seeded_events(db: AsyncSession) -> int:
     """
     result = await db.execute(
         delete(EconomicEvent).where(
-            EconomicEvent.source.in_(
-                [EventSource.SEED.value, EventSource.FRED.value]
-            )
+            EconomicEvent.source.in_([EventSource.SEED.value, EventSource.FRED.value])
         )
     )
     await db.commit()
@@ -904,7 +924,9 @@ async def seed_macro_events(
         batches = await resolve_macro_specs(provider, year, use_live)
         live_used = any(src == EventSource.FRED.value for _, src in batches)
         source_label = "FRED live feed" if live_used else "hand-maintained seed lists"
-        print(f"\nSeeding macro events for {year} (statistical source: {source_label})...")
+        print(
+            f"\nSeeding macro events for {year} (statistical source: {source_label})..."
+        )
 
         total_created = 0
         total_seen = 0
@@ -913,8 +935,10 @@ async def seed_macro_events(
             total_created += res["created"]
             total_seen += res["created"] + res["updated"]
 
-        print(f"  Processed {total_seen} events ({total_created} created, "
-              f"{total_seen - total_created} updated in place)")
+        print(
+            f"  Processed {total_seen} events ({total_created} created, "
+            f"{total_seen - total_created} updated in place)"
+        )
 
         # Per-type counts + declared gaps. A series that produced nothing is
         # printed here rather than silently missing -- issue #265's actual
@@ -923,14 +947,19 @@ async def seed_macro_events(
         for specs, _source in batches:
             for spec in specs:
                 counts[spec.event_type] = counts.get(spec.event_type, 0) + 1
-        print("  Seeded per type: " + ", ".join(
-            f"{event_type}={counts.get(event_type, 0)}"
-            for event_type in MACRO_SEED_EVENT_TYPES
-        ))
+        print(
+            "  Seeded per type: "
+            + ", ".join(
+                f"{event_type}={counts.get(event_type, 0)}"
+                for event_type in MACRO_SEED_EVENT_TYPES
+            )
+        )
         _covered, gaps = series_coverage(year)
         if gaps:
-            print(f"  No hand-maintained {year} dates on file for: "
-                  f"{', '.join(gaps)} (declared gap, not a failure)")
+            print(
+                f"  No hand-maintained {year} dates on file for: "
+                f"{', '.join(gaps)} (declared gap, not a failure)"
+            )
 
         # Orphan retirement (mechanics fix): see the module comment above
         # SEED_SPEC_YEARS. Scoped to SEED-source rows of the event types this
@@ -947,8 +976,10 @@ async def seed_macro_events(
             current_seed_keys(), MACRO_SEED_EVENT_TYPES
         )
         if retired:
-            print(f"  Retired {retired} orphaned SEED-source event(s) no "
-                  f"longer present in the current spec lists")
+            print(
+                f"  Retired {retired} orphaned SEED-source event(s) no "
+                f"longer present in the current spec lists"
+            )
 
 
 async def _seed_all(clear: bool = False, use_live: bool = True) -> None:

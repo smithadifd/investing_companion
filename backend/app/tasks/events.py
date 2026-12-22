@@ -91,7 +91,11 @@ def refresh_all_watchlist_events():
             f"Watchlist events refresh complete: {result['symbols_checked']} symbols, "
             f"{result['ok']} ok, {result['failed']} failed, "
             f"{result['events_created']} events created"
-            + (f"; failed symbols: {result['failed_symbols']}" if result["failed"] else "")
+            + (
+                f"; failed symbols: {result['failed_symbols']}"
+                if result["failed"]
+                else ""
+            )
         )
         return result
     except Exception as e:

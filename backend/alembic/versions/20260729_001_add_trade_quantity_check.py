@@ -38,13 +38,14 @@ Revises: 20260724_001
 Create Date: 2026-07-29
 
 """
+
 from collections.abc import Sequence
 
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = '20260729_001'
-down_revision: str | None = '20260724_001'
+revision: str = "20260729_001"
+down_revision: str | None = "20260724_001"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -55,10 +56,10 @@ CONSTRAINT_NAME = "ck_trades_quantity_positive"
 def upgrade() -> None:
     op.create_check_constraint(
         CONSTRAINT_NAME,
-        'trades',
-        'quantity > 0',
+        "trades",
+        "quantity > 0",
     )
 
 
 def downgrade() -> None:
-    op.drop_constraint(CONSTRAINT_NAME, 'trades', type_='check')
+    op.drop_constraint(CONSTRAINT_NAME, "trades", type_="check")

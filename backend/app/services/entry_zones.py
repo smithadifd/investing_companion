@@ -51,9 +51,7 @@ def is_in_zone(price: Decimal, zone: EntryZone) -> bool:
     return True
 
 
-def zone_status(
-    price: Decimal, zone: EntryZone
-) -> tuple[str, Decimal | None]:
+def zone_status(price: Decimal, zone: EntryZone) -> tuple[str, Decimal | None]:
     """Status plus signed percent distance to the entry edge.
 
     Distance is the percent move from the price to the edge (negative =
@@ -64,9 +62,7 @@ def zone_status(
 
     edge = zone_entry_edge(zone)
     distance = (
-        ((edge - price) / price * 100).quantize(Decimal("0.01"))
-        if price != 0
-        else None
+        ((edge - price) / price * 100).quantize(Decimal("0.01")) if price != 0 else None
     )
 
     if zone.high is not None and price > zone.high:

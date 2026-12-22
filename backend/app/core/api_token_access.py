@@ -147,7 +147,7 @@ def route_path(scope: Scope) -> str:
     if path == root_path:
         return ""
     if path[len(root_path)] == "/":
-        return path[len(root_path):]
+        return path[len(root_path) :]
     return path
 
 
@@ -202,12 +202,17 @@ class ApiTokenRouteGuardMiddleware:
         if scope["type"] in ("http", "websocket"):
             credential = bearer_credential(Headers(scope=scope))
             if is_api_token(credential):
-                method = scope.get("method", "GET") if scope["type"] == "http" else "WEBSOCKET"
+                method = (
+                    scope.get("method", "GET")
+                    if scope["type"] == "http"
+                    else "WEBSOCKET"
+                )
                 path = route_path(scope)
                 if required_scope(method, path) is None:
                     logger.warning(
                         "API token refused for non-allow-listed route %s %s",
-                        method, redact_tokens(path),
+                        method,
+                        redact_tokens(path),
                     )
                     if scope["type"] == "websocket":
                         await send({"type": "websocket.close", "code": 1008})

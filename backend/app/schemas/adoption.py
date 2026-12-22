@@ -24,12 +24,14 @@ class AdoptedTrade(BaseModel):
 
     symbol: str
     equity_id: int
-    trade_type: str          # "buy" (delta > 0) or "sell" (delta < 0)
-    quantity: Decimal        # abs(delta)
-    price: Decimal | None = None      # Schwab avg or quote fallback; null on already_adopted
+    trade_type: str  # "buy" (delta > 0) or "sell" (delta < 0)
+    quantity: Decimal  # abs(delta)
+    price: Decimal | None = (
+        None  # Schwab avg or quote fallback; null on already_adopted
+    )
     basis_is_estimated: bool = False  # true = quote-price placeholder (§3)
-    status: str              # "created" | "already_adopted"
-    trade_id: int | None = None       # the synthetic trade's id
+    status: str  # "created" | "already_adopted"
+    trade_id: int | None = None  # the synthetic trade's id
 
 
 class SkippedPosition(BaseModel):

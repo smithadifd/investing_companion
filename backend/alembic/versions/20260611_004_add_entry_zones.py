@@ -11,6 +11,7 @@ Revises: 20260611_003
 Create Date: 2026-06-11
 
 """
+
 from collections.abc import Sequence
 
 from alembic import op
@@ -19,41 +20,39 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 
 # revision identifiers, used by Alembic.
-revision: str = '20260611_004'
-down_revision: str | None = '20260611_003'
+revision: str = "20260611_004"
+down_revision: str | None = "20260611_003"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
     op.add_column(
-        'watchlist_items',
-        sa.Column('entry_zones', JSONB(), nullable=True),
+        "watchlist_items",
+        sa.Column("entry_zones", JSONB(), nullable=True),
     )
     op.add_column(
-        'alerts',
-        sa.Column('watchlist_item_id', sa.Integer(), nullable=True),
+        "alerts",
+        sa.Column("watchlist_item_id", sa.Integer(), nullable=True),
     )
     op.add_column(
-        'alerts',
-        sa.Column('zone_state', JSONB(), nullable=True),
+        "alerts",
+        sa.Column("zone_state", JSONB(), nullable=True),
     )
     op.create_foreign_key(
-        'fk_alerts_watchlist_item_id',
-        'alerts',
-        'watchlist_items',
-        ['watchlist_item_id'],
-        ['id'],
-        ondelete='CASCADE',
+        "fk_alerts_watchlist_item_id",
+        "alerts",
+        "watchlist_items",
+        ["watchlist_item_id"],
+        ["id"],
+        ondelete="CASCADE",
     )
-    op.create_index(
-        'idx_alerts_watchlist_item_id', 'alerts', ['watchlist_item_id']
-    )
+    op.create_index("idx_alerts_watchlist_item_id", "alerts", ["watchlist_item_id"])
 
 
 def downgrade() -> None:
-    op.drop_index('idx_alerts_watchlist_item_id', table_name='alerts')
-    op.drop_constraint('fk_alerts_watchlist_item_id', 'alerts', type_='foreignkey')
-    op.drop_column('alerts', 'zone_state')
-    op.drop_column('alerts', 'watchlist_item_id')
-    op.drop_column('watchlist_items', 'entry_zones')
+    op.drop_index("idx_alerts_watchlist_item_id", table_name="alerts")
+    op.drop_constraint("fk_alerts_watchlist_item_id", "alerts", type_="foreignkey")
+    op.drop_column("alerts", "zone_state")
+    op.drop_column("alerts", "watchlist_item_id")
+    op.drop_column("watchlist_items", "entry_zones")

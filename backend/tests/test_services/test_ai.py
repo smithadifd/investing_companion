@@ -66,7 +66,9 @@ class FakeBudget:
         self.reserved.append((user_id, tokens))
         if self.raise_on_reserve:
             raise BudgetExceededError(used=999, limit=100)
-        return ReservationToken(id="fake", who=str(user_id), day="2026-01-01", reserved=tokens)
+        return ReservationToken(
+            id="fake", who=str(user_id), day="2026-01-01", reserved=tokens
+        )
 
     async def settle(self, user_id, reservation, actual):
         self.settled.append((user_id, actual))
@@ -138,7 +140,9 @@ def _expected_reserve(svc) -> int:
     """The reserve amount analyze()/analyze_stream() should request for a
     _make_service()-shaped call: conservative input estimate over the real
     system prompt + the mocked "PROMPT" user prompt, plus the output ceiling."""
-    return estimate_request_tokens(svc._build_system_prompt(None), "PROMPT") + MAX_TOKENS
+    return (
+        estimate_request_tokens(svc._build_system_prompt(None), "PROMPT") + MAX_TOKENS
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -158,7 +162,9 @@ def test_ai_model_ids_are_current():
 
 def test_resolve_model_default_is_configurable(monkeypatch):
     svc = AIService(MagicMock())
-    req = AIAnalysisRequest(analysis_type=AnalysisType.GENERAL, prompt="x")  # model omitted
+    req = AIAnalysisRequest(
+        analysis_type=AnalysisType.GENERAL, prompt="x"
+    )  # model omitted
     monkeypatch.setattr(settings, "AI_DEFAULT_MODEL", "claude-opus-4-8")
     assert svc._resolve_model(req) == AIModel.CLAUDE_OPUS
     monkeypatch.setattr(settings, "AI_DEFAULT_MODEL", "claude-haiku-4-5-20251001")
@@ -178,7 +184,9 @@ def test_resolve_model_skips_retired_id(monkeypatch):
     """A stored default that is a retired id is ignored, never sent to the API."""
     svc = AIService(MagicMock())
     monkeypatch.setattr(settings, "AI_DEFAULT_MODEL", "claude-sonnet-5")
-    resolved = svc._resolve_model(req_general(), default_model="claude-3-5-sonnet-20241022")
+    resolved = svc._resolve_model(
+        req_general(), default_model="claude-3-5-sonnet-20241022"
+    )
     assert resolved == AIModel.CLAUDE_SONNET
     assert resolved.value == "claude-sonnet-5"
 
@@ -194,7 +202,9 @@ async def test_get_api_key_uses_encrypted_accessor():
     db = MagicMock()
     # If the old code path (direct UserSetting read, no decrypt) were used it
     # would call db.execute — assert it never does.
-    db.execute = AsyncMock(side_effect=AssertionError("must not bypass SettingsService"))
+    db.execute = AsyncMock(
+        side_effect=AssertionError("must not bypass SettingsService")
+    )
     svc = AIService(db, user_id=uuid.uuid4())
     svc._settings_service.get_setting = AsyncMock(return_value="sk-decrypted")
 
@@ -250,7 +260,9 @@ async def test_watchlist_branch_builds_context():
 
 async def test_general_is_handled_context_less():
     svc = AIService(MagicMock())
-    req = AIAnalysisRequest(analysis_type=AnalysisType.GENERAL, prompt="What is the VIX?")
+    req = AIAnalysisRequest(
+        analysis_type=AnalysisType.GENERAL, prompt="What is the VIX?"
+    )
     prompt, summary = await svc._build_prompt_and_context(req)
     assert prompt == "What is the VIX?"  # raw prompt, no context
     assert summary is None

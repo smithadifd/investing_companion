@@ -177,9 +177,7 @@ async def _drop_test_database(conn: AsyncConnection, db_name: str) -> None:
     teardown never leaves an orphaned derived database behind even if a
     connection didn't fully release.
     """
-    await conn.execute(
-        text(f'DROP DATABASE IF EXISTS "{db_name}" WITH (FORCE)')
-    )
+    await conn.execute(text(f'DROP DATABASE IF EXISTS "{db_name}" WITH (FORCE)'))
 
 
 # ---------------------------------------------------------------------------
@@ -324,9 +322,7 @@ async def auth_headers(db: AsyncSession, test_user) -> dict:
 
 
 @pytest_asyncio.fixture
-async def authed_client(
-    client: AsyncClient, auth_headers: dict
-) -> AsyncClient:
+async def authed_client(client: AsyncClient, auth_headers: dict) -> AsyncClient:
     """Client with auth headers pre-set."""
     client.headers.update(auth_headers)
     return client

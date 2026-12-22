@@ -657,8 +657,7 @@ async def pull_transactions(
                     raw_transactions.extend(chunk)
 
                 normalized = [
-                    _normalize_transaction(t, account_hash)
-                    for t in raw_transactions
+                    _normalize_transaction(t, account_hash) for t in raw_transactions
                 ]
 
                 run = BrokerImportRun(

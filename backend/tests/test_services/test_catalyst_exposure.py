@@ -30,7 +30,9 @@ class TestCatalystBuilder:
         await create_test_watchlist_item(
             db, wl, eq_a, catalyst_tags=["uranium restart", "carry unwind"]
         )
-        await create_test_watchlist_item(db, wl, eq_b, catalyst_tags=["uranium restart"])
+        await create_test_watchlist_item(
+            db, wl, eq_b, catalyst_tags=["uranium restart"]
+        )
         await create_test_watchlist_item(db, wl, eq_c, catalyst_tags=["carry unwind"])
 
         cmap = await catalyst_symbol_map(db)
@@ -57,7 +59,9 @@ class TestCatalystBuilder:
     async def test_unheld_cluster_omitted(self, db: AsyncSession):
         eq = await create_test_equity(db, symbol="CAT9")
         wl = await create_test_watchlist(db, name="Lonely")
-        await create_test_watchlist_item(db, wl, eq, catalyst_tags=["nobody holds this"])
+        await create_test_watchlist_item(
+            db, wl, eq, catalyst_tags=["nobody holds this"]
+        )
         cmap = await catalyst_symbol_map(db)
         # Nothing held -> no clusters
         assert build_catalyst_clusters(cmap, {}, Decimal("100")) == []
@@ -128,9 +132,12 @@ class TestContextPackV15:
         await trade_service.create_trade(
             test_user.id,
             TradeCreate(
-                equity_id=equity.id, trade_type=TradeType.BUY,
-                quantity=Decimal("5"), price=Decimal("10"),
-                executed_at="2026-06-01T00:00:00Z", account_id=roth.id,
+                equity_id=equity.id,
+                trade_type=TradeType.BUY,
+                quantity=Decimal("5"),
+                price=Decimal("10"),
+                executed_at="2026-06-01T00:00:00Z",
+                account_id=roth.id,
             ),
         )
 

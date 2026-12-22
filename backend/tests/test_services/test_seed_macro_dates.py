@@ -180,12 +180,14 @@ class TestGdp2026Dates:
         importance tag -- guards against the restore landing it as a generic
         medium-importance row."""
         advance = next(
-            s for s in seed_statistical_specs(2026)
+            s
+            for s in seed_statistical_specs(2026)
             if s.event_type == "gdp" and s.event_date == date(2026, 4, 30)
         )
         assert advance.importance == "high"
         third = next(
-            s for s in seed_statistical_specs(2026)
+            s
+            for s in seed_statistical_specs(2026)
             if s.event_type == "gdp" and s.event_date == date(2026, 4, 9)
         )
         assert third.importance == "medium"
@@ -236,9 +238,9 @@ class TestCpi2025Dates:
 
     def test_known_wrong_examples_now_correct(self):
         assert date(2025, 10, 15) not in CPI_DATES_2025  # pre-shutdown Sep guess
-        assert date(2025, 10, 24) in CPI_DATES_2025       # shutdown COLA release
+        assert date(2025, 10, 24) in CPI_DATES_2025  # shutdown COLA release
         assert date(2025, 12, 10) not in CPI_DATES_2025  # pre-shutdown Nov guess
-        assert date(2025, 12, 18) in CPI_DATES_2025       # shutdown-delayed
+        assert date(2025, 12, 18) in CPI_DATES_2025  # shutdown-delayed
 
 
 class TestCpi2026Dates:
@@ -268,7 +270,9 @@ class TestCpi2026Dates:
 
     def test_known_wrong_examples_now_correct(self):
         assert date(2026, 1, 14) not in CPI_DATES_2026  # pre-fix Dec-2025-data guess
-        assert date(2026, 2, 11) not in CPI_DATES_2026  # pre-fix Jan-2026-data guess (second lapse moved it to 13)
+        assert (
+            date(2026, 2, 11) not in CPI_DATES_2026
+        )  # pre-fix Jan-2026-data guess (second lapse moved it to 13)
 
 
 class TestNfp2025Dates:
@@ -303,10 +307,10 @@ class TestNfp2025Dates:
         assert len(NFP_DATES_2025) == 11
 
     def test_known_wrong_examples_now_correct(self):
-        assert date(2025, 10, 3) not in NFP_DATES_2025   # pre-shutdown Sep guess
-        assert date(2025, 11, 20) in NFP_DATES_2025       # shutdown-delayed
-        assert date(2025, 12, 5) not in NFP_DATES_2025   # pre-shutdown Nov guess
-        assert date(2025, 12, 16) in NFP_DATES_2025       # shutdown-delayed
+        assert date(2025, 10, 3) not in NFP_DATES_2025  # pre-shutdown Sep guess
+        assert date(2025, 11, 20) in NFP_DATES_2025  # shutdown-delayed
+        assert date(2025, 12, 5) not in NFP_DATES_2025  # pre-shutdown Nov guess
+        assert date(2025, 12, 16) in NFP_DATES_2025  # shutdown-delayed
 
 
 class TestNfp2026Dates:
@@ -364,7 +368,7 @@ class TestPce2025Dates:
     def test_shutdown_corrections(self):
         """Sep-2025 data slipped Oct 31 -> Dec 5, 2025."""
         assert date(2025, 10, 31) not in PCE_DATES_2025  # pre-shutdown Sep guess
-        assert date(2025, 12, 5) in PCE_DATES_2025       # shutdown-delayed
+        assert date(2025, 12, 5) in PCE_DATES_2025  # shutdown-delayed
 
     def test_oct_and_nov_2025_have_no_2025_entries(self):
         """Oct-2025 and Nov-2025 data were never released separately in 2025 --
@@ -556,10 +560,7 @@ class TestSeriesCoverageIsDeclaredNotSilent:
         assert len(ppi) == 13
 
     def test_retail_sales_is_actually_seeded_for_2026(self):
-        rs = [
-            s for s in seed_statistical_specs(2026)
-            if s.event_type == "retail_sales"
-        ]
+        rs = [s for s in seed_statistical_specs(2026) if s.event_type == "retail_sales"]
         assert len(rs) == 13
 
     def test_ppi_is_in_the_retirement_scope(self):
@@ -681,14 +682,18 @@ class TestGdpOrdinalLabelParsing:
         assert _gdp_ordinal("Q3 2025 Updated Estimate") == "updated_estimate"
 
     def test_initial_estimate_not_mistaken_for_third(self):
-        """"Initial Estimate" doesn't contain the substring "Third" -- pin
+        """ "Initial Estimate" doesn't contain the substring "Third" -- pin
         that the more-specific token is matched instead of falling through
         to an unrelated shorter token by accident."""
         assert _gdp_ordinal("Q3 2025 Initial Estimate") != "third"
 
     def test_every_2025_and_2026_label_produces_a_recognized_ordinal(self):
         recognized = {
-            "advance", "second", "third", "initial_estimate", "updated_estimate",
+            "advance",
+            "second",
+            "third",
+            "initial_estimate",
+            "updated_estimate",
         }
         for _d, label in GDP_DATES_2025 + GDP_DATES_2026:
             assert _gdp_ordinal(label) in recognized, label
@@ -710,7 +715,7 @@ class TestGdpAdvanceEquivalentImportance:
         assert _is_advance_equivalent("Q1 2025 Third") is False
 
     def test_updated_estimate_is_not_advance_equivalent(self):
-        """"Updated Estimate" replaces a would-be Third estimate, not an
+        """ "Updated Estimate" replaces a would-be Third estimate, not an
         Advance -- it must stay "medium", unchanged from before this fix."""
         assert _is_advance_equivalent("Q3 2025 Updated Estimate") is False
 
@@ -720,8 +725,7 @@ class TestGdpAdvanceEquivalentImportance:
         the old substring-only "Advance" check -- is now "high"."""
         specs = seed_statistical_specs(2025)
         initial_estimate = next(
-            s for s in specs
-            if s.event_type == "gdp" and "Initial Estimate" in s.title
+            s for s in specs if s.event_type == "gdp" and "Initial Estimate" in s.title
         )
         assert initial_estimate.importance == "high"
 

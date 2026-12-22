@@ -232,9 +232,7 @@ async def test_ratio_timestamp_is_oldest_input(delayed_leg):
 
 async def test_alert_quotes_use_yahoo_chain(offline, db):
     quote, _, _ = offline
-    alert = await _alert_for(
-        db, "AAPL", condition_type="above", threshold_value=100.0
-    )
+    alert = await _alert_for(db, "AAPL", condition_type="above", threshold_value=100.0)
     result = await AlertService(db).check_alert(alert)
     assert result.current_value == Decimal("90")
     assert result.value_available is True
@@ -301,9 +299,7 @@ async def test_alert_explicit_provider_injection_bypasses_factory(monkeypatch, d
     monkeypatch.setattr("app.services.alert.get_quote_provider", unexpected_default)
     provider = AsyncMock()
     provider.get_quote = AsyncMock(return_value=_quote("AAPL", Decimal("77")))
-    alert = await _alert_for(
-        db, "AAPL", condition_type="above", threshold_value=50.0
-    )
+    alert = await _alert_for(db, "AAPL", condition_type="above", threshold_value=50.0)
     result = await AlertService(db, provider=provider).check_alert(alert)
     assert result.current_value == Decimal("77")
     assert result.is_triggered is True
@@ -312,16 +308,18 @@ async def test_alert_explicit_provider_injection_bypasses_factory(monkeypatch, d
 
 async def test_alert_payload_preserves_yahoo_provenance(offline, db):
     """Evaluation must snapshot QuoteResponse source/stale/timestamp internally."""
-    alert = await _alert_for(
-        db, "AAPL", condition_type="above", threshold_value=50.0
-    )
+    alert = await _alert_for(db, "AAPL", condition_type="above", threshold_value=50.0)
     was_triggered, error = await AlertService(db).process_alert(alert)
     assert was_triggered is True and error is None
     rows = (
-        await db.execute(
-            select(AlertDelivery).where(AlertDelivery.alert_id == alert.id)
+        (
+            await db.execute(
+                select(AlertDelivery).where(AlertDelivery.alert_id == alert.id)
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     assert len(rows) == 1
     payload = rows[0].payload
     chain_quote = await data_providers.get_quote_provider().get_quote("AAPL")

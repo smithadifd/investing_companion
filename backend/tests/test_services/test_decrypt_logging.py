@@ -51,6 +51,7 @@ class _FakeSetting:
 # _decrypt-level: fires on a tagged-but-undecryptable token
 # ---------------------------------------------------------------------------
 
+
 def test_decrypt_of_tagged_token_logs_error(monkeypatch, caplog):
     svc = _service(monkeypatch, encryption_key=Fernet.generate_key().decode())
     with caplog.at_level(logging.ERROR, logger="app.services.settings"):
@@ -87,6 +88,7 @@ def test_decrypt_never_logs_plaintext(monkeypatch, caplog):
 # Caller-level (get_setting): fires for undecryptable ciphertext, NOT for a
 # genuinely-absent value or a legacy-plaintext (unencrypted) row.
 # ---------------------------------------------------------------------------
+
 
 async def test_get_setting_logs_on_undecryptable_ciphertext(monkeypatch, caplog):
     setting = _FakeSetting(value="v2:garbage-ciphertext", is_encrypted=True)

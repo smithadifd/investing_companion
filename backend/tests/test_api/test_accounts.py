@@ -16,16 +16,21 @@ from tests.factories import (
 class TestAccountEndpoints:
     async def test_requires_auth(self, client: AsyncClient):
         assert (await client.get("/api/v1/accounts")).status_code == 401
-        assert (await client.post("/api/v1/accounts", json={"name": "X"})).status_code == 401
+        assert (
+            await client.post("/api/v1/accounts", json={"name": "X"})
+        ).status_code == 401
 
     async def test_crud_roundtrip(self, authed_client: AsyncClient):
-        created = await authed_client.post("/api/v1/accounts", json={
-            "name": "Roth",
-            "broker": "Schwab",
-            "account_type": "roth",
-            "risk_profile": "aggressive",
-            "display_order": 1,
-        })
+        created = await authed_client.post(
+            "/api/v1/accounts",
+            json={
+                "name": "Roth",
+                "broker": "Schwab",
+                "account_type": "roth",
+                "risk_profile": "aggressive",
+                "display_order": 1,
+            },
+        )
         assert created.status_code == 201
         body = created.json()["data"]
         assert body["name"] == "Roth"
@@ -40,21 +45,33 @@ class TestAccountEndpoints:
         assert fetched.json()["data"]["broker"] == "Schwab"
 
         # Explicit null clears a nullable field; omitted fields stay put
-        updated = await authed_client.put(f"/api/v1/accounts/{account_id}", json={
-            "risk_profile": None,
-        })
+        updated = await authed_client.put(
+            f"/api/v1/accounts/{account_id}",
+            json={
+                "risk_profile": None,
+            },
+        )
         assert updated.status_code == 200
         assert updated.json()["data"]["risk_profile"] is None
         assert updated.json()["data"]["broker"] == "Schwab"
 
         deleted = await authed_client.delete(f"/api/v1/accounts/{account_id}")
         assert deleted.status_code == 204
-        assert (await authed_client.get(f"/api/v1/accounts/{account_id}")).status_code == 404
+        assert (
+            await authed_client.get(f"/api/v1/accounts/{account_id}")
+        ).status_code == 404
 
     async def test_ordered_by_display_order(self, authed_client: AsyncClient):
-        await authed_client.post("/api/v1/accounts", json={"name": "B", "display_order": 2})
-        await authed_client.post("/api/v1/accounts", json={"name": "A", "display_order": 1})
-        names = [a["name"] for a in (await authed_client.get("/api/v1/accounts")).json()["data"]]
+        await authed_client.post(
+            "/api/v1/accounts", json={"name": "B", "display_order": 2}
+        )
+        await authed_client.post(
+            "/api/v1/accounts", json={"name": "A", "display_order": 1}
+        )
+        names = [
+            a["name"]
+            for a in (await authed_client.get("/api/v1/accounts")).json()["data"]
+        ]
         assert names.index("A") < names.index("B")
 
     async def test_duplicate_name_conflicts(self, authed_client: AsyncClient):
@@ -72,24 +89,29 @@ class TestAccountEndpoints:
         # The other user's account is invisible and unreachable
         listed = await authed_client.get("/api/v1/accounts")
         assert all(a["id"] != other_account.id for a in listed.json()["data"])
-        assert (await authed_client.get(f"/api/v1/accounts/{other_account.id}")).status_code == 404
+        assert (
+            await authed_client.get(f"/api/v1/accounts/{other_account.id}")
+        ).status_code == 404
 
     async def test_trade_carries_and_reassigns_account(
         self, authed_client: AsyncClient, db: AsyncSession, test_user
     ):
         await create_test_equity(db, symbol="TASSIGN")
-        account = (await authed_client.post(
-            "/api/v1/accounts", json={"name": "Brokerage"}
-        )).json()["data"]
+        account = (
+            await authed_client.post("/api/v1/accounts", json={"name": "Brokerage"})
+        ).json()["data"]
 
-        created = await authed_client.post("/api/v1/trades", json={
-            "symbol": "TASSIGN",
-            "trade_type": "buy",
-            "quantity": "5",
-            "price": "10",
-            "executed_at": "2026-06-01T00:00:00Z",
-            "account_id": account["id"],
-        })
+        created = await authed_client.post(
+            "/api/v1/trades",
+            json={
+                "symbol": "TASSIGN",
+                "trade_type": "buy",
+                "quantity": "5",
+                "price": "10",
+                "executed_at": "2026-06-01T00:00:00Z",
+                "account_id": account["id"],
+            },
+        )
         assert created.status_code == 201
         trade = created.json()["data"]
         assert trade["account_id"] == account["id"]
@@ -111,18 +133,37 @@ class TestAccountEndpoints:
         self, authed_client: AsyncClient, db: AsyncSession
     ):
         await create_test_equity(db, symbol="PFBA")
-        a1 = (await authed_client.post("/api/v1/accounts", json={"name": "A1"})).json()["data"]
-        a2 = (await authed_client.post("/api/v1/accounts", json={"name": "A2"})).json()["data"]
+        a1 = (await authed_client.post("/api/v1/accounts", json={"name": "A1"})).json()[
+            "data"
+        ]
+        a2 = (await authed_client.post("/api/v1/accounts", json={"name": "A2"})).json()[
+            "data"
+        ]
         for acct in (a1, a2):
-            await authed_client.post("/api/v1/trades", json={
-                "symbol": "PFBA", "trade_type": "buy", "quantity": "3", "price": "10",
-                "executed_at": "2026-06-01T00:00:00Z", "account_id": acct["id"],
-            })
+            await authed_client.post(
+                "/api/v1/trades",
+                json={
+                    "symbol": "PFBA",
+                    "trade_type": "buy",
+                    "quantity": "3",
+                    "price": "10",
+                    "executed_at": "2026-06-01T00:00:00Z",
+                    "account_id": acct["id"],
+                },
+            )
 
         agg = await authed_client.get("/api/v1/trades/portfolio")
         per = await authed_client.get("/api/v1/trades/portfolio?by_account=true")
-        agg_pfba = [p for p in agg.json()["data"]["positions"] if p["equity"]["symbol"] == "PFBA"]
-        per_pfba = [p for p in per.json()["data"]["positions"] if p["equity"]["symbol"] == "PFBA"]
+        agg_pfba = [
+            p
+            for p in agg.json()["data"]["positions"]
+            if p["equity"]["symbol"] == "PFBA"
+        ]
+        per_pfba = [
+            p
+            for p in per.json()["data"]["positions"]
+            if p["equity"]["symbol"] == "PFBA"
+        ]
         assert len(agg_pfba) == 1
         assert len(per_pfba) == 2
 
@@ -134,7 +175,9 @@ class TestAccountEndpoints:
         trade = await create_test_trade(db, equity, test_user, account_id=account.id)
         await db.commit()
 
-        assert (await authed_client.delete(f"/api/v1/accounts/{account.id}")).status_code == 204
+        assert (
+            await authed_client.delete(f"/api/v1/accounts/{account.id}")
+        ).status_code == 204
 
         # The trade survives, now unassigned (FK SET NULL)
         await db.refresh(trade)

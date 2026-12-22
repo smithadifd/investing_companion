@@ -39,7 +39,9 @@ class AlertBase(BaseModel):
     # Required for every condition except entry_zone (which evaluates the
     # linked watchlist item's zones and stores 0 here)
     threshold_value: Decimal | None = None
-    comparison_period: str | None = None  # For percent conditions: see VALID_COMPARISON_PERIODS
+    comparison_period: str | None = (
+        None  # For percent conditions: see VALID_COMPARISON_PERIODS
+    )
     cooldown_minutes: int = 60
     # Crossing conditions only: hold for N consecutive checks before firing
     confirm_checks: int | None = None
@@ -88,9 +90,7 @@ class AlertCreate(AlertBase):
         """Ensure exactly one target is specified."""
         if self.condition_type == AlertConditionType.ENTRY_ZONE:
             if not self.watchlist_item_id:
-                raise ValueError(
-                    "entry_zone alerts require watchlist_item_id"
-                )
+                raise ValueError("entry_zone alerts require watchlist_item_id")
             if self.equity_symbol or self.ratio_id:
                 raise ValueError(
                     "entry_zone alerts target a watchlist item; do not set "
@@ -98,9 +98,7 @@ class AlertCreate(AlertBase):
                 )
             return self
         if self.watchlist_item_id:
-            raise ValueError(
-                "watchlist_item_id is only valid for entry_zone alerts"
-            )
+            raise ValueError("watchlist_item_id is only valid for entry_zone alerts")
         if self.equity_symbol and self.ratio_id:
             raise ValueError("Cannot specify both equity_symbol and ratio_id")
         if not self.equity_symbol and not self.ratio_id:
@@ -123,9 +121,7 @@ class AlertCreate(AlertBase):
             AlertConditionType.CROSSES_ABOVE,
             AlertConditionType.CROSSES_BELOW,
         ):
-            raise ValueError(
-                "confirm_checks is only supported for crossing conditions"
-            )
+            raise ValueError("confirm_checks is only supported for crossing conditions")
         return self
 
     @model_validator(mode="after")
@@ -201,9 +197,7 @@ class AlertUpdate(BaseModel):
                 AlertConditionType.CROSSES_BELOW,
             )
         ):
-            raise ValueError(
-                "confirm_checks is only supported for crossing conditions"
-            )
+            raise ValueError("confirm_checks is only supported for crossing conditions")
         return self
 
     @field_validator("comparison_period")

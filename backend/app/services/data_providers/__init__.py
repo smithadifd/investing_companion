@@ -159,9 +159,7 @@ async def get_extended_quote_provider(db: AsyncSession):
         return yahoo
 
     if token_is_expired(wrapped):
-        logger.info(
-            "Schwab token past its 7-day expiry; using Yahoo until reconnected"
-        )
+        logger.info("Schwab token past its 7-day expiry; using Yahoo until reconnected")
         return yahoo
 
     logger.info("Using Schwab for extended-hours quotes")

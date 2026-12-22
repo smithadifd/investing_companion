@@ -44,11 +44,14 @@ def _service_with_bars(db: AsyncSession, bars: list[OHLCVData]) -> PriceHistoryS
 
 
 async def _row_count(db: AsyncSession, equity_id: int) -> int:
-    return await db.scalar(
-        select(func.count()).select_from(PriceHistory).where(
-            PriceHistory.equity_id == equity_id
+    return (
+        await db.scalar(
+            select(func.count())
+            .select_from(PriceHistory)
+            .where(PriceHistory.equity_id == equity_id)
         )
-    ) or 0
+        or 0
+    )
 
 
 class TestSyncEquity:

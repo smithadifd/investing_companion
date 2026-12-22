@@ -390,7 +390,9 @@ async def test_settle_fails_open_on_redis_outage(monkeypatch):
     # A tracked-looking token even though nothing is actually reachable -
     # settle() must still degrade gracefully (log + return) rather than
     # raising and breaking the caller's response path.
-    reservation = ReservationToken(id="x", who=str(uid), day="2026-01-01", reserved=100, tracked=True)
+    reservation = ReservationToken(
+        id="x", who=str(uid), day="2026-01-01", reserved=100, tracked=True
+    )
 
     await budget.settle(uid, reservation, 50)  # must not raise
 

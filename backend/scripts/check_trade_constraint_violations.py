@@ -179,7 +179,10 @@ async def collect(database_url: str, limit: int) -> tuple[int, dict[str, dict]]:
                 if count:
                     rows = await conn.execute(text(bucket.sample_sql(limit)))
                     samples = [
-                        {k: (None if v is None else str(v)) for k, v in row._mapping.items()}
+                        {
+                            k: (None if v is None else str(v))
+                            for k, v in row._mapping.items()
+                        }
                         for row in rows
                     ]
                 results[bucket.label] = {
@@ -209,16 +212,22 @@ def _print_bucket(result: dict, limit: int) -> None:
     for sample in result["samples"]:
         print("      " + " | ".join(str(sample[k]) for k in header))
     if count > len(result["samples"]):
-        print(f"      ... {count - len(result['samples'])} more (raise --limit, currently {limit})")
+        print(
+            f"      ... {count - len(result['samples'])} more (raise --limit, currently {limit})"
+        )
 
 
-def report(results: dict[str, dict], url_display: str, limit: int, total_rows: int) -> int:
+def report(
+    results: dict[str, dict], url_display: str, limit: int, total_rows: int
+) -> int:
     """Print the human report; return the process exit code."""
     quantity_total = sum(results[b.label]["count"] for b in QUANTITY_BUCKETS)
     price_total = sum(results[b.label]["count"] for b in PRICE_BUCKETS)
 
     print(f"Trade constraint pre-check - {url_display}")
-    print("READ-ONLY: every statement ran in a SET TRANSACTION READ ONLY transaction.\n")
+    print(
+        "READ-ONLY: every statement ran in a SET TRANSACTION READ ONLY transaction.\n"
+    )
     print(
         f"trades: {total_rows} row(s). `ADD CONSTRAINT ... CHECK` validates all of "
         "them under an\n        ACCESS EXCLUSIVE lock, so this is the lock-duration "
@@ -264,7 +273,9 @@ async def main_async(args: argparse.Namespace) -> int:
     try:
         total_rows, results = await collect(database_url, args.limit)
     except Exception as exc:  # operational failure - nothing was inspected
-        print(f"Pre-check could not run against {url_display}: {exc!r}", file=sys.stderr)
+        print(
+            f"Pre-check could not run against {url_display}: {exc!r}", file=sys.stderr
+        )
         return 2
     if args.json:
         print(
@@ -273,9 +284,7 @@ async def main_async(args: argparse.Namespace) -> int:
                 indent=2,
             )
         )
-        return 1 if any(
-            results[b.label]["count"] for b in QUANTITY_BUCKETS
-        ) else 0
+        return 1 if any(results[b.label]["count"] for b in QUANTITY_BUCKETS) else 0
     return report(results, url_display, args.limit, total_rows)
 
 

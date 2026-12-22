@@ -350,6 +350,20 @@ class TestDayChange:
         assert portfolio.current_value == Decimal("1020")
         assert portfolio.unpriced_count == 0
 
+    async def test_change_without_previous_close_is_kept(
+        self, db: AsyncSession, test_user
+    ):
+        """A real change is known even when the previous close is not sent."""
+        service = TradeService(db)
+        await self._hold(db, test_user, service, MOVD=10)
+        _stub_quotes(service, _quote("MOVD", "102", "2", "2", previous_close=None))
+
+        portfolio = await service.get_portfolio_view(test_user.id)
+
+        assert portfolio.positions[0].day_change == Decimal("20")
+        assert portfolio.positions[0].day_change_percent == Decimal("2")
+        assert portfolio.day_change == Decimal("20")
+
     async def test_flat_day_is_zero_not_null(self, db: AsyncSession, test_user):
         service = TradeService(db)
         await self._hold(db, test_user, service, FLAT=10)

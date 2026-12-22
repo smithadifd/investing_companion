@@ -68,6 +68,17 @@ describe('PortfolioPulse', () => {
     ]);
   });
 
+  it('leaves a closed position out even when there is room for it', () => {
+    renderWith(
+      makePortfolio([
+        makePosition('HELD', '100'),
+        makePosition('SOLD', null, { quantity: '0.0000' }),
+      ])
+    );
+
+    expect(rowSymbols()).toEqual(['/equity/HELD']);
+  });
+
   it('says how many positions have no price and never shows them as zero', () => {
     renderWith(
       makePortfolio([

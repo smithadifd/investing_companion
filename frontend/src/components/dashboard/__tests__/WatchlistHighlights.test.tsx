@@ -130,6 +130,13 @@ describe('WatchlistHighlights', () => {
     expect(screen.getByText('Could not update 2 watchlists.')).toBeInTheDocument();
   });
 
+  it('does not call a loading list empty', () => {
+    renderWith([], { listCount: 1, pendingCount: 1 });
+
+    expect(screen.getByText('Loading 1 watchlist…')).toBeInTheDocument();
+    expect(screen.queryByText(/once your watchlists have prices/)).not.toBeInTheDocument();
+  });
+
   it('does not call a failed list empty', () => {
     renderWith([], { listCount: 1, failedCount: 1 });
 

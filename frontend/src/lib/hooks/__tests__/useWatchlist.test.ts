@@ -89,6 +89,21 @@ describe('useAllWatchlistItems', () => {
     expect(result.current).toMatchObject({ listCount: 3, isLoading: false, isError: false });
   });
 
+  it('counts a list that is still loading as pending', async () => {
+    mockedApi.getWatchlists.mockResolvedValue([summary(1), summary(2)]);
+    mockedApi.getWatchlist.mockImplementation((id) =>
+      id === 2
+        ? new Promise<Watchlist>(() => {}) // never answers
+        : Promise.resolve({ ...mockWatchlist, id, items: [makeItem()] })
+    );
+    const { result } = renderHook(() => useAllWatchlistItems(), createWrapper());
+
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+
+    expect(result.current.pendingCount).toBe(1);
+    expect(result.current.failedCount).toBe(0);
+  });
+
   it('reports an error, not zero lists, when the lists cannot be read', async () => {
     mockedApi.getWatchlists.mockRejectedValue(new Error('boom'));
     const { result } = renderHook(() => useAllWatchlistItems(), createWrapper());

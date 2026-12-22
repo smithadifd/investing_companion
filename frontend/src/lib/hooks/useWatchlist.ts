@@ -70,7 +70,7 @@ export function useAllWatchlistItems() {
     pendingCount: lists.filter((list) => list.isPending).length,
     failedCount: lists.filter((list) => list.isError).length,
     isLoading: !watchlists && !isError,
-    isError: !watchlists && isError,
+    isError: isError && !watchlists?.length,
   };
 }
 

@@ -35,15 +35,20 @@ async def _seed(db: AsyncSession, user):
         db, eq_target, name="V18T rung", condition_type="below",
         threshold_value=95.0, last_checked_value=100.0, user_id=user.id,
     )
+    # Explicit ids keep each id apart from its neighbours' (history vs alert,
+    # item vs equity), so a swapped id cannot pass by coincidence.
     db.add(AlertHistory(
-        alert_id=alert.id, triggered_value=94, threshold_value=95,
-        notification_sent=False,
+        id=alert.id + 1000, alert_id=alert.id, triggered_value=94,
+        threshold_value=95, notification_sent=False,
     ))
 
     wl = await create_test_watchlist(db, name="V18 Theme", user_id=user.id)
-    target_item = await create_test_watchlist_item(
-        db, wl, eq_target, target_price=Decimal("120"), thesis="Target thesis",
+    target_item = WatchlistItem(
+        id=eq_target.id + 1000, watchlist_id=wl.id, equity_id=eq_target.id,
+        target_price=Decimal("120"), thesis="Target thesis",
     )
+    db.add(target_item)
+    await db.flush()
     thesis_item = await create_test_watchlist_item(
         db, wl, eq_thesis, thesis="Thesis with no target and no zones",
     )

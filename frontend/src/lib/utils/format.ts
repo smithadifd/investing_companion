@@ -6,7 +6,7 @@
 /**
  * Safely convert value to number
  */
-function toNumber(value: unknown): number | null {
+export function toNumber(value: unknown): number | null {
   if (value == null) return null;
   const num = typeof value === 'string' ? parseFloat(value) : Number(value);
   return isNaN(num) ? null : num;

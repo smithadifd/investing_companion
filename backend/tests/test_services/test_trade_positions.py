@@ -7,7 +7,9 @@ from decimal import Decimal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.trade import TradeType
+from app.schemas.equity import QuoteResponse
 from app.schemas.trade import TradeCreate
+from app.services.context_pack import ContextPackService
 from app.services.trade import TradeService
 from tests.factories import (
     create_test_account,
@@ -217,3 +219,172 @@ class TestAggregateUnchanged:
         # Aggregate = one position; per-account = two
         assert len(agg.positions) == 1
         assert len(per.positions) == 2
+
+
+def _quote(symbol, price, change, percent, previous_close="100", stale=False):
+    return QuoteResponse(
+        symbol=symbol,
+        price=Decimal(price),
+        change=Decimal(change),
+        change_percent=Decimal(percent),
+        open=Decimal(price),
+        high=Decimal(price),
+        low=Decimal(price),
+        previous_close=None if previous_close is None else Decimal(previous_close),
+        volume=1000,
+        timestamp=datetime.now(timezone.utc),
+        stale=stale,
+    )
+
+
+def _stub_quotes(service: TradeService, *quotes: QuoteResponse) -> list[str]:
+    """Pin the quote boundary; a symbol without a quote is a failed lookup.
+    Returns the list of symbols asked for, which grows as they are."""
+    by_symbol = {q.symbol: q for q in quotes}
+    asked: list[str] = []
+
+    async def _get_quote(symbol: str):
+        asked.append(symbol)
+        return by_symbol.get(symbol)
+
+    service.equity_service.get_quote = _get_quote  # type: ignore[method-assign]
+    return asked
+
+
+class TestDayChange:
+    async def _hold(self, db, user, service, **quantities):
+        """Open one position per symbol; a negative quantity is a short."""
+        equities = {s: await create_test_equity(db, symbol=s) for s in quantities}
+        await db.commit()
+        for symbol, qty in quantities.items():
+            trade = _buy if qty > 0 else _sell
+            await trade(service, user.id, equities[symbol].id, abs(qty), 90, None, 5)
+        return equities
+
+    async def test_long_and_short_move_in_opposite_directions(
+        self, db: AsyncSession, test_user
+    ):
+        service = TradeService(db)
+        await self._hold(db, test_user, service, LONG=10, SHRT=-4)
+        asked = _stub_quotes(
+            service,
+            _quote("LONG", "102", "2", "2"),
+            _quote("SHRT", "103", "3", "3"),
+        )
+
+        portfolio = await service.get_portfolio_view(test_user.id)
+        by_symbol = {p.equity.symbol: p for p in portfolio.positions}
+
+        assert by_symbol["LONG"].day_change == Decimal("20")
+        assert by_symbol["LONG"].day_change_percent == Decimal("2")
+        assert by_symbol["SHRT"].day_change == Decimal("-12")
+        assert by_symbol["SHRT"].day_change_percent == Decimal("-3")
+        assert by_symbol["LONG"].quote_stale is False
+        assert portfolio.day_change == Decimal("8")
+        assert portfolio.unpriced_count == 0
+        assert sorted(asked) == ["LONG", "SHRT"]  # one quote per open position
+
+    async def test_missing_quote_is_null_and_counted(self, db: AsyncSession, test_user):
+        service = TradeService(db)
+        await self._hold(db, test_user, service, HAVE=10, GONE=7)
+        _stub_quotes(service, _quote("HAVE", "102", "2", "2"))
+
+        portfolio = await service.get_portfolio_view(test_user.id)
+        gone = next(p for p in portfolio.positions if p.equity.symbol == "GONE")
+
+        assert gone.day_change is None
+        assert gone.day_change_percent is None
+        assert gone.quote_stale is None
+        assert portfolio.unpriced_count == 1
+        assert portfolio.position_count == 2
+        assert portfolio.current_value == Decimal("1020")
+        assert portfolio.day_change == Decimal("20")
+
+    async def test_all_quotes_missing_has_no_total(self, db: AsyncSession, test_user):
+        service = TradeService(db)
+        await self._hold(db, test_user, service, GONE=7, LOST=3)
+        _stub_quotes(service)
+
+        portfolio = await service.get_portfolio_view(test_user.id)
+
+        assert portfolio.current_value is None
+        assert portfolio.day_change is None
+        assert portfolio.unpriced_count == portfolio.position_count == 2
+
+    async def test_context_pack_total_stays_zero_when_nothing_is_priced(
+        self, db: AsyncSession, test_user
+    ):
+        """The pack exports ``get_portfolio``'s total; only the app's own view
+        turns an unpriced total into null."""
+        pack_service = ContextPackService(db)
+        await self._hold(db, test_user, pack_service.trade_service, GONE=7)
+        _stub_quotes(pack_service.trade_service)
+
+        pack = await pack_service.build(test_user.id)
+
+        assert pack.portfolio_value == Decimal("0")
+        assert "day_change" not in pack.positions[0].model_dump()
+
+    async def test_stale_quote_is_marked(self, db: AsyncSession, test_user):
+        service = TradeService(db)
+        await self._hold(db, test_user, service, SLOW=10)
+        _stub_quotes(service, _quote("SLOW", "102", "2", "2", stale=True))
+
+        portfolio = await service.get_portfolio_view(test_user.id)
+
+        assert portfolio.positions[0].quote_stale is True
+        assert portfolio.day_change == Decimal("20")
+
+    async def test_price_without_previous_close_has_no_day_change(
+        self, db: AsyncSession, test_user
+    ):
+        """Providers send a change of 0 when there is nothing to measure from."""
+        service = TradeService(db)
+        await self._hold(db, test_user, service, NEWS=10)
+        _stub_quotes(service, _quote("NEWS", "102", "0", "0", previous_close=None))
+
+        portfolio = await service.get_portfolio_view(test_user.id)
+
+        assert portfolio.positions[0].day_change is None
+        assert portfolio.day_change is None
+        assert portfolio.current_value == Decimal("1020")
+        assert portfolio.unpriced_count == 0
+
+    async def test_change_without_previous_close_is_kept(
+        self, db: AsyncSession, test_user
+    ):
+        """A real change is known even when the previous close is not sent."""
+        service = TradeService(db)
+        await self._hold(db, test_user, service, MOVD=10)
+        _stub_quotes(service, _quote("MOVD", "102", "2", "2", previous_close=None))
+
+        portfolio = await service.get_portfolio_view(test_user.id)
+
+        assert portfolio.positions[0].day_change == Decimal("20")
+        assert portfolio.positions[0].day_change_percent == Decimal("2")
+        assert portfolio.day_change == Decimal("20")
+
+    async def test_flat_day_is_zero_not_null(self, db: AsyncSession, test_user):
+        service = TradeService(db)
+        await self._hold(db, test_user, service, FLAT=10)
+        _stub_quotes(service, _quote("FLAT", "100", "0", "0"))
+
+        portfolio = await service.get_portfolio_view(test_user.id)
+
+        assert portfolio.day_change == Decimal("0")
+
+    async def test_closed_position_is_not_unpriced(self, db: AsyncSession, test_user):
+        service = TradeService(db)
+        equities = await self._hold(db, test_user, service, DONE=10)
+        await _sell(service, test_user.id, equities["DONE"].id, 10, 110, None, 1)
+        asked = _stub_quotes(service, _quote("DONE", "102", "2", "2"))
+
+        portfolio = await service.get_portfolio_view(test_user.id)
+
+        assert portfolio.positions[0].quantity == 0
+        assert portfolio.positions[0].day_change is None
+        assert portfolio.unpriced_count == 0
+        assert portfolio.position_count == 0
+        assert portfolio.day_change is None
+        assert portfolio.current_value == 0  # nothing held, so zero is complete
+        assert asked == []

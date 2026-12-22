@@ -3,14 +3,18 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement, type ReactNode } from 'react';
 import {
+  useAllWatchlistItems,
   useUpdateWatchlist,
   useDeleteWatchlist,
   useImportWatchlist,
 } from '../useWatchlist';
 import type { Watchlist, WatchlistImport } from '../../api/types';
+import { makeItem } from '@/components/watchlist/__tests__/fixtures';
 
 vi.mock('../../api/client', () => ({
   api: {
+    getWatchlists: vi.fn(),
+    getWatchlist: vi.fn(),
     updateWatchlist: vi.fn(),
     deleteWatchlist: vi.fn(),
     importWatchlist: vi.fn(),
@@ -59,6 +63,55 @@ function expectSymbolItemsInvalidated(queryClient: QueryClient) {
     ).toBe(true);
   }
 }
+
+describe('useAllWatchlistItems', () => {
+  const summary = (id: number) => ({ ...mockWatchlist, id, item_count: 1 });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('joins the items of every list and counts one that fails', async () => {
+    const item = makeItem();
+    mockedApi.getWatchlists.mockResolvedValue([summary(1), summary(2), summary(3)]);
+    mockedApi.getWatchlist.mockImplementation(async (id) => {
+      if (id === 2) throw new Error('boom');
+      return { ...mockWatchlist, id, items: [{ ...item, id }] };
+    });
+    const { result } = renderHook(() => useAllWatchlistItems(), createWrapper());
+
+    expect(result.current.isLoading).toBe(true);
+    await waitFor(() => expect(result.current.failedCount).toBe(1));
+    await waitFor(() => expect(result.current.pendingCount).toBe(0));
+
+    expect(mockedApi.getWatchlist).toHaveBeenCalledWith(1, true);
+    expect(result.current.items.map((i) => i.id)).toEqual([1, 3]);
+    expect(result.current).toMatchObject({ listCount: 3, isLoading: false, isError: false });
+  });
+
+  it('counts a list that is still loading as pending', async () => {
+    mockedApi.getWatchlists.mockResolvedValue([summary(1), summary(2)]);
+    mockedApi.getWatchlist.mockImplementation((id) =>
+      id === 2
+        ? new Promise<Watchlist>(() => {}) // never answers
+        : Promise.resolve({ ...mockWatchlist, id, items: [makeItem()] })
+    );
+    const { result } = renderHook(() => useAllWatchlistItems(), createWrapper());
+
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+
+    expect(result.current.pendingCount).toBe(1);
+    expect(result.current.failedCount).toBe(0);
+  });
+
+  it('reports an error, not zero lists, when the lists cannot be read', async () => {
+    mockedApi.getWatchlists.mockRejectedValue(new Error('boom'));
+    const { result } = renderHook(() => useAllWatchlistItems(), createWrapper());
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.isLoading).toBe(false);
+  });
+});
 
 describe('watchlist mutations refresh per-symbol items', () => {
   beforeEach(() => {

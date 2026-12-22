@@ -1190,6 +1190,12 @@ export interface PositionSummary {
   current_value: number | string | null;
   unrealized_pnl: number | string | null;
   unrealized_pnl_percent: number | string | null;
+  /** Quantity held now times the quote's day change; null when unknown. */
+  day_change: number | string | null;
+  /** Signed for the holder: a short gains when the price falls. */
+  day_change_percent: number | string | null;
+  /** Null without a price. */
+  quote_stale: boolean | null;
   realized_pnl: number | string;
   first_trade_at: string;
   last_trade_at: string;
@@ -1200,6 +1206,10 @@ export interface PortfolioSummary {
   current_value: number | string | null;
   total_unrealized_pnl: number | string | null;
   total_realized_pnl: number | string;
+  /** Over priced positions only; null when none has a day change. */
+  day_change: number | string | null;
+  /** Open positions without a price, left out of the totals. */
+  unpriced_count: number;
   positions: PositionSummary[];
   position_count: number;
   total_trades: number;

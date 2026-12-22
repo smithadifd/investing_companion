@@ -205,12 +205,18 @@ services:
     volumes:
       - ${CONTEXT_PACK_OUTBOX_HOST_DIR:-./data/claude-outbox}:/app/outbox
     command: ["celery", "-A", "app.tasks.celery_app", "worker", "--loglevel=warning", "--concurrency=2"]
+    # Every probe boots a fresh Python process that imports the whole app, so
+    # probe every 5 minutes, as docker-compose.demo.yml does (measurements are
+    # in its comments). Nothing in this repo waits on this status, and
+    # `restart: unless-stopped` already covers a crashed worker.
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.tasks.celery_app inspect ping -d celery@$$HOSTNAME || exit 1"]
-      interval: 30s
-      timeout: 10s
+      interval: 5m
+      timeout: 30s
       retries: 3
-      start_period: 30s
+      start_period: 60s
+    # Reap timed-out probe processes; celery as PID 1 does not reap orphans.
+    init: true
     depends_on:
       db:
         condition: service_healthy

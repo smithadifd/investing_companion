@@ -34,6 +34,9 @@ def _at(days_ago: int) -> datetime:
 class _Quote:
     def __init__(self, price):
         self.price = Decimal(str(price)) if price is not None else None
+        self.change = self.change_percent = Decimal("0")
+        self.previous_close = self.price
+        self.stale = False
 
 
 def _stub_quotes(service: NavService, prices: dict[str, object]) -> None:

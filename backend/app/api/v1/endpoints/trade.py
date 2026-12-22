@@ -128,8 +128,10 @@ async def get_portfolio(
     Includes total invested, current value, unrealized P&L, and realized P&L.
     Current prices are fetched for unrealized P&L calculation. With
     `by_account`, the same ticker in two accounts is two distinct positions.
+    `unpriced_count` says how many open positions the totals leave out; when no
+    open position has a price, `current_value` and `day_change` are null.
     """
-    portfolio = await service.get_portfolio(current_user.id, by_account=by_account)
+    portfolio = await service.get_portfolio_view(current_user.id, by_account=by_account)
     return DataResponse(data=portfolio, meta=ResponseMeta.now())
 
 

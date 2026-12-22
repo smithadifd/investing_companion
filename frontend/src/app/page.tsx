@@ -5,7 +5,8 @@ import {
   NeedsAttention,
   TradeReadiness,
   CatalystExposure,
-  WatchlistMovers,
+  PortfolioPulse,
+  WatchlistHighlights,
   NotificationsFeed,
   MarketSnapshot,
   UpcomingEvents,
@@ -25,16 +26,22 @@ export default function Dashboard() {
           </p>
         </div>
 
-        {/* Needs Attention - decisions first, renders nothing when all clear */}
-        <NeedsAttention />
-
-        {/* Trade Readiness - actionable standing orders, renders nothing when none */}
-        <TradeReadiness />
+        {/* Positions lead - renders nothing once loaded with none, so the market leads */}
+        <PortfolioPulse />
 
         {/* Market Snapshot - Full width */}
         <div className="mb-6">
           <MarketSnapshot />
         </div>
+
+        {/* Names in an entry zone, then the biggest day moves */}
+        <WatchlistHighlights />
+
+        {/* Needs Attention - renders nothing when all clear */}
+        <NeedsAttention />
+
+        {/* Trade Readiness - actionable standing orders, renders nothing when none */}
+        <TradeReadiness />
 
         {/* Catalyst exposure - renders nothing until catalysts are tagged + held */}
         <div className="mb-6">
@@ -42,10 +49,7 @@ export default function Dashboard() {
         </div>
 
         {/* Main content grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-          {/* Watchlist Movers */}
-          <WatchlistMovers />
-
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
           {/* Upcoming Events */}
           <UpcomingEvents />
 

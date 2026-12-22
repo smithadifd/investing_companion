@@ -69,7 +69,7 @@ RETENTION_DAYS=30  # Change to desired number of days
 
 ## Restore
 
-Restoring drops and recreates the database. Take a fresh backup first.
+Restoring loads a fresh staging database first, then swaps it into place while keeping the previous database. Take a fresh backup first and allow disk space for both databases.
 
 ### Using the restore script
 
@@ -81,13 +81,15 @@ docker compose -f docker-compose.prod.yml stop api celery_worker celery_beat fro
 ./scripts/restore.sh /path/to/backup.sql.gz
 ```
 
-The script checks the backup file the same way the backup script does (gzip integrity, minimum size, completion line) before anything is dropped, then prompts you to type `RESTORE` to confirm. After confirmation it:
+The script checks the backup file the same way the backup script does (gzip integrity, minimum size, completion line), then prompts you to type `RESTORE` to confirm. Keep the app services stopped until restore or recovery is complete. After confirmation it:
 
-1. Drops the existing database inside `investing_db`
-1. Creates a fresh empty database with the same name
-1. Pipes the decompressed dump into `psql` with `ON_ERROR_STOP` in a single transaction
+1. Creates a fresh `<db>_restore_<ts>` staging database inside `investing_db` and enables TimescaleDB
+1. Calls `timescaledb_pre_restore()`, loads the dump with `ON_ERROR_STOP` in a single transaction, then calls `timescaledb_post_restore()`
+1. Only after staging succeeds, ends the live database's other connections, renames live to `<db>_pre_restore_<ts>`, and renames staging to the live name
 
-If `psql` hits an SQL error, the load stops and is rolled back, and the script exits non-zero without printing success. The database was already dropped at that point, so restore again from a known-good backup before starting the app.
+If staging fails, the script drops only staging, exits non-zero, and leaves the live database unchanged. If the second rename fails, both databases are kept: the script lists the database names that now exist and prints the SQL to rename the previous database back to live. Keep services stopped while following those recovery instructions. No failure prints success.
+
+On success, the script prints the kept `<db>_pre_restore_<ts>` name and its size. **It never drops that database automatically.** After checking the restored data, the operator must explicitly drop the kept database when it is no longer needed.
 
 Then restart everything:
 

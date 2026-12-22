@@ -1,8 +1,8 @@
 #!/bin/bash
 # Regression tests for scripts/backup.sh and scripts/restore.sh: both must fail
 # closed. A failed or cut-off dump must exit non-zero, keep no new backup and
-# delete nothing; a bad backup file must never reach DROP DATABASE; an SQL
-# error mid-restore must exit non-zero with no success line.
+# delete nothing; a bad backup file must never reach DROP DATABASE. Restore
+# failures must preserve live data, and a successful swap must keep the old DB.
 #
 # Plain bash + assertions, matching scripts/test-deploy-recomputer.sh.
 #
@@ -42,6 +42,7 @@ STUBDIR="$WORKDIR/stubs"
 FIXTURES="$WORKDIR/fixtures"
 DOCKER_LOG="$WORKDIR/docker.log"
 PSQL_STDIN="$WORKDIR/psql-stdin.sql"
+DB_STATE="$WORKDIR/db-state"
 mkdir -p "$STUBDIR" "$FIXTURES"
 
 PASS=0
@@ -194,11 +195,61 @@ if [ "\${1:-}" = "exec" ]; then
         esac
     fi
     if [ "\$tool" = "psql" ] && [ "\$interactive" -eq 0 ]; then
+        sql="\${!#}"
+        case "\$sql" in
+            'CREATE DATABASE '*)
+                [ "\$mode" != restore_create_error ] || exit 3
+                stage="\${sql#*\"}"
+                stage="\${stage%%\"*}"
+                printf '%s\n' "\$stage" > "$DB_STATE.stage"
+                echo staged > "$DB_STATE"
+                ;;
+            'CREATE EXTENSION IF NOT EXISTS timescaledb;')
+                [ "\$mode" != restore_extension_error ] || exit 3
+                ;;
+            'SELECT timescaledb_pre_restore();')
+                [ "\$mode" != restore_pre_error ] || exit 3
+                ;;
+            'SELECT timescaledb_post_restore();')
+                [ "\$mode" != restore_post_error ] || exit 3
+                ;;
+            'SELECT pg_size_pretty('*)
+                [ "\$mode" != restore_size_error ] || exit 3
+                echo '42 MB'
+                ;;
+            'SELECT pg_terminate_backend('*)
+                [ "\$mode" != restore_terminate_error ] || exit 3
+                ;;
+            'ALTER DATABASE "investing_companion" RENAME TO '*)
+                [ "\$mode" != restore_live_rename_error ] || exit 3
+                echo renamed > "$DB_STATE"
+                ;;
+            'ALTER DATABASE '*)
+                [ "\$mode" != restore_stage_rename_error ] || exit 3
+                [ "\$mode" != restore_catalog_error ] || exit 3
+                echo swapped > "$DB_STATE"
+                ;;
+            'DROP DATABASE IF EXISTS '*)
+                [ "\$mode" != restore_cleanup_error ] || exit 3
+                echo live > "$DB_STATE"
+                ;;
+            'SELECT datname FROM pg_database '*)
+                [ "\$mode" != restore_catalog_error ] || exit 3
+                stage="\$(cat "$DB_STATE.stage")"
+                kept="\${stage/_restore_/_pre_restore_}"
+                case "\$(cat "$DB_STATE")" in
+                    renamed) printf '%s\n' "\$kept" "\$stage" ;;
+                    swapped) printf '%s\n' investing_companion "\$kept" ;;
+                    *) printf '%s\n' investing_companion "\$stage" ;;
+                esac
+                ;;
+            *) echo "docker stub: unexpected SQL: \$sql" >&2; exit 99 ;;
+        esac
         exit 0
     fi
     if [ "\$tool" = "psql" ] && [ "\$interactive" -eq 1 ]; then
         cat > "$PSQL_STDIN"
-        if [ "\$mode" = "restore_sqlerror" ]; then
+        if [ "\$mode" = "restore_sqlerror" ] || [ "\$mode" = "restore_cleanup_error" ]; then
             echo "ERROR:  relation \"public.trades\" already exists" >&2
             # Real psql: exit 3 with ON_ERROR_STOP, otherwise keep going and exit 0.
             if [ "\$on_error_stop" -eq 1 ]; then exit 3; fi
@@ -258,13 +309,24 @@ run_backup() {
 }
 
 run_restore() {
-    local mode="$1" file="$2" dir
+    local mode="$1" file="$2" db_name="${3:-}" dir
     dir="$WORKDIR/restore-$mode-$(basename "$file")"
     mkdir -p "$dir"
     : > "$DOCKER_LOG"
+    echo live > "$DB_STATE"
     rm -f "$PSQL_STDIN"
-    OUT="$(cd "$dir" && printf 'RESTORE\n\n' | POSTGRES_USER='' POSTGRES_DB='' DOCKER_STUB_MODE="$mode" PATH="$STUBDIR:$PATH" bash "$RESTORE_SH" "$file" 2>&1)"
+    OUT="$(cd "$dir" && printf 'RESTORE\n\n' | POSTGRES_USER='' POSTGRES_DB="$db_name" DOCKER_STUB_MODE="$mode" PATH="$STUBDIR:$PATH" bash "$RESTORE_SH" "$file" 2>&1)"
     EXIT=$?
+}
+
+# Normalize only the generated suffix, leaving database names and call order
+# visible in assertions without making production's clock a test seam.
+restore_log() {
+    sed -E 's/[0-9]{8}_[0-9]{6}/STAMP/g' "$DOCKER_LOG"
+}
+
+restore_output() {
+    sed -E 's/[0-9]{8}_[0-9]{6}/STAMP/g' <<< "$OUT"
 }
 
 # expect_failed_backup MODE REASON: non-zero exit, no new file, nothing deleted.
@@ -363,27 +425,94 @@ assert_contains "reason printed" "$OUT" "is not running"
 assert_not_contains "DROP DATABASE never sent" "$(cat "$DOCKER_LOG")" "DROP DATABASE"
 echo ""
 
-echo "-- restore: SQL error mid-restore --"
-run_restore restore_sqlerror "$FIXTURES/good.sql.gz"
-assert_stub_served
-check "exit code is non-zero (got $EXIT)" "$(status_of [ "$EXIT" -ne 0 ])"
-assert_contains "psql error reported" "$OUT" "ERROR: psql reported an error"
-assert_contains "failure line printed" "$OUT" "ERROR: Restore FAILED"
-assert_contains "warns the database was dropped" "$OUT" "may have been dropped"
-assert_not_contains "no success line" "$OUT" "Restore completed successfully"
+echo "-- restore: derived database names cannot be truncated --"
+run_restore restore_ok "$FIXTURES/good.sql.gz" "database_name_that_would_exceed_the_identifier_limit"
+check "long database name exits non-zero" "$(status_of [ "$EXIT" -ne 0 ])"
+assert_contains "identifier limit reason printed" "$OUT" "ERROR: database name is too long for staging and retained database names"
+assert_not_contains "long database name never reaches SQL" "$(cat "$DOCKER_LOG")" psql
 echo ""
 
-echo "-- restore: good file restores --"
+echo "-- restore: staging failures never touch live --"
+for MODE in restore_create_error restore_extension_error restore_pre_error restore_sqlerror restore_post_error restore_size_error; do
+    run_restore "$MODE" "$FIXTURES/good.sql.gz"
+    LOG_FAIL="$(restore_log)"
+    assert_stub_served
+    check "$MODE: exit code is non-zero (got $EXIT)" "$(status_of [ "$EXIT" -ne 0 ])"
+    assert_contains "$MODE: failure line printed" "$OUT" "ERROR: Restore FAILED"
+    assert_contains "$MODE: live unchanged" "$OUT" "live database 'investing_companion' is unchanged"
+    assert_not_contains "$MODE: live never dropped" "$LOG_FAIL" 'DROP DATABASE IF EXISTS "investing_companion";'
+    assert_not_contains "$MODE: live never renamed" "$LOG_FAIL" 'ALTER DATABASE "investing_companion"'
+    assert_not_contains "$MODE: live connections never ended" "$LOG_FAIL" 'pg_terminate_backend'
+    assert_not_contains "$MODE: no success line" "$OUT" "Restore completed successfully"
+    if [ "$MODE" = restore_create_error ]; then
+        assert_not_contains "failed CREATE must not drop a possibly pre-existing database" "$LOG_FAIL" 'DROP DATABASE'
+    else
+        assert_contains "$MODE: staging dropped" "$LOG_FAIL" 'DROP DATABASE IF EXISTS "investing_companion_restore_STAMP";'
+    fi
+done
+echo ""
+
+echo "-- restore: staging cleanup failure is reported --"
+run_restore restore_cleanup_error "$FIXTURES/good.sql.gz"
+check "cleanup failure exits non-zero" "$(status_of [ "$EXIT" -ne 0 ])"
+assert_contains "cleanup failure names staging database" "$(restore_output)" "Could not drop staging database 'investing_companion_restore_STAMP'"
+assert_contains "cleanup failure preserves live" "$OUT" "live database 'investing_companion' is unchanged"
+assert_not_contains "cleanup failure prints no success" "$OUT" "Restore completed successfully"
+echo ""
+
+echo "-- restore: swap cannot begin --"
+for MODE in restore_terminate_error restore_live_rename_error; do
+    run_restore "$MODE" "$FIXTURES/good.sql.gz"
+    LOG_FAIL="$(restore_log)"
+    check "$MODE: exit code is non-zero" "$(status_of [ "$EXIT" -ne 0 ])"
+    assert_contains "$MODE: live name unchanged" "$OUT" "live database 'investing_companion' is unchanged"
+    assert_contains "$MODE: staging dropped" "$LOG_FAIL" 'DROP DATABASE IF EXISTS "investing_companion_restore_STAMP";'
+    assert_not_contains "$MODE: staging not promoted" "$LOG_FAIL" 'ALTER DATABASE "investing_companion_restore_STAMP"'
+    assert_not_contains "$MODE: no success line" "$OUT" "Restore completed successfully"
+done
+echo ""
+
+echo "-- restore: second rename fails, old live is retained with recovery instructions --"
+run_restore restore_stage_rename_error "$FIXTURES/good.sql.gz"
+LOG_FAIL="$(restore_log)"
+OUT_FAIL="$(restore_output)"
+check "second rename failure exits non-zero" "$(status_of [ "$EXIT" -ne 0 ])"
+assert_contains "reports actual database names" "$OUT_FAIL" $'Database names now present:\ninvesting_companion_pre_restore_STAMP\ninvesting_companion_restore_STAMP'
+assert_contains "prints exact recovery SQL" "$OUT_FAIL" 'ALTER DATABASE "investing_companion_pre_restore_STAMP" RENAME TO "investing_companion";'
+assert_not_contains "nothing dropped after partial swap" "$LOG_FAIL" 'DROP DATABASE'
+assert_not_contains "does not falsely claim live is unchanged" "$OUT_FAIL" "live database 'investing_companion' is unchanged"
+assert_not_contains "second rename failure prints no success" "$OUT" "Restore completed successfully"
+echo ""
+
+echo "-- restore: catalog query failure does not invent database names --"
+run_restore restore_catalog_error "$FIXTURES/good.sql.gz"
+# This mode fails the second rename too, then the catalog query.
+check "catalog query failure exits non-zero" "$(status_of [ "$EXIT" -ne 0 ])"
+assert_contains "catalog query failure is explicit" "$OUT" "Could not query database names; inspect pg_database before taking recovery action."
+assert_not_contains "catalog query failure prints no success" "$OUT" "Restore completed successfully"
+echo ""
+
+echo "-- restore: good file stages TimescaleDB, swaps, and keeps old live --"
 run_restore restore_ok "$FIXTURES/good.sql.gz"
-LOG_OK="$(cat "$DOCKER_LOG")"
+LOG_OK="$(restore_log)"
+OUT_OK="$(restore_output)"
 assert_stub_served
 check "exit code is 0 (got $EXIT)" "$(status_of [ "$EXIT" -eq 0 ])"
 assert_contains "success line printed" "$OUT" "Restore completed successfully"
-assert_eq "docker calls in order: check, drop, create, load" "$LOG_OK" \
+assert_contains "kept database and size printed" "$OUT_OK" "Kept database: investing_companion_pre_restore_STAMP (42 MB)"
+assert_contains "operator owns dropping kept database" "$OUT" "It is kept; the operator must drop it explicitly when no longer needed."
+assert_not_contains "success never drops any database" "$LOG_OK" 'DROP DATABASE'
+assert_eq "docker calls: stage, Timescale pre/load/post, size, terminate, rename live then staging" "$LOG_OK" \
 "ps --format {{.Names}}
-exec investing_db psql -v ON_ERROR_STOP=1 -U investing_prod -d postgres -c DROP DATABASE IF EXISTS investing_companion;
-exec investing_db psql -v ON_ERROR_STOP=1 -U investing_prod -d postgres -c CREATE DATABASE investing_companion;
-exec -i investing_db psql -v ON_ERROR_STOP=1 --single-transaction -U investing_prod -d investing_companion"
+exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d postgres -c CREATE DATABASE \"investing_companion_restore_STAMP\" TEMPLATE template0;
+exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d investing_companion_restore_STAMP -c CREATE EXTENSION IF NOT EXISTS timescaledb;
+exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d investing_companion_restore_STAMP -c SELECT timescaledb_pre_restore();
+exec -i investing_db psql -X -v ON_ERROR_STOP=1 --single-transaction -U investing_prod -d investing_companion_restore_STAMP
+exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d investing_companion_restore_STAMP -c SELECT timescaledb_post_restore();
+exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d postgres -At -c SELECT pg_size_pretty(pg_database_size('investing_companion'));
+exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d postgres -c SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'investing_companion' AND pid <> pg_backend_pid();
+exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d postgres -c ALTER DATABASE \"investing_companion\" RENAME TO \"investing_companion_pre_restore_STAMP\";
+exec investing_db psql -X -v ON_ERROR_STOP=1 -U investing_prod -d postgres -c ALTER DATABASE \"investing_companion_restore_STAMP\" RENAME TO \"investing_companion\";"
 if [ -f "$PSQL_STDIN" ] && cmp -s "$PSQL_STDIN" "$GOOD_SQL"; then
     check "psql received the full dump" 0
 else

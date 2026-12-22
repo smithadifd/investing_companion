@@ -296,6 +296,70 @@ class TestContextPackIsolation:
         assert "A-cp-trigger" in [x.name for x in pack_a.triggers]
         assert trig_a.id  # created
 
+    async def test_watchlist_theses_are_per_user(
+        self, db: AsyncSession, two_users
+    ):
+        a, b = two_users
+        eq_a = await create_test_equity(db, symbol="THISA")
+        eq_b = await create_test_equity(db, symbol="THISB")
+        wl_a = await create_test_watchlist(db, name="A ideas", user_id=a.id)
+        wl_b = await create_test_watchlist(db, name="B ideas", user_id=b.id)
+        item_a = await create_test_watchlist_item(
+            db, wl_a, eq_a, thesis="A's private thesis"
+        )
+        item_b = await create_test_watchlist_item(
+            db, wl_b, eq_b, thesis="B's private thesis"
+        )
+
+        theses_a = (await ContextPackService(db).build(a.id)).watchlist_theses
+        theses_b = (await ContextPackService(db).build(b.id)).watchlist_theses
+
+        assert item_b.id not in [t.id for t in theses_a]
+        assert "B's private thesis" not in [t.thesis for t in theses_a]
+        assert item_a.id not in [t.id for t in theses_b]
+        assert "A's private thesis" not in [t.thesis for t in theses_b]
+        # Each user's own thesis is there (exclusion is isolation, not a bug)
+        assert item_a.id in [t.id for t in theses_a]
+        assert item_b.id in [t.id for t in theses_b]
+
+    async def test_linked_alert_ids_never_name_another_users_alert(
+        self, db: AsyncSession, two_users
+    ):
+        """A legacy trigger (no owner) is shown to every user, and it can carry
+        links to more than one user's alerts. Each pack lists only the
+        requesting user's alert ids on it."""
+        a, b = two_users
+        equity = await create_test_equity(db, symbol="LNKISO")
+        alert_a = await create_test_alert(db, equity, name="A rung", user_id=a.id)
+        alert_b = await create_test_alert(db, equity, name="B rung", user_id=b.id)
+        await TriggerService(db).create_trigger(
+            TriggerCreate(
+                name="Legacy shared", rule="if", action="do",
+                alert_ids=[alert_a.id, alert_b.id],
+            )
+        )
+        await TriggerService(db, a.id).create_trigger(
+            TriggerCreate(name="A own", rule="if", action="do", alert_ids=[alert_a.id])
+        )
+
+        triggers_a = {
+            t.name: t for t in (await ContextPackService(db).build(a.id)).triggers
+        }
+        triggers_b = {
+            t.name: t for t in (await ContextPackService(db).build(b.id)).triggers
+        }
+
+        assert triggers_a["Legacy shared"].linked_alert_ids == [alert_a.id]
+        assert triggers_b["Legacy shared"].linked_alert_ids == [alert_b.id]
+        assert triggers_a["A own"].linked_alert_ids == [alert_a.id]
+        assert "A own" not in triggers_b
+        assert alert_a.id not in {
+            i for t in triggers_b.values() for i in t.linked_alert_ids
+        }
+        assert alert_b.id not in {
+            i for t in triggers_a.values() for i in t.linked_alert_ids
+        }
+
 
 # ---------------------------------------------------------------------------
 # Per-user AI settings (default_model / custom_instructions).

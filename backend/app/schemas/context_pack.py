@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from app.schemas.exposure import CatalystCluster
 from app.schemas.watchlist import EntryZoneStatus
 
-SCHEMA_VERSION = "1.7"
+SCHEMA_VERSION = "1.8"
 
 # Write-side vocabulary version (the actions an advisor may emit, documented in
 # advisor-actions.md). Stamped separately from SCHEMA_VERSION so a pure write-vocab
@@ -57,6 +57,9 @@ class PackExposure(BaseModel):
 class PackAlert(BaseModel):
     """One active alert with its distance to threshold."""
 
+    id: int = Field(
+        ..., description="The alert's id; stable for the alert's life"
+    )
     name: str
     symbol: str
     condition_type: str
@@ -89,6 +92,13 @@ class PackAlert(BaseModel):
 class PackTrigger(BaseModel):
     """A recent alert trigger."""
 
+    alert_id: int = Field(
+        ...,
+        description=(
+            "Id of the alert that fired; matches active_alerts[].id while "
+            "that alert is active"
+        ),
+    )
     alert_name: str
     symbol: str | None = None
     triggered_at: datetime
@@ -99,10 +109,18 @@ class PackTrigger(BaseModel):
 class PackWatchlistItem(BaseModel):
     """A watchlist item with target-price and entry-zone status."""
 
+    id: int = Field(..., description="The watchlist item's id")
     symbol: str
     watchlist: str
     target_price: Decimal | None = None
     latest_close: Decimal | None = None
+    latest_close_at: datetime | None = Field(
+        None,
+        description=(
+            "When the stored close in latest_close was recorded. Null when "
+            "no close is stored - unknown, never a guess."
+        ),
+    )
     percent_to_target: Decimal | None = Field(
         None, description="Percent move from latest close to the target (negative = target below)"
     )
@@ -115,6 +133,17 @@ class PackWatchlistItem(BaseModel):
         ),
     )
     thesis: str | None = None
+
+
+class PackWatchlistThesis(BaseModel):
+    """A watchlist item's thesis, whether or not the item has a target."""
+
+    id: int = Field(
+        ..., description="The watchlist item's id (same id as in watchlist_targets)"
+    )
+    symbol: str
+    watchlist: str
+    thesis: str
 
 
 class PackEvent(BaseModel):
@@ -142,6 +171,7 @@ class PackTradeSummary(BaseModel):
 class PackPlaybookTrigger(BaseModel):
     """A standing order from the trigger playbook."""
 
+    id: int = Field(..., description="The trigger's id; stable for its life")
     name: str
     rule: str
     action: str
@@ -154,6 +184,13 @@ class PackPlaybookTrigger(BaseModel):
             "ACTIVE linked alerts only; null on a non-active trigger. "
             "'disarmed' means the rungs exist but every one is switched off - "
             "nothing is watching this."
+        ),
+    )
+    linked_alert_ids: list[int] = Field(
+        default_factory=list,
+        description=(
+            "Ids of the alerts linked to this trigger, active or not, in "
+            "ascending order. Only the requesting user's own alerts."
         ),
     )
     executed_at: datetime | None = None
@@ -203,6 +240,13 @@ class ContextPack(BaseModel):
     active_alerts: list[PackAlert]
     recent_triggers: list[PackTrigger]
     watchlist_targets: list[PackWatchlistItem]
+    watchlist_theses: list[PackWatchlistThesis] = Field(
+        default_factory=list,
+        description=(
+            "Every watchlist item with a thesis, whether or not it has a "
+            "target price or entry zones"
+        ),
+    )
     upcoming_events: list[PackEvent]
     trade_summary: PackTradeSummary
     triggers: list[PackPlaybookTrigger] = Field(

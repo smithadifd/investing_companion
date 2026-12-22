@@ -1,0 +1,50 @@
+# IC Context Pack (v1.7, actions v1.6)
+Generated: 2026-01-15 14:30 UTC
+
+## Portfolio - $2,500.00 (invested $3,200.00, unrealized $500.00, realized $35.00)
+- SMPLA [Sample Taxable]: 40 @ $50.00 avg, now $62.50 (+25.0%)
+- SMPLB: 10 @ $120.00 avg, now ? (?)
+
+## Theme exposure (overlapping)
+- Sample Theme: $2,500.00 (100.0% of portfolio) - SMPLA, SMPLB
+- Unpriced Theme: ? - SMPLB
+
+## Catalyst-cluster exposure (overlapping)
+- sample catalyst: $2,500.00 (100.0% of portfolio) - SMPLA (1 held)
+- unpriced catalyst: ? - SMPLB (1 held)
+
+## Active alerts (3)
+- [approaching] SMPLA entry: < $60 (last 61.20, -2.0% away)
+- [armed] SMPLB 5% drop (last ?)
+- [triggered_recently] SMPLA breakout > $70 (last 61.20, +14.4% away)
+
+## Triggered in the last 7 days
+- 01-14 SMPLA breakout > $70 @ 70.40
+
+## Watchlist targets & entry zones
+- SMPLA (Sample Theme): target $75.00, close $62.00 (+21.0% to target)
+  - zone [approaching] Starter: $58.00-$60.00, -3.2% to entry
+  - zone [above] Aggressive: <= $52.00, -16.1% to entry
+  - zone [below] Breakout: >= $70.00
+- SMPLC (Sample Theme): close ?
+  - zone [unknown] Add: $10.00-$12.00
+
+## Next 14 days
+- 2026-01-20 (+5d, high) [SMPLA] SMPLA earnings
+- 2026-01-22 (+7d, medium) Sample CPI release
+
+## Trigger playbook (standing orders)
+- [approaching/active] [starter] Sample add on dip: IF SMPLA closes below 60 THEN Add 10 shares
+- [executed] Sample trim: IF SMPLA trades above 70 THEN Trim a third
+- [unwatched/active] Sample idea nobody watches: IF SMPLD reports a profit THEN Open a starter
+
+## Recent handoff receipts
+- 01-13 [sample_advisor] Sample block: one alert, one note (applied 2, skipped 1, flagged 0)
+
+## Lessons learned (newest first)
+- 01-10 SMPLB (partial) [sizing, earnings]: Made-up lesson: sized too big before earnings.
+- 01-05 SMPLA (unclear): Made-up lesson without tags.
+
+## Trading record: 4 trades, win rate 50.0, profit factor ?
+
+Unsupported (do not emit handoff actions for): percent_from_high_on_ratios, options_data

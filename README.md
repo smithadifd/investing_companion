@@ -146,7 +146,7 @@ The frontend will be at `http://localhost:3000` and the API at `http://localhost
 # Backend
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt  # lock generated from requirements.in (see docs/CONTRIBUTING.md)
 uvicorn app.main:app --reload --port 8000
 
 # Frontend (separate terminal)

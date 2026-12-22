@@ -1,0 +1,84 @@
+# Direct backend dependencies and their allowed ranges. Edit this file, never
+# requirements.txt: that one is the lock generated from this file, and it is what
+# CI and both backend images install. After any edit, run from backend/:
+#
+#   uv pip compile requirements.in -o requirements.txt --universal --python-version 3.12
+#
+
+# ===========================================
+# Core Framework
+# ===========================================
+fastapi>=0.168.0
+uvicorn[standard]>=0.56.0
+python-multipart>=0.0.34
+python-dotenv>=1.2.2
+
+# ===========================================
+# Database
+# ===========================================
+sqlalchemy[asyncio]>=2.1.8
+asyncpg>=0.32.0
+alembic>=1.20.1
+psycopg2-binary>=2.9.12  # For alembic sync operations
+
+# ===========================================
+# Validation & Serialization
+# ===========================================
+pydantic>=2.5.0
+pydantic-settings>=2.15.0
+email-validator>=2.3.0
+
+# ===========================================
+# Authentication & Security
+# ===========================================
+argon2-cffi>=25.1.0
+PyJWT>=2.8.0
+cryptography>=49.0.0
+
+# ===========================================
+# Task Queue
+# ===========================================
+celery[redis]>=5.7.0
+redis>=5.0.0
+
+# ===========================================
+# Data & Finance
+# ===========================================
+# Pinned exactly: the floating `>=0.2.36` floor let the resolver drift across a
+# yfinance change in `dividendYield` scale (fraction in older releases, percent
+# in the 1.x line) that renders/stores the yield 100x wrong. 1.1.0 is the
+# version this repo currently resolves to and is verified against; the
+# provider-boundary normalization in data_providers/yahoo.py keeps the canonical
+# (fraction) scale correct regardless. Bumping is a separate, tested change.
+yfinance==1.8.0
+pandas>=2.2.0
+numpy>=2.5.3
+ta>=0.11.0  # Technical analysis library
+schwab-py>=1.5.1  # Opt-in brokerage ingestion (OAuth); quotes only if opted in
+
+# ===========================================
+# HTTP Client
+# ===========================================
+httpx>=0.28.1
+aiohttp>=3.14.5
+
+# ===========================================
+# AI Integration
+# ===========================================
+anthropic>=1.13.0
+
+# ===========================================
+# Utilities
+# ===========================================
+tenacity>=9.1.4  # Retry logic
+pytz>=2026.6
+
+# ===========================================
+# Development & Testing
+# ===========================================
+pytest>=8.0.0
+pytest-asyncio>=1.4.0
+pytest-cov>=7.1.0
+httpx>=0.28.1  # For TestClient
+ruff==0.17.7  # Linting; pinned + paired with backend/ruff.toml so local == CI
+mypy>=2.4.1  # Type checking

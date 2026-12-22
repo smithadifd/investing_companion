@@ -51,6 +51,14 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
+`requirements.txt` is a generated lock with exact versions; CI and the backend Docker images install it.
+To add or change a dependency, edit `requirements.in`, then run this from `backend/` (it needs
+[uv](https://docs.astral.sh/uv/)) and commit both files:
+
+```bash
+uv pip compile requirements.in -o requirements.txt --universal --python-version 3.12
+```
+
 ### Frontend
 ```bash
 cd frontend

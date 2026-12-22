@@ -375,8 +375,9 @@ docker compose -f docker-compose.prod.yml pull
 # Rebuild with updates
 docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
 
-# Update Python dependencies (development)
-pip install --upgrade -r requirements.txt
+# Update Python dependencies (development): refresh the lock, then install it
+cd backend && uv pip compile requirements.in -o requirements.txt --universal --python-version 3.12 --upgrade
+pip install -r requirements.txt
 ```
 
 ### Dependency Scanning

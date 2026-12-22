@@ -1,0 +1,43 @@
+name: Docs site check
+
+# Builds the docs site on pull requests. The deploy lives in docs-site.yml,
+# which runs only for main, so a pull request never shows a skipped deploy job.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'docs-site/**'
+      - '.github/workflows/docs-site.yml'
+      - '.github/workflows/docs-site-check.yml'
+
+permissions:
+  contents: read
+
+# Kept apart from the deploy's group, so a pull request build can never
+# replace a queued deploy.
+concurrency:
+  group: docs-site-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs-site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up Node 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version-file: docs-site/.nvmrc
+          cache: npm
+          cache-dependency-path: docs-site/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build

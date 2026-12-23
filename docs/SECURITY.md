@@ -319,15 +319,29 @@ docker logs investing_traefik 2>&1 | grep -i "429"
 
 The API's access log names the client, method, path and status of each request. It
 leaves out the query string, which can hold a login code, and shows an API token in a
-path as `ict_[redacted]`, without whatever followed it. The line about a refused WebSocket
-handshake is treated the same way. A reverse proxy in front keeps its own log, which this
-does not change.
+path as `ict_[redacted]`. Whatever followed the token is dropped. When an escape is itself
+escaped, or the text does not decode to the end, `ict_[redacted]` replaces the whole path,
+so what stood before the token is gone too. The line about a refused WebSocket handshake
+is treated the same way. A reverse proxy in front keeps its own log, which this does not
+change.
 
-Not covered: the second half of a token that arrives without its `ict_` start; the news
-agent's line about a duplicate article, which holds the article's full public address;
-error messages of the Yahoo client library, which can repeat the symbol it was asked for;
-and, under uvicorn's `h11` parser (not used in production), a `#` part of a request
-target, which is written whole.
+What stays open:
+
+- **Tokens the redaction does not recognise.** The second half of a token that arrives
+  without its `ict_` start. A token in capitals, which no longer works as a token.
+- **Symbols.** Only the lines that look up or create an equity are redacted. Other lines
+  log a symbol as the caller sent it, often with the text of an error, among them the peer
+  lookup, the news service, and the Yahoo, Finnhub and Schwab quote providers. Error
+  messages of the Yahoo client library can repeat the symbol too.
+- **News.** The news agent's line about a duplicate article holds the article's full
+  public address.
+- **The request line.** The access log writes the method as it was sent. The `httptools`
+  parser, used in production, accepts only a fixed list of methods; `h11` accepts any
+  word, a token included. `h11` also leaves a `#` part in the request target, which is
+  written whole.
+- **Development and debug logs.** With `ENVIRONMENT=development` the database logger
+  writes each statement with its values. The `websockets` library writes the path, query
+  and headers of a handshake at DEBUG, which is off by default.
 
 ### Suspicious Activity
 

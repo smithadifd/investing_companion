@@ -1,4 +1,5 @@
-"""Stored FIFO matches stay exact when trades of one stock change at the same time.
+"""Stored FIFO matches stay exact when trades of one stock change at the same time,
+and a trade is stored together with its matches or not at all.
 
 Each test uses separate sessions with their own transactions, as two requests
 have. The overlap is forced: one writer is held at its commit until the other
@@ -7,10 +8,12 @@ has either finished or is seen waiting on it in Postgres.
 
 import asyncio
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 
+import pytest
 import pytest_asyncio
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,6 +22,7 @@ from app.db.models.equity import Equity
 from app.db.models.trade import Trade, TradePair, TradeType
 from app.db.models.user import User
 from app.schemas.trade import TradeCreate, TradeUpdate
+from app.services import trade as trade_module
 from app.services.trade import TradeService
 from tests.factories import create_test_equity, create_test_trade, create_test_user
 
@@ -197,3 +201,203 @@ async def test_a_trade_deleted_twice_at_once_is_deleted_once(engine, ledger, wri
     )
 
     assert results == [True, False]
+
+
+@pytest.mark.parametrize("sale_first", [True, False], ids=["sale-first", "edit-first"])
+async def test_a_sale_and_an_edit_saved_at_once_both_count(
+    engine, ledger, writer, sale_first
+):
+    seller, editor = await writer(), await writer()
+    save = seller.service.create_trade(ledger.user_id, _sell(ledger, "10", "110", 5))
+    edit = editor.service.update_trade(
+        ledger.buy_id, ledger.user_id, TradeUpdate(price=Decimal("80"))
+    )
+
+    if sale_first:
+        sale, edited = await _overlap(engine, seller, editor, save, edit)
+    else:
+        edited, sale = await _overlap(engine, editor, seller, edit, save)
+
+    assert not [r for r in (sale, edited) if isinstance(r, BaseException)]
+    assert await _matches(engine, ledger) == [
+        (ledger.buy_id, sale.id, Decimal("10"), Decimal("300.00"))
+    ]
+
+
+async def test_an_edit_of_a_trade_deleted_meanwhile_finds_nothing(
+    engine, ledger, writer
+):
+    first, second = await writer(), await writer()
+
+    results = await _overlap(
+        engine, first, second,
+        first.service.delete_trade(ledger.buy_id, ledger.user_id),
+        second.service.update_trade(
+            ledger.buy_id, ledger.user_id, TradeUpdate(price=Decimal("80"))
+        ),
+    )
+
+    assert results == [True, None]
+
+
+async def test_an_edit_starts_from_the_trade_as_stored(engine, ledger, writer):
+    early, other = await writer(), await writer()
+    # Kept in a variable: the session itself holds its rows only weakly.
+    read_earlier = await early.session.get(Trade, ledger.buy_id)
+    assert read_earlier.price == Decimal("100")
+    await other.service.update_trade(
+        ledger.buy_id, ledger.user_id, TradeUpdate(price=Decimal("80"))
+    )
+
+    # Back to the price this session read: no change against the old row.
+    await early.service.update_trade(
+        ledger.buy_id, ledger.user_id, TradeUpdate(price=Decimal("100"))
+    )
+
+    assert await _stored(engine, ledger) == [("buy", 10, 100)]
+
+
+# --- A trade and its matches are stored together, or neither is ---------------
+
+
+class Fault(Exception):
+    """The error the tests below put into the middle of a save."""
+
+
+def _raise_fault(*_args):
+    raise Fault
+
+
+@contextmanager
+def _matching_fails():
+    """Matching stops with an error, after the old matches were taken away."""
+    with pytest.MonkeyPatch.context() as patch, pytest.raises(Fault):
+        patch.setattr(trade_module, "_fee_per_share", _raise_fault)
+        yield
+
+
+async def _stored(engine, ledger) -> list[tuple[str, int, int]]:
+    async with AsyncSession(engine) as s:
+        rows = await s.execute(
+            select(Trade.trade_type, Trade.quantity, Trade.price)
+            .where(Trade.equity_id == ledger.equity_id)
+            .order_by(Trade.id)
+        )
+        return [(t.value, int(q), int(p)) for t, q, p in rows]
+
+
+async def test_a_new_trade_is_not_stored_when_matching_fails(engine, ledger, writer):
+    w = await writer()
+
+    with _matching_fails():
+        await w.service.create_trade(ledger.user_id, _sell(ledger, "10", "110", 5))
+
+    # Whoever goes on with this session must not store what the failure left.
+    await w.session.commit()
+    assert await _stored(engine, ledger) == [("buy", 10, 100)]
+
+
+async def test_a_second_try_after_a_failure_stores_the_trade_once(
+    engine, ledger, writer
+):
+    first, again = await writer(), await writer()
+    sale = _sell(ledger, "10", "110", 5)
+    with _matching_fails():
+        await first.service.create_trade(ledger.user_id, sale)
+
+    async with asyncio.timeout(LIMIT_SECONDS):
+        stored = await again.service.create_trade(ledger.user_id, sale)
+
+    assert await _stored(engine, ledger) == [("buy", 10, 100), ("sell", 10, 110)]
+    assert await _matches(engine, ledger) == [
+        (ledger.buy_id, stored.id, Decimal("10"), Decimal("100.00"))
+    ]
+
+
+async def test_an_edit_is_not_stored_when_matching_fails(engine, ledger, writer):
+    w = await writer()
+    await w.service.create_trade(ledger.user_id, _sell(ledger, "10", "110", 5))
+    matches = await _matches(engine, ledger)
+
+    with _matching_fails():
+        await w.service.update_trade(
+            ledger.buy_id, ledger.user_id, TradeUpdate(price=Decimal("80"))
+        )
+
+    await w.session.commit()
+    assert await _stored(engine, ledger) == [("buy", 10, 100), ("sell", 10, 110)]
+    assert len(matches) == 1
+    assert await _matches(engine, ledger) == matches
+
+
+async def test_a_trade_is_not_deleted_when_matching_fails(engine, ledger, writer):
+    w = await writer()
+    await w.service.create_trade(ledger.user_id, _sell(ledger, "10", "110", 5))
+    matches = await _matches(engine, ledger)
+
+    with _matching_fails():
+        await w.service.delete_trade(ledger.buy_id, ledger.user_id)
+
+    await w.session.commit()
+    assert await _stored(engine, ledger) == [("buy", 10, 100), ("sell", 10, 110)]
+    assert len(matches) == 1
+    assert await _matches(engine, ledger) == matches
+
+
+async def test_a_cancelled_save_stores_nothing_and_frees_the_lock(
+    engine, ledger, writer
+):
+    sale = _sell(ledger, "10", "110", 5)
+    held = asyncio.Event()
+
+    async def request():
+        # Closes the session on the way out, as the app's get_db does.
+        async with AsyncSession(
+            engine, expire_on_commit=False, autoflush=False
+        ) as session:
+            reached, _ = _hold_commit(session)
+            save = asyncio.create_task(
+                TradeService(session).create_trade(ledger.user_id, sale)
+            )
+            try:
+                await reached.wait()
+                held.set()
+                await save
+            except asyncio.CancelledError:
+                save.cancel()
+                await asyncio.gather(save, return_exceptions=True)
+                raise
+
+    async with asyncio.timeout(LIMIT_SECONDS):
+        task = asyncio.create_task(request())
+        await held.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert await _stored(engine, ledger) == [("buy", 10, 100)]
+
+        again = await writer()
+        await again.service.create_trade(ledger.user_id, sale)
+    assert await _stored(engine, ledger) == [("buy", 10, 100), ("sell", 10, 110)]
+
+
+async def test_a_new_trade_is_not_stored_when_its_answer_fails(engine, ledger, writer):
+    w = await writer()
+    w.service._trade_to_response = _raise_fault
+
+    with pytest.raises(Fault):
+        await w.service.create_trade(ledger.user_id, _sell(ledger, "10", "110", 5))
+
+    assert await _stored(engine, ledger) == [("buy", 10, 100)]
+
+
+async def test_an_edit_is_not_stored_when_its_answer_fails(engine, ledger, writer):
+    w = await writer()
+    w.service._trade_to_response = _raise_fault
+
+    with pytest.raises(Fault):
+        await w.service.update_trade(
+            ledger.buy_id, ledger.user_id, TradeUpdate(price=Decimal("80"))
+        )
+
+    assert await _stored(engine, ledger) == [("buy", 10, 100)]

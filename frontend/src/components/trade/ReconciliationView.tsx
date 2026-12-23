@@ -62,6 +62,8 @@ export function ReconciliationView({ accounts }: ReconciliationViewProps) {
   const triggerImport = useTriggerBrokerImport();
   const adopt = useAdoptReconciliation();
 
+  const adoptFailures = adoptResult?.failed ?? [];
+
   const noLink = error instanceof ApiError && error.status === 409;
 
   const adoptableCount =
@@ -86,6 +88,7 @@ export function ReconciliationView({ accounts }: ReconciliationViewProps) {
   const handleAdopt = async () => {
     if (accountId === null) return;
     setActionError(null);
+    setAdoptResult(null);
     try {
       const result = await adopt.mutateAsync(accountId);
       setAdoptResult(result);
@@ -168,7 +171,20 @@ export function ReconciliationView({ accounts }: ReconciliationViewProps) {
       )}
 
       {adoptResult && (
-        <div className="rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-900/20 p-3 text-sm text-emerald-700 dark:text-emerald-300">
+        <div
+          role={adoptFailures.length > 0 ? 'alert' : undefined}
+          className={`rounded-lg border p-3 text-sm ${
+            adoptFailures.length > 0
+              ? 'border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-300'
+              : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300'
+          }`}
+        >
+          {adoptFailures.length > 0 && (
+            <p className="mb-1 font-medium">
+              Could not adopt {adoptFailures.map((f) => f.symbol).join(', ')}.
+              Trying again is safe and creates no duplicates.
+            </p>
+          )}
           Adopted {adoptResult.adopted.length} position
           {adoptResult.adopted.length === 1 ? '' : 's'}
           {adoptResult.skipped.length > 0 && (

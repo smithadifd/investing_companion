@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Optional
 from sqlalchemy import (
     Boolean,
     DateTime,
+    FetchedValue,
     ForeignKey,
     Index,
     Integer,
@@ -15,6 +16,7 @@ from sqlalchemy import (
     String,
     Text,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -129,6 +131,14 @@ class Alert(Base, TimestampMixin):
     # State for confirm_checks: consecutive checks the condition has held
     consecutive_met_count: Mapped[int] = mapped_column(
         Integer, default=0, server_default="0", nullable=False
+    )
+    # Replaced by a database trigger when a setting changes, not by a price
+    # check; never set here.
+    revision: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        server_default=text("gen_random_uuid()"),
+        server_onupdate=FetchedValue(),
+        nullable=False,
     )
 
     # Relationships

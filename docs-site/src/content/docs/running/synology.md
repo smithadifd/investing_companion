@@ -40,8 +40,8 @@ POSTGRES_DB=investing_companion
 SECRET_KEY=your-secret-key-here
 ENVIRONMENT=production
 
-# Set this to the origin your browser hits — your proxy's URL
-CORS_ORIGINS=https://invest.home
+# Leave empty unless a page on another address calls the API (see below)
+CORS_ORIGINS=
 
 # Optional
 DISCORD_WEBHOOK_URL=
@@ -56,7 +56,7 @@ Generate `SECRET_KEY` with:
 python3 -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-`CORS_ORIGINS` must match the origin your browser uses to reach the app. If Caddy serves it at `https://invest.home`, set it to exactly that. A mismatch here causes the frontend to get blocked by the API's CORS policy.
+`CORS_ORIGINS` can stay empty with this compose file; the API then allows no other web origin. The pages reach the API on their own address, so the browser needs no permission. Set it only if a page on another address calls the API, including one that calls port `8000` directly: list that page's origin exactly, for example `https://tools.home`, and separate several with commas.
 
 `NEXT_PUBLIC_API_URL` defaults to `/api/v1` inside the compose file (baked into the frontend build), so the frontend calls the API through a relative path. You do not need to set this unless you change the routing.
 

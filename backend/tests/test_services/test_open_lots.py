@@ -23,25 +23,38 @@ def _at(days_ago: int) -> datetime:
 
 
 class TestGetOpenLots:
-    async def test_leftover_lots_after_partial_close(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_leftover_lots_after_partial_close(self, db: AsyncSession, test_user):
         service = TradeService(db)
         equity = await create_test_equity(db, symbol="OLOT")
         acct = await create_test_account(db, test_user, name="Roth")
         await create_test_trade(
-            db, equity, test_user, quantity=Decimal("10"), price=Decimal("100"),
-            account_id=acct.id, executed_at=_at(10),
+            db,
+            equity,
+            test_user,
+            quantity=Decimal("10"),
+            price=Decimal("100"),
+            account_id=acct.id,
+            executed_at=_at(10),
         )
         await create_test_trade(
-            db, equity, test_user, quantity=Decimal("5"), price=Decimal("200"),
-            account_id=acct.id, executed_at=_at(9),
+            db,
+            equity,
+            test_user,
+            quantity=Decimal("5"),
+            price=Decimal("200"),
+            account_id=acct.id,
+            executed_at=_at(9),
         )
         # Sell 8: FIFO eats the whole first lot (10@100 -> 2 left) then nothing.
         await create_test_trade(
-            db, equity, test_user, trade_type=TradeType.SELL,
-            quantity=Decimal("8"), price=Decimal("150"),
-            account_id=acct.id, executed_at=_at(1),
+            db,
+            equity,
+            test_user,
+            trade_type=TradeType.SELL,
+            quantity=Decimal("8"),
+            price=Decimal("150"),
+            account_id=acct.id,
+            executed_at=_at(1),
         )
 
         lots = await service._get_open_lots(test_user.id, equity.id, acct.id)
@@ -64,19 +77,34 @@ class TestGetOpenLots:
         acct = await create_test_account(db, test_user, name="Roth")
         ts = _at(5)
         await create_test_trade(
-            db, equity, test_user, quantity=Decimal("10"), price=Decimal("100"),
-            account_id=acct.id, executed_at=ts,
+            db,
+            equity,
+            test_user,
+            quantity=Decimal("10"),
+            price=Decimal("100"),
+            account_id=acct.id,
+            executed_at=ts,
         )
         await create_test_trade(
-            db, equity, test_user, quantity=Decimal("10"), price=Decimal("200"),
-            account_id=acct.id, executed_at=ts,
+            db,
+            equity,
+            test_user,
+            quantity=Decimal("10"),
+            price=Decimal("200"),
+            account_id=acct.id,
+            executed_at=ts,
         )
         # Sell 10 at the same timestamp: must consume the FIRST-inserted lot
         # (@100), leaving the @200 lot.
         await create_test_trade(
-            db, equity, test_user, trade_type=TradeType.SELL,
-            quantity=Decimal("10"), price=Decimal("150"),
-            account_id=acct.id, executed_at=ts,
+            db,
+            equity,
+            test_user,
+            trade_type=TradeType.SELL,
+            quantity=Decimal("10"),
+            price=Decimal("150"),
+            account_id=acct.id,
+            executed_at=ts,
         )
         lots = await service._get_open_lots(test_user.id, equity.id, acct.id)
         assert [(q, p) for _, q, p, *_ in lots.long_lots] == [
@@ -91,14 +119,24 @@ class TestGetOpenLots:
         equity = await create_test_equity(db, symbol="OBAD")
         acct = await create_test_account(db, test_user, name="Roth")
         await create_test_trade(
-            db, equity, test_user, quantity=Decimal("5"), price=Decimal("100"),
-            account_id=acct.id, executed_at=_at(5),
+            db,
+            equity,
+            test_user,
+            quantity=Decimal("5"),
+            price=Decimal("100"),
+            account_id=acct.id,
+            executed_at=_at(5),
         )
         # Sell 10 with only 5 ever opened: more closed than opened.
         await create_test_trade(
-            db, equity, test_user, trade_type=TradeType.SELL,
-            quantity=Decimal("10"), price=Decimal("150"),
-            account_id=acct.id, executed_at=_at(1),
+            db,
+            equity,
+            test_user,
+            trade_type=TradeType.SELL,
+            quantity=Decimal("10"),
+            price=Decimal("150"),
+            account_id=acct.id,
+            executed_at=_at(1),
         )
         lots = await service._get_open_lots(test_user.id, equity.id, acct.id)
         assert lots.ledger_inconsistent is True
@@ -109,14 +147,24 @@ class TestGetOpenLots:
         equity = await create_test_equity(db, symbol="OSHT")
         acct = await create_test_account(db, test_user, name="Roth")
         await create_test_trade(
-            db, equity, test_user, trade_type=TradeType.SHORT,
-            quantity=Decimal("10"), price=Decimal("100"),
-            account_id=acct.id, executed_at=_at(5),
+            db,
+            equity,
+            test_user,
+            trade_type=TradeType.SHORT,
+            quantity=Decimal("10"),
+            price=Decimal("100"),
+            account_id=acct.id,
+            executed_at=_at(5),
         )
         await create_test_trade(
-            db, equity, test_user, trade_type=TradeType.COVER,
-            quantity=Decimal("4"), price=Decimal("80"),
-            account_id=acct.id, executed_at=_at(1),
+            db,
+            equity,
+            test_user,
+            trade_type=TradeType.COVER,
+            quantity=Decimal("4"),
+            price=Decimal("80"),
+            account_id=acct.id,
+            executed_at=_at(1),
         )
         lots = await service._get_open_lots(test_user.id, equity.id, acct.id)
         assert lots.long_lots == []
@@ -130,13 +178,23 @@ class TestGetOpenLots:
         equity = await create_test_equity(db, symbol="OFLAT")
         acct = await create_test_account(db, test_user, name="Roth")
         await create_test_trade(
-            db, equity, test_user, quantity=Decimal("5"), price=Decimal("100"),
-            account_id=acct.id, executed_at=_at(5),
+            db,
+            equity,
+            test_user,
+            quantity=Decimal("5"),
+            price=Decimal("100"),
+            account_id=acct.id,
+            executed_at=_at(5),
         )
         await create_test_trade(
-            db, equity, test_user, trade_type=TradeType.SELL,
-            quantity=Decimal("5"), price=Decimal("150"),
-            account_id=acct.id, executed_at=_at(1),
+            db,
+            equity,
+            test_user,
+            trade_type=TradeType.SELL,
+            quantity=Decimal("5"),
+            price=Decimal("150"),
+            account_id=acct.id,
+            executed_at=_at(1),
         )
         lots = await service._get_open_lots(test_user.id, equity.id, acct.id)
         assert lots.long_lots == []
@@ -152,12 +210,22 @@ class TestGetOpenLots:
             db, test_user, name="Taxable", display_order=1
         )
         await create_test_trade(
-            db, equity, test_user, quantity=Decimal("3"), price=Decimal("100"),
-            account_id=roth.id, executed_at=_at(5),
+            db,
+            equity,
+            test_user,
+            quantity=Decimal("3"),
+            price=Decimal("100"),
+            account_id=roth.id,
+            executed_at=_at(5),
         )
         await create_test_trade(
-            db, equity, test_user, quantity=Decimal("7"), price=Decimal("500"),
-            account_id=taxable.id, executed_at=_at(5),
+            db,
+            equity,
+            test_user,
+            quantity=Decimal("7"),
+            price=Decimal("500"),
+            account_id=taxable.id,
+            executed_at=_at(5),
         )
         roth_lots = await service._get_open_lots(test_user.id, equity.id, roth.id)
         assert [(q, p) for _, q, p, *_ in roth_lots.long_lots] == [
@@ -172,13 +240,23 @@ class TestGetOpenLots:
         equity = await create_test_equity(db, symbol="ORO")
         acct = await create_test_account(db, test_user, name="Roth")
         await create_test_trade(
-            db, equity, test_user, quantity=Decimal("10"), price=Decimal("100"),
-            account_id=acct.id, executed_at=_at(5),
+            db,
+            equity,
+            test_user,
+            quantity=Decimal("10"),
+            price=Decimal("100"),
+            account_id=acct.id,
+            executed_at=_at(5),
         )
         await create_test_trade(
-            db, equity, test_user, trade_type=TradeType.SELL,
-            quantity=Decimal("4"), price=Decimal("150"),
-            account_id=acct.id, executed_at=_at(1),
+            db,
+            equity,
+            test_user,
+            trade_type=TradeType.SELL,
+            quantity=Decimal("4"),
+            price=Decimal("150"),
+            account_id=acct.id,
+            executed_at=_at(1),
         )
         # Build the real pairs, snapshot them.
         await service._recalculate_pairs(test_user.id, equity.id)

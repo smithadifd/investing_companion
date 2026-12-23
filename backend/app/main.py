@@ -2,6 +2,7 @@
 Investing Companion API
 Main FastAPI application entry point
 """
+
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -96,9 +97,7 @@ async def health_check(
 
             loop = asyncio.get_event_loop()
             ping_result = await asyncio.wait_for(
-                loop.run_in_executor(
-                    None, lambda: celery_app.control.inspect().ping()
-                ),
+                loop.run_in_executor(None, lambda: celery_app.control.inspect().ping()),
                 timeout=3.0,
             )
             if ping_result:
@@ -107,7 +106,10 @@ async def health_check(
                     "workers": len(ping_result),
                 }
             else:
-                checks["celery"] = {"status": "error", "message": "No workers responded"}
+                checks["celery"] = {
+                    "status": "error",
+                    "message": "No workers responded",
+                }
                 response["status"] = "degraded"
         except Exception as e:
             checks["celery"] = {"status": "error", "message": str(e)}
@@ -130,7 +132,27 @@ async def root():
 
 
 # Include routers
-from app.api.v1.endpoints import account, ai, alert, auth, cash, change, dashboard, equity, event, export, lesson, market, news, ratio, schwab, settings, trade, trigger, watchlist  # noqa: E402
+from app.api.v1.endpoints import (  # noqa: E402
+    account,
+    ai,
+    alert,
+    auth,
+    cash,
+    change,
+    dashboard,
+    equity,
+    event,
+    export,
+    lesson,
+    market,
+    news,
+    ratio,
+    schwab,
+    settings,
+    trade,
+    trigger,
+    watchlist,
+)
 
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["auth"])
 app.include_router(account.router, prefix="/api/v1/accounts", tags=["accounts"])

@@ -37,18 +37,28 @@ def _now(minutes_ago: int = 0) -> datetime:
     return datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)
 
 
-async def _seed_run(db, user, positions, *, account_hash="PVHASH", status=ImportStatus.COMPLETE):
+async def _seed_run(
+    db, user, positions, *, account_hash="PVHASH", status=ImportStatus.COMPLETE
+):
     run = BrokerImportRun(
-        user_id=user.id, account_hash=account_hash, source="schwab_api",
-        kind=ImportKind.POSITIONS, status=status, created_at=_now(),
+        user_id=user.id,
+        account_hash=account_hash,
+        source="schwab_api",
+        kind=ImportKind.POSITIONS,
+        status=status,
+        created_at=_now(),
     )
     db.add(run)
     await db.flush()
     for symbol, asset_type, qty, avg in positions:
         db.add(
             ImportedPosition(
-                import_run_id=run.id, user_id=user.id, account_hash=account_hash,
-                source="schwab_api", symbol=symbol, asset_type=asset_type,
+                import_run_id=run.id,
+                user_id=user.id,
+                account_hash=account_hash,
+                source="schwab_api",
+                symbol=symbol,
+                asset_type=asset_type,
                 quantity=Decimal(str(qty)),
                 long_quantity=Decimal(str(qty)) if qty >= 0 else Decimal("0"),
                 short_quantity=Decimal("0") if qty >= 0 else Decimal(str(-qty)),
@@ -63,24 +73,27 @@ async def _seed_run(db, user, positions, *, account_hash="PVHASH", status=Import
 async def _link(db, user, account_id, account_hash="PVHASH"):
     db.add(
         AccountLink(
-            user_id=user.id, account_hash=account_hash, source="schwab_api",
-            account_id=account_id, status=AccountLinkStatus.ACTIVE,
+            user_id=user.id,
+            account_hash=account_hash,
+            source="schwab_api",
+            account_id=account_id,
+            status=AccountLinkStatus.ACTIVE,
         )
     )
     await db.flush()
 
 
 class TestCreateTradeProvenance:
-    async def test_defaults_are_manual_non_synthetic(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_defaults_are_manual_non_synthetic(self, db: AsyncSession, test_user):
         equity = await create_test_equity(db, symbol="MAN")
         svc = TradeService(db)
         resp = await svc.create_trade(
             test_user.id,
             TradeCreate(
-                equity_id=equity.id, trade_type=TradeType.BUY,
-                quantity=Decimal("1"), price=Decimal("10"),
+                equity_id=equity.id,
+                trade_type=TradeType.BUY,
+                quantity=Decimal("1"),
+                price=Decimal("10"),
                 executed_at=_now(),
             ),
         )
@@ -90,19 +103,22 @@ class TestCreateTradeProvenance:
         assert resp.basis_is_estimated is False
         assert resp.source_import_run_id is None
 
-    async def test_adoption_kwargs_are_stamped(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_adoption_kwargs_are_stamped(self, db: AsyncSession, test_user):
         equity = await create_test_equity(db, symbol="SYN")
         run = await _seed_run(db, test_user, [("SYN", "EQUITY", 1, 10)])
         svc = TradeService(db)
         resp = await svc.create_trade(
             test_user.id,
             TradeCreate(
-                equity_id=equity.id, trade_type=TradeType.BUY,
-                quantity=Decimal("1"), price=Decimal("10"), executed_at=_now(),
+                equity_id=equity.id,
+                trade_type=TradeType.BUY,
+                quantity=Decimal("1"),
+                price=Decimal("10"),
+                executed_at=_now(),
             ),
-            source="schwab_api", is_synthetic=True, basis_is_estimated=True,
+            source="schwab_api",
+            is_synthetic=True,
+            basis_is_estimated=True,
             source_import_run_id=run.id,
         )
         assert resp is not None
@@ -124,10 +140,15 @@ class TestSyntheticIdempotencyIndex:
 
         def _mk(is_synthetic):
             return Trade(
-                user_id=test_user.id, equity_id=equity.id,
-                account_id=acct.id, trade_type=TradeType.BUY,
-                quantity=Decimal("1"), price=Decimal("10"),
-                fees=Decimal("0"), executed_at=_now(), is_synthetic=is_synthetic,
+                user_id=test_user.id,
+                equity_id=equity.id,
+                account_id=acct.id,
+                trade_type=TradeType.BUY,
+                quantity=Decimal("1"),
+                price=Decimal("10"),
+                fees=Decimal("0"),
+                executed_at=_now(),
+                is_synthetic=is_synthetic,
                 source="schwab_api",
                 source_import_run_id=run.id if is_synthetic else None,
             )
@@ -138,9 +159,7 @@ class TestSyntheticIdempotencyIndex:
         with pytest.raises(IntegrityError):
             await db.flush()
 
-    async def test_non_synthetic_do_not_contend(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_non_synthetic_do_not_contend(self, db: AsyncSession, test_user):
         equity = await create_test_equity(db, symbol="IDX2")
         acct = await create_test_account(db, test_user, name="Roth")
         # Two ordinary manual trades on the same account/equity: no run id, not
@@ -148,10 +167,14 @@ class TestSyntheticIdempotencyIndex:
         for _ in range(2):
             db.add(
                 Trade(
-                    user_id=test_user.id, equity_id=equity.id,
-                    account_id=acct.id, trade_type=TradeType.BUY,
-                    quantity=Decimal("1"), price=Decimal("10"),
-                    fees=Decimal("0"), executed_at=_now(),
+                    user_id=test_user.id,
+                    equity_id=equity.id,
+                    account_id=acct.id,
+                    trade_type=TradeType.BUY,
+                    quantity=Decimal("1"),
+                    price=Decimal("10"),
+                    fees=Decimal("0"),
+                    executed_at=_now(),
                 )
             )
         await db.flush()  # no error
@@ -163,10 +186,17 @@ class TestSyntheticEditGuardAndDetach:
         acct = await create_test_account(db, user, name="Roth")
         run = await _seed_run(db, user, [("EDIT", "EQUITY", 5, 10)])
         trade = Trade(
-            user_id=user.id, equity_id=equity.id, account_id=acct.id,
-            trade_type=TradeType.BUY, quantity=Decimal("5"), price=Decimal("10"),
-            fees=Decimal("0"), executed_at=_now(), is_synthetic=True,
-            source="schwab_api", source_import_run_id=run.id,
+            user_id=user.id,
+            equity_id=equity.id,
+            account_id=acct.id,
+            trade_type=TradeType.BUY,
+            quantity=Decimal("5"),
+            price=Decimal("10"),
+            fees=Decimal("0"),
+            executed_at=_now(),
+            is_synthetic=True,
+            source="schwab_api",
+            source_import_run_id=run.id,
         )
         db.add(trade)
         await db.flush()
@@ -189,9 +219,7 @@ class TestSyntheticEditGuardAndDetach:
         with pytest.raises(ValueError, match="synthetic"):
             await svc.update_trade(trade.id, test_user.id, update)
 
-    async def test_edit_notes_allowed_on_synthetic(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_edit_notes_allowed_on_synthetic(self, db: AsyncSession, test_user):
         trade = await self._make_synthetic(db, test_user)
         svc = TradeService(db)
         resp = await svc.update_trade(
@@ -201,9 +229,7 @@ class TestSyntheticEditGuardAndDetach:
         assert resp.notes == "reviewed"
         assert resp.is_synthetic is True  # still synthetic
 
-    async def test_detach_then_edit_succeeds(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_detach_then_edit_succeeds(self, db: AsyncSession, test_user):
         trade = await self._make_synthetic(db, test_user)
         svc = TradeService(db)
 
@@ -228,9 +254,7 @@ class TestSyntheticEditGuardAndDetach:
         assert again is not None
         assert again.is_synthetic is False
 
-    async def test_detach_unknown_trade_returns_none(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_detach_unknown_trade_returns_none(self, db: AsyncSession, test_user):
         svc = TradeService(db)
         assert await svc.detach_trade(999999, test_user.id) is None
 
@@ -260,10 +284,16 @@ class TestSyntheticEditGuardAndDetach:
 
         def _syn(account_id):
             return Trade(
-                user_id=test_user.id, equity_id=equity.id, account_id=account_id,
-                trade_type=TradeType.BUY, quantity=Decimal("1"),
-                price=Decimal("10"), fees=Decimal("0"), executed_at=_now(),
-                is_synthetic=True, source="schwab_api",
+                user_id=test_user.id,
+                equity_id=equity.id,
+                account_id=account_id,
+                trade_type=TradeType.BUY,
+                quantity=Decimal("1"),
+                price=Decimal("10"),
+                fees=Decimal("0"),
+                executed_at=_now(),
+                is_synthetic=True,
+                source="schwab_api",
                 source_import_run_id=run.id,
             )
 
@@ -297,27 +327,37 @@ class TestAdoptionIntegrityRace:
         await _link(db, test_user, acct.id)
         db.add(
             Trade(
-                user_id=test_user.id, equity_id=equity.id, account_id=acct.id,
-                trade_type=TradeType.BUY, quantity=Decimal("8"),
-                price=Decimal("90"), fees=Decimal("0"), executed_at=_now(20),
+                user_id=test_user.id,
+                equity_id=equity.id,
+                account_id=acct.id,
+                trade_type=TradeType.BUY,
+                quantity=Decimal("8"),
+                price=Decimal("90"),
+                fees=Decimal("0"),
+                executed_at=_now(20),
             )
         )
         # A synthetic trade for THIS run already exists (the "won the race"
         # writer) but only plugged 2, so IC=10 and delta is still 2.
         winner = Trade(
-            user_id=test_user.id, equity_id=equity.id, account_id=acct.id,
-            trade_type=TradeType.BUY, quantity=Decimal("2"), price=Decimal("100"),
-            fees=Decimal("0"), executed_at=_now(1), is_synthetic=True,
-            source="schwab_api", source_import_run_id=run.id,
+            user_id=test_user.id,
+            equity_id=equity.id,
+            account_id=acct.id,
+            trade_type=TradeType.BUY,
+            quantity=Decimal("2"),
+            price=Decimal("100"),
+            fees=Decimal("0"),
+            executed_at=_now(1),
+            is_synthetic=True,
+            source="schwab_api",
+            source_import_run_id=run.id,
         )
         db.add(winner)
         await db.commit()
 
         # Capture ids before adopt(): its internal rollback (on the caught
         # IntegrityError) expires these ORM handles, so read them out first.
-        user_id, equity_id, acct_id, run_id = (
-            test_user.id, equity.id, acct.id, run.id
-        )
+        user_id, equity_id, acct_id, run_id = (test_user.id, equity.id, acct.id, run.id)
         winner_id = winner.id
 
         result = await AdoptionService(db).adopt(user_id, acct_id)

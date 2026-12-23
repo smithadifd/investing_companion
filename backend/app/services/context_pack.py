@@ -217,9 +217,7 @@ class ContextPackService:
         exposures = []
         for theme, symbols in sorted(themes.items()):
             values = [
-                value_by_symbol[s]
-                for s in symbols
-                if value_by_symbol[s] is not None
+                value_by_symbol[s] for s in symbols if value_by_symbol[s] is not None
             ]
             value = sum(values, Decimal("0")) if values else None
             pct = (
@@ -229,15 +227,15 @@ class ContextPackService:
             )
             exposures.append(
                 PackExposure(
-                    theme=theme, symbols=sorted(symbols),
-                    value=value, percent_of_portfolio=pct,
+                    theme=theme,
+                    symbols=sorted(symbols),
+                    value=value,
+                    percent_of_portfolio=pct,
                 )
             )
         return exposures
 
-    async def active_alerts(
-        self, user_id: UUID | None = None
-    ) -> list[PackAlert]:
+    async def active_alerts(self, user_id: UUID | None = None) -> list[PackAlert]:
         stmt = (
             select(Alert)
             .options(selectinload(Alert.equity), selectinload(Alert.ratio))
@@ -252,11 +250,7 @@ class ContextPackService:
         packed: list[PackAlert] = []
         recently = datetime.now(timezone.utc) - timedelta(days=2)
         for a in alerts:
-            symbol = (
-                a.equity.symbol
-                if a.equity
-                else (a.ratio.name if a.ratio else "?")
-            )
+            symbol = a.equity.symbol if a.equity else (a.ratio.name if a.ratio else "?")
             distance: Decimal | None = None
             threshold = Decimal(str(a.threshold_value))
             last = Decimal(str(a.last_checked_value)) if a.last_checked_value else None
@@ -414,7 +408,9 @@ class ContextPackService:
         as watchlist_targets.
         """
         stmt = (
-            select(WatchlistItem.id, WatchlistItem.thesis, Watchlist.name, Equity.symbol)
+            select(
+                WatchlistItem.id, WatchlistItem.thesis, Watchlist.name, Equity.symbol
+            )
             .join(Watchlist, Watchlist.id == WatchlistItem.watchlist_id)
             .join(Equity, Equity.id == WatchlistItem.equity_id)
             .where(WatchlistItem.thesis.is_not(None))
@@ -495,8 +491,14 @@ def render_markdown(pack: ContextPack) -> str:
     if pack.exposures:
         lines += ["", "## Theme exposure (overlapping)"]
         for e in pack.exposures:
-            share = f" ({e.percent_of_portfolio}% of portfolio)" if e.percent_of_portfolio is not None else ""
-            lines.append(f"- {e.theme}: {money(e.value)}{share} - {', '.join(e.symbols)}")
+            share = (
+                f" ({e.percent_of_portfolio}% of portfolio)"
+                if e.percent_of_portfolio is not None
+                else ""
+            )
+            lines.append(
+                f"- {e.theme}: {money(e.value)}{share} - {', '.join(e.symbols)}"
+            )
 
     if pack.catalyst_exposures:
         lines += ["", "## Catalyst-cluster exposure (overlapping)"]
@@ -513,8 +515,14 @@ def render_markdown(pack: ContextPack) -> str:
 
     lines += ["", f"## Active alerts ({len(pack.active_alerts)})"]
     for a in pack.active_alerts:
-        dist = f", {a.distance_percent:+.1f}% away" if a.distance_percent is not None else ""
-        lines.append(f"- [{a.status}] {a.name} (last {a.last_checked_value or '?'}{dist})")
+        dist = (
+            f", {a.distance_percent:+.1f}% away"
+            if a.distance_percent is not None
+            else ""
+        )
+        lines.append(
+            f"- [{a.status}] {a.name} (last {a.last_checked_value or '?'}{dist})"
+        )
 
     if pack.recent_triggers:
         lines += ["", "## Triggered in the last 7 days"]
@@ -565,9 +573,7 @@ def render_markdown(pack: ContextPack) -> str:
             # A non-active trigger has no signal; render its status alone
             # rather than the literal "None/executed".
             state = f"{t.signal}/{t.status}" if t.signal else t.status
-            lines.append(
-                f"- [{state}]{tier} {t.name}: IF {t.rule} THEN {t.action}"
-            )
+            lines.append(f"- [{state}]{tier} {t.name}: IF {t.rule} THEN {t.action}")
 
     if pack.recent_handoffs:
         lines += ["", "## Recent handoff receipts"]

@@ -220,9 +220,9 @@ class StooqProvider(MarketDataProvider):
         params = {
             "s": _to_stooq_symbol(symbol),
             "i": "d",
-            "d1": (
-                datetime.now(timezone.utc).date() - timedelta(days=10)
-            ).strftime("%Y%m%d"),
+            "d1": (datetime.now(timezone.utc).date() - timedelta(days=10)).strftime(
+                "%Y%m%d"
+            ),
             "d2": datetime.now(timezone.utc).strftime("%Y%m%d"),
         }
         text = await self._fetch_csv(params)

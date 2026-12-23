@@ -20,7 +20,9 @@ from app.tasks.agent_journal import trade_journal_run
 
 
 def test_trade_journal_run_skips_when_no_owner(monkeypatch):
-    monkeypatch.setattr(SettingsService, "get_owner_user_id", AsyncMock(return_value=None))
+    monkeypatch.setattr(
+        SettingsService, "get_owner_user_id", AsyncMock(return_value=None)
+    )
     guard = AsyncMock()
     execute = AsyncMock()
     monkeypatch.setattr(TradeJournalAgent, "guard", guard)
@@ -35,8 +37,12 @@ def test_trade_journal_run_skips_when_no_owner(monkeypatch):
 
 def test_trade_journal_run_skips_when_guard_denies(monkeypatch):
     uid = uuid.uuid4()
-    monkeypatch.setattr(SettingsService, "get_owner_user_id", AsyncMock(return_value=uid))
-    guard = AsyncMock(return_value=AgentGuardResult(allowed=False, reason="agent_disabled"))
+    monkeypatch.setattr(
+        SettingsService, "get_owner_user_id", AsyncMock(return_value=uid)
+    )
+    guard = AsyncMock(
+        return_value=AgentGuardResult(allowed=False, reason="agent_disabled")
+    )
     execute = AsyncMock()
     monkeypatch.setattr(TradeJournalAgent, "guard", guard)
     monkeypatch.setattr(TradeJournalAgent, "execute", execute)
@@ -50,7 +56,9 @@ def test_trade_journal_run_skips_when_guard_denies(monkeypatch):
 
 def test_trade_journal_run_executes_when_guard_allows(monkeypatch):
     uid = uuid.uuid4()
-    monkeypatch.setattr(SettingsService, "get_owner_user_id", AsyncMock(return_value=uid))
+    monkeypatch.setattr(
+        SettingsService, "get_owner_user_id", AsyncMock(return_value=uid)
+    )
     guard = AsyncMock(return_value=AgentGuardResult(allowed=True, api_key="sk-live"))
     execute = AsyncMock()
     monkeypatch.setattr(TradeJournalAgent, "guard", guard)

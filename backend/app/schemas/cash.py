@@ -199,7 +199,8 @@ class NavSummary(BaseModel):
         ..., description="Sum of deposits - sum of withdrawals"
     )
     realized_pnl: Decimal = Field(
-        ..., description="Sum of trade_pairs.realized_pnl in scope (already net of fees)"
+        ...,
+        description="Sum of trade_pairs.realized_pnl in scope (already net of fees)",
     )
     unrealized_pnl: Decimal = Field(
         ...,

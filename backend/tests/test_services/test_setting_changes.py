@@ -130,9 +130,7 @@ async def world(db: AsyncSession) -> SimpleNamespace:
     other_equity = await create_test_equity(db, symbol="CHGB")
     watchlist = await create_test_watchlist(db, name="Levels", user_id=user.id)
     other_list = await create_test_watchlist(db, name="Other", user_id=user.id)
-    ratio = Ratio(
-        name="A to B", numerator_symbol="CHGA", denominator_symbol="CHGB"
-    )
+    ratio = Ratio(name="A to B", numerator_symbol="CHGA", denominator_symbol="CHGB")
     db.add(ratio)
     item = await create_test_watchlist_item(
         db,
@@ -221,9 +219,7 @@ async def test_one_change_gives_one_record(
     object_id = world.ids[object_type]
     has_revision = object_type != "trigger"
     before = await _records(db, object_type, object_id)
-    old_revision = (
-        await _revision(db, object_type, object_id) if has_revision else None
-    )
+    old_revision = await _revision(db, object_type, object_id) if has_revision else None
     await set_actor(db, ACTOR_WEB)
 
     await _write(db, object_type, object_id, **{column: new_value(world)})
@@ -386,7 +382,9 @@ async def test_the_same_form_saved_again_leaves_no_record(
     db: AsyncSession, world, monkeypatch
 ):
     service = WatchlistService(db, world.user_id)
-    monkeypatch.setattr(service.equity_service, "get_quote", AsyncMock(return_value=None))
+    monkeypatch.setattr(
+        service.equity_service, "get_quote", AsyncMock(return_value=None)
+    )
 
     def form(low: str, high: str) -> WatchlistItemUpdate:
         return WatchlistItemUpdate(
@@ -426,7 +424,11 @@ async def test_the_same_form_saved_again_leaves_no_record(
             '[{"tier": "A", "high": "46"}]',
             '[{"tier": "A", "low": null, "high": "46"}]',
         ),
-        ("entry_zones", '[{"tier": "A", "low": "1E+2"}]', '[{"tier": "A", "low": "100"}]'),
+        (
+            "entry_zones",
+            '[{"tier": "A", "low": "1E+2"}]',
+            '[{"tier": "A", "low": "100"}]',
+        ),
         ("entry_zones", None, "null"),
         ("entry_zones", None, "[]"),
         ("entry_zones", "null", "[]"),
@@ -560,7 +562,9 @@ async def test_direct_sql_is_recorded_as_unknown(db: AsyncSession, world):
 async def test_only_the_two_known_forms_name_a_writer(
     db: AsyncSession, world, said: str, kind: str, name: str | None
 ):
-    await db.execute(text("SELECT set_config('app.actor', :said, true)"), {"said": said})
+    await db.execute(
+        text("SELECT set_config('app.actor', :said, true)"), {"said": said}
+    )
     await _write(db, "alert", world.alert_id, cooldown_minutes=5)
     record = (await _records(db, "alert", world.alert_id))[-1]
     assert (record.actor_kind, record.actor_name) == (kind, name)
@@ -697,9 +701,7 @@ async def test_a_renamed_list_deleted_by_direct_sql(db: AsyncSession, world, lad
     await _assert_one_deletion_each(db, world, ladder, list_name="Levels")
 
 
-async def test_a_deleted_stock_leaves_its_symbol_in_the_record(
-    db: AsyncSession, world
-):
+async def test_a_deleted_stock_leaves_its_symbol_in_the_record(db: AsyncSession, world):
     await db.execute(
         text("DELETE FROM equities WHERE id = :id"), {"id": world.equity_id}
     )

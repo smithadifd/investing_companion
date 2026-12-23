@@ -32,25 +32,41 @@ async def _seed(db: AsyncSession, user):
     eq_zone = await create_test_equity(db, symbol="V18Z")
 
     alert = await create_test_alert(
-        db, eq_target, name="V18T rung", condition_type="below",
-        threshold_value=95.0, last_checked_value=100.0, user_id=user.id,
+        db,
+        eq_target,
+        name="V18T rung",
+        condition_type="below",
+        threshold_value=95.0,
+        last_checked_value=100.0,
+        user_id=user.id,
     )
     # Explicit ids keep each id apart from its neighbours' (history vs alert,
     # item vs equity), so a swapped id cannot pass by coincidence.
-    db.add(AlertHistory(
-        id=alert.id + 1000, alert_id=alert.id, triggered_value=94,
-        threshold_value=95, notification_sent=False,
-    ))
+    db.add(
+        AlertHistory(
+            id=alert.id + 1000,
+            alert_id=alert.id,
+            triggered_value=94,
+            threshold_value=95,
+            notification_sent=False,
+        )
+    )
 
     wl = await create_test_watchlist(db, name="V18 Theme", user_id=user.id)
     target_item = WatchlistItem(
-        id=eq_target.id + 1000, watchlist_id=wl.id, equity_id=eq_target.id,
-        target_price=Decimal("120"), thesis="Target thesis",
+        id=eq_target.id + 1000,
+        watchlist_id=wl.id,
+        equity_id=eq_target.id,
+        target_price=Decimal("120"),
+        thesis="Target thesis",
     )
     db.add(target_item)
     await db.flush()
     thesis_item = await create_test_watchlist_item(
-        db, wl, eq_thesis, thesis="Thesis with no target and no zones",
+        db,
+        wl,
+        eq_thesis,
+        thesis="Thesis with no target and no zones",
     )
     # No target and no zones at all: entry_zones is SQL NULL, the shape of a
     # row that was never given zones.
@@ -60,12 +76,21 @@ async def _seed(db: AsyncSession, user):
         .values(entry_zones=null())
     )
     zone_item = await create_test_watchlist_item(
-        db, wl, eq_zone, entry_zones=[{"tier": "Add", "low": "10", "high": "12"}],
+        db,
+        wl,
+        eq_zone,
+        entry_zones=[{"tier": "Add", "low": "10", "high": "12"}],
     )
-    db.add(PriceHistory(
-        equity_id=eq_target.id, timestamp=CLOSE_AT,
-        open=99, high=101, low=98, close=100,
-    ))
+    db.add(
+        PriceHistory(
+            equity_id=eq_target.id,
+            timestamp=CLOSE_AT,
+            open=99,
+            high=101,
+            low=98,
+            close=100,
+        )
+    )
     await db.flush()
 
     trigger = await TriggerService(db, user.id).create_trigger(
@@ -139,12 +164,14 @@ class TestPack18Fields:
         equity = await create_test_equity(db, symbol="V18J")
         wl = await create_test_watchlist(db, name="V18 Json", user_id=test_user.id)
         item = await create_test_watchlist_item(
-            db, wl, equity, thesis="Thesis on an item added the usual way",
+            db,
+            wl,
+            equity,
+            thesis="Thesis on an item added the usual way",
         )
         await db.execute(
             text(
-                "UPDATE watchlist_items SET entry_zones = 'null'::jsonb "
-                "WHERE id = :id"
+                "UPDATE watchlist_items SET entry_zones = 'null'::jsonb WHERE id = :id"
             ),
             {"id": item.id},
         )
@@ -187,12 +214,26 @@ class TestPack18Fields:
         await create_test_watchlist_item(db, wl, equity, target_price=Decimal("50"))
         older = CLOSE_AT - timedelta(days=1)
         # Newest written first, so insertion order cannot stand in for the sort.
-        db.add(PriceHistory(
-            equity_id=equity_id, timestamp=CLOSE_AT, open=44, high=45, low=43, close=44,
-        ))
-        db.add(PriceHistory(
-            equity_id=equity_id, timestamp=older, open=40, high=41, low=39, close=40,
-        ))
+        db.add(
+            PriceHistory(
+                equity_id=equity_id,
+                timestamp=CLOSE_AT,
+                open=44,
+                high=45,
+                low=43,
+                close=44,
+            )
+        )
+        db.add(
+            PriceHistory(
+                equity_id=equity_id,
+                timestamp=older,
+                open=40,
+                high=41,
+                low=39,
+                close=40,
+            )
+        )
         await db.flush()
 
         pack = await ContextPackService(db).build(test_user.id)

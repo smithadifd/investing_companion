@@ -145,7 +145,8 @@ def build_parser() -> argparse.ArgumentParser:
     mint.add_argument("--user", required=True, help="owning user's email or id")
     mint.add_argument("--name", required=True, help="human label, e.g. what uses it")
     mint.add_argument(
-        "--scope", action="append",
+        "--scope",
+        action="append",
         help=f"scope to grant (repeatable; default {SCOPE_PACK_READ})",
     )
     mint.add_argument("--expires-days", type=int, default=None)

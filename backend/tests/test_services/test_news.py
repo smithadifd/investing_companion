@@ -131,8 +131,12 @@ async def test_market_news_cache_and_empty_response(news_dependencies):
 async def test_cache_errors_still_allow_fetch(news_dependencies, monkeypatch):
     service, provider, _ = news_dependencies
     provider.get_company_news.return_value = [_article("fresh")]
-    monkeypatch.setattr(news_module.cache_service, "get", AsyncMock(side_effect=OSError("cache down")))
-    monkeypatch.setattr(news_module.cache_service, "set", AsyncMock(side_effect=OSError("cache down")))
+    monkeypatch.setattr(
+        news_module.cache_service, "get", AsyncMock(side_effect=OSError("cache down"))
+    )
+    monkeypatch.setattr(
+        news_module.cache_service, "set", AsyncMock(side_effect=OSError("cache down"))
+    )
 
     response = await service.get_symbol_news("AAPL")
     assert [item.url for item in response.items] == ["fresh"]

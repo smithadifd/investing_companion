@@ -42,14 +42,14 @@ TXN_URL = "/api/v1/accounts/{}/reconciliation/transactions"
 # A Schwab "Transactions" export: a preamble title line above the header,
 # "MM/DD/YYYY as of MM/DD/YYYY" dates, $-formatted money, and non-trade rows
 # (a dividend and a cash transfer) mixed in with the fills.
-SCHWAB_CSV = '''"Transactions  for account XXXX-1234 as of 08/12/2026"
+SCHWAB_CSV = """"Transactions  for account XXXX-1234 as of 08/12/2026"
 
 "Date","Action","Symbol","Description","Quantity","Price","Fees & Comm","Amount"
 "08/10/2026 as of 08/09/2026","Buy","AAPL","APPLE INC","10","$150.00","$0.00","-$1500.00"
 "08/05/2026","Sell","MSFT","MICROSOFT CORP","4","$400.00","$0.65","$1599.35"
 "08/01/2026","Qualified Dividend","AAPL","APPLE INC","","","","$2.40"
 "07/28/2026","MoneyLink Transfer","","FUNDS RECEIVED","","","","$5000.00"
-'''
+"""
 
 
 def _ago(days: float) -> datetime:
@@ -137,16 +137,18 @@ class TestCsvImportGates:
         """ATOMICITY: parsing happens entirely before any write, so a rejected
         file leaves no run row behind."""
         account = await _linked_account(db, test_user)
-        await authed_client.post(
-            CSV_URL.format(account.id), json={"content": "nope\n"}
-        )
+        await authed_client.post(CSV_URL.format(account.id), json={"content": "nope\n"})
         runs = (
-            await db.execute(
-                select(BrokerImportRun).where(
-                    BrokerImportRun.user_id == test_user.id
+            (
+                await db.execute(
+                    select(BrokerImportRun).where(
+                        BrokerImportRun.user_id == test_user.id
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert runs == []
 
 
@@ -171,12 +173,16 @@ class TestSchwabExportShape:
         assert "Transactions_1234.csv" in data["run"]["notes"]
 
         rows = (
-            await db.execute(
-                select(ImportedTransaction)
-                .where(ImportedTransaction.user_id == test_user.id)
-                .order_by(ImportedTransaction.occurred_at)
+            (
+                await db.execute(
+                    select(ImportedTransaction)
+                    .where(ImportedTransaction.user_id == test_user.id)
+                    .order_by(ImportedTransaction.occurred_at)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         by_symbol = {r.symbol: r for r in rows if r.symbol}
 
         # The "as of" date resolves to the TRADE date, not the settlement one.
@@ -195,16 +201,12 @@ class TestSchwabExportShape:
 
         # Non-trade rows carry no quantity, so the view classifies them
         # non_trade rather than trying to match them.
-        dividend = next(
-            r for r in rows if r.transaction_type == "Qualified Dividend"
-        )
+        dividend = next(r for r in rows if r.transaction_type == "Qualified Dividend")
         assert dividend.quantity is None
         assert dividend.position_effect is None
         assert dividend.net_amount == Decimal("2.40")
 
-        transfer = next(
-            r for r in rows if r.transaction_type == "MoneyLink Transfer"
-        )
+        transfer = next(r for r in rows if r.transaction_type == "MoneyLink Transfer")
         assert transfer.symbol is None
 
     async def test_all_rows_carry_the_csv_source_and_derived_ids(
@@ -215,12 +217,16 @@ class TestSchwabExportShape:
             CSV_URL.format(account.id), json={"content": SCHWAB_CSV}
         )
         rows = (
-            await db.execute(
-                select(ImportedTransaction).where(
-                    ImportedTransaction.user_id == test_user.id
+            (
+                await db.execute(
+                    select(ImportedTransaction).where(
+                        ImportedTransaction.user_id == test_user.id
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert {r.source for r in rows} == {SOURCE}
         # Prefixed so a derived id can never collide with Schwab's numeric
         # activityId in the shared column.
@@ -268,12 +274,16 @@ class TestGenericCsvShapes:
         )
         assert r.status_code == 201
         rows = (
-            await db.execute(
-                select(ImportedTransaction)
-                .where(ImportedTransaction.user_id == test_user.id)
-                .order_by(ImportedTransaction.occurred_at)
+            (
+                await db.execute(
+                    select(ImportedTransaction)
+                    .where(ImportedTransaction.user_id == test_user.id)
+                    .order_by(ImportedTransaction.occurred_at)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         short, cover = rows
         # "Buy to Cover" must not be misread as a plain "Buy".
         assert (short.quantity, short.position_effect) == (
@@ -313,7 +323,7 @@ class TestGenericCsvShapes:
     ):
         account = await _linked_account(db, test_user)
         csv_text = (
-            'Date,Action,Symbol,Quantity,Price,Amount\n'
+            "Date,Action,Symbol,Quantity,Price,Amount\n"
             '08/01/2026,Buy,AAPL,"1,000","$1,234.56","($1,234,560.00)"\n'
         )
         r = await authed_client.post(
@@ -345,21 +355,29 @@ class TestIdempotency:
             assert r.status_code == 201
 
         rows = (
-            await db.execute(
-                select(ImportedTransaction).where(
-                    ImportedTransaction.user_id == test_user.id
+            (
+                await db.execute(
+                    select(ImportedTransaction).where(
+                        ImportedTransaction.user_id == test_user.id
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert len(rows) == 4, "re-upload must not duplicate"
 
         runs = (
-            await db.execute(
-                select(BrokerImportRun).where(
-                    BrokerImportRun.user_id == test_user.id
+            (
+                await db.execute(
+                    select(BrokerImportRun).where(
+                        BrokerImportRun.user_id == test_user.id
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         # Two runs (history is kept), four rows (upserted).
         assert len(runs) == 2
 
@@ -373,29 +391,33 @@ class TestIdempotency:
         csv_text = _dated_csv(
             [_row(5, "Buy", "AAPL", "10", "150"), _row(5, "Buy", "AAPL", "10", "150")]
         )
-        await authed_client.post(
-            CSV_URL.format(account.id), json={"content": csv_text}
-        )
+        await authed_client.post(CSV_URL.format(account.id), json={"content": csv_text})
         rows = (
-            await db.execute(
-                select(ImportedTransaction).where(
-                    ImportedTransaction.user_id == test_user.id
+            (
+                await db.execute(
+                    select(ImportedTransaction).where(
+                        ImportedTransaction.user_id == test_user.id
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert len(rows) == 2
 
         # ...and re-uploading the same file still doesn't create a third.
-        await authed_client.post(
-            CSV_URL.format(account.id), json={"content": csv_text}
-        )
+        await authed_client.post(CSV_URL.format(account.id), json={"content": csv_text})
         rows = (
-            await db.execute(
-                select(ImportedTransaction).where(
-                    ImportedTransaction.user_id == test_user.id
+            (
+                await db.execute(
+                    select(ImportedTransaction).where(
+                        ImportedTransaction.user_id == test_user.id
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert len(rows) == 2
 
     async def test_explicit_id_column_is_the_key(
@@ -406,12 +428,8 @@ class TestIdempotency:
         first = base + "08/01/2026,Buy,AAPL,10,150,ABC123\n"
         # Same id, corrected price - must overwrite, not duplicate.
         second = base + "08/01/2026,Buy,AAPL,10,151,ABC123\n"
-        await authed_client.post(
-            CSV_URL.format(account.id), json={"content": first}
-        )
-        await authed_client.post(
-            CSV_URL.format(account.id), json={"content": second}
-        )
+        await authed_client.post(CSV_URL.format(account.id), json={"content": first})
+        await authed_client.post(CSV_URL.format(account.id), json={"content": second})
         row = (
             await db.execute(
                 select(ImportedTransaction).where(
@@ -447,12 +465,16 @@ class TestIdempotency:
         )
 
         rows = (
-            await db.execute(
-                select(ImportedTransaction)
-                .where(ImportedTransaction.user_id == test_user.id)
-                .order_by(ImportedTransaction.occurred_at)
+            (
+                await db.execute(
+                    select(ImportedTransaction)
+                    .where(ImportedTransaction.user_id == test_user.id)
+                    .order_by(ImportedTransaction.occurred_at)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert len(rows) == 2, "the second account's upload clobbered the first"
         assert [r.symbol for r in rows] == ["AAPL", "MSFT"]
         assert [r.account_hash for r in rows] == ["HASH_A", "HASH_B"]
@@ -583,12 +605,16 @@ class TestCsvImportCrossUserIsolation:
         assert r.status_code == 404
 
         rows = (
-            await db.execute(
-                select(ImportedTransaction).where(
-                    ImportedTransaction.user_id == a.id
+            (
+                await db.execute(
+                    select(ImportedTransaction).where(
+                        ImportedTransaction.user_id == a.id
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert rows == [], "B's rejected upload must have written nothing as A"
 
     async def test_identical_files_from_two_users_do_not_collide(
@@ -619,12 +645,16 @@ class TestCsvImportCrossUserIsolation:
 
         for user in (a, b):
             rows = (
-                await db.execute(
-                    select(ImportedTransaction).where(
-                        ImportedTransaction.user_id == user.id
+                (
+                    await db.execute(
+                        select(ImportedTransaction).where(
+                            ImportedTransaction.user_id == user.id
+                        )
                     )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             assert len(rows) == 4
             assert {r.user_id for r in rows} == {user.id}
 
@@ -643,9 +673,7 @@ class TestCsvImportCrossUserIsolation:
         )
 
         b_view = (
-            await client.get(
-                TXN_URL.format(b_account.id) + "?days=365", headers=hb
-            )
+            await client.get(TXN_URL.format(b_account.id) + "?days=365", headers=hb)
         ).json()["data"]
         assert b_view["transactions"] == []
         assert b_view["never_imported"] is True
@@ -690,12 +718,16 @@ class TestMalformedValuesAreRejectedAtWriteTime:
         assert r.status_code == 201, r.text
 
         rows = (
-            await db.execute(
-                select(ImportedTransaction).where(
-                    ImportedTransaction.user_id == test_user.id
+            (
+                await db.execute(
+                    select(ImportedTransaction).where(
+                        ImportedTransaction.user_id == test_user.id
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         for row in rows:
             for value in (row.quantity, row.price, row.net_amount):
                 assert value is None or value.is_finite(), (
@@ -736,19 +768,30 @@ class TestMalformedValuesAreRejectedAtWriteTime:
         (or by any other writer) must not 500 the read path."""
         account = await _linked_account(db, test_user)
         run = BrokerImportRun(
-            user_id=test_user.id, account_hash=HASH, source=SOURCE,
-            kind=ImportKind.TRANSACTIONS, status=ImportStatus.COMPLETE,
+            user_id=test_user.id,
+            account_hash=HASH,
+            source=SOURCE,
+            kind=ImportKind.TRANSACTIONS,
+            status=ImportStatus.COMPLETE,
         )
         db.add(run)
         await db.flush()
         db.add(
             ImportedTransaction(
-                import_run_id=run.id, user_id=test_user.id, account_hash=HASH,
-                source=SOURCE, external_transaction_id="legacy-nan",
-                transaction_type="Buy", symbol="AAPL", asset_type="EQUITY",
-                quantity=Decimal("NaN"), price=Decimal("NaN"),
-                net_amount=Decimal("NaN"), position_effect="OPENING",
-                occurred_at=_ago(3), raw={},
+                import_run_id=run.id,
+                user_id=test_user.id,
+                account_hash=HASH,
+                source=SOURCE,
+                external_transaction_id="legacy-nan",
+                transaction_type="Buy",
+                symbol="AAPL",
+                asset_type="EQUITY",
+                quantity=Decimal("NaN"),
+                price=Decimal("NaN"),
+                net_amount=Decimal("NaN"),
+                position_effect="OPENING",
+                occurred_at=_ago(3),
+                raw={},
             )
         )
         await db.flush()
@@ -780,12 +823,16 @@ class TestReferenceNumberCollisionsWithinAFile:
         assert r.json()["data"]["imported_count"] == 2
 
         rows = (
-            await db.execute(
-                select(ImportedTransaction)
-                .where(ImportedTransaction.user_id == test_user.id)
-                .order_by(ImportedTransaction.occurred_at)
+            (
+                await db.execute(
+                    select(ImportedTransaction)
+                    .where(ImportedTransaction.user_id == test_user.id)
+                    .order_by(ImportedTransaction.occurred_at)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert [r.symbol for r in rows] == ["AAPL", "MSFT"], (
             "the second row's upsert overwrote the first — a real fill was lost "
             "while imported_count still claimed 2"
@@ -806,12 +853,16 @@ class TestReferenceNumberCollisionsWithinAFile:
                 CSV_URL.format(account.id), json={"content": content}
             )
         rows = (
-            await db.execute(
-                select(ImportedTransaction).where(
-                    ImportedTransaction.user_id == test_user.id
+            (
+                await db.execute(
+                    select(ImportedTransaction).where(
+                        ImportedTransaction.user_id == test_user.id
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert len(rows) == 2
 
 
@@ -839,12 +890,16 @@ class TestUnclassifiableActionsAreNotSilentlyCash:
         assert "action" in r.json()["detail"].lower()
 
         rows = (
-            await db.execute(
-                select(ImportedTransaction).where(
-                    ImportedTransaction.user_id == test_user.id
+            (
+                await db.execute(
+                    select(ImportedTransaction).where(
+                        ImportedTransaction.user_id == test_user.id
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert rows == []
 
     async def test_one_odd_action_among_good_ones_is_reported(
@@ -941,9 +996,7 @@ class TestParsingRobustness:
         from app.services.broker_csv import MAX_CSV_ROWS
 
         account = await _linked_account(db, test_user)
-        body = "".join(
-            f"08/01/2026,Buy,AAPL,1,{i}\n" for i in range(MAX_CSV_ROWS + 5)
-        )
+        body = "".join(f"08/01/2026,Buy,AAPL,1,{i}\n" for i in range(MAX_CSV_ROWS + 5))
         r = await authed_client.post(
             CSV_URL.format(account.id),
             json={"content": "Date,Action,Symbol,Quantity,Price\n" + body},
@@ -971,16 +1024,18 @@ class TestDerivedKeyIsAccountScoped:
         # cells; only the account hash distinguishes them.
         content = "Date,Action,Symbol,Quantity,Price\n08/01/2026,Buy,AAPL,10,150\n"
         await authed_client.post(CSV_URL.format(roth.id), json={"content": content})
-        await authed_client.post(
-            CSV_URL.format(taxable.id), json={"content": content}
-        )
+        await authed_client.post(CSV_URL.format(taxable.id), json={"content": content})
 
         rows = (
-            await db.execute(
-                select(ImportedTransaction)
-                .where(ImportedTransaction.user_id == test_user.id)
-                .order_by(ImportedTransaction.account_hash)
+            (
+                await db.execute(
+                    select(ImportedTransaction)
+                    .where(ImportedTransaction.user_id == test_user.id)
+                    .order_by(ImportedTransaction.account_hash)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert [r.account_hash for r in rows] == ["H_A", "H_B"]
         assert len({r.external_transaction_id for r in rows}) == 2

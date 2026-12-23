@@ -29,12 +29,15 @@ class TestLessonEndpoints:
     async def test_crud_roundtrip(self, authed_client: AsyncClient, db: AsyncSession):
         await create_test_equity(db, symbol="LSN1")
 
-        created = await authed_client.post("/api/v1/lessons", json={
-            "symbol": "LSN1",
-            "thesis_outcome": "partial",
-            "lesson": "Thesis right, exit too early.",
-            "tags": ["NatGas", " entry-zone ", "natgas"],
-        })
+        created = await authed_client.post(
+            "/api/v1/lessons",
+            json={
+                "symbol": "LSN1",
+                "thesis_outcome": "partial",
+                "lesson": "Thesis right, exit too early.",
+                "tags": ["NatGas", " entry-zone ", "natgas"],
+            },
+        )
         assert created.status_code == 201
         body = created.json()["data"]
         assert body["symbol"] == "LSN1"
@@ -50,10 +53,13 @@ class TestLessonEndpoints:
         by_tag = await authed_client.get("/api/v1/lessons?tag=NATGAS")
         assert any(item["id"] == lesson_id for item in by_tag.json()["data"])
 
-        updated = await authed_client.put(f"/api/v1/lessons/{lesson_id}", json={
-            "thesis_outcome": "wrong",
-            "tags": [],
-        })
+        updated = await authed_client.put(
+            f"/api/v1/lessons/{lesson_id}",
+            json={
+                "thesis_outcome": "wrong",
+                "tags": [],
+            },
+        )
         assert updated.json()["data"]["thesis_outcome"] == "wrong"
         assert updated.json()["data"]["tags"] == []
         # Omitted fields are unchanged
@@ -65,10 +71,13 @@ class TestLessonEndpoints:
         assert gone.status_code == 404
 
     async def test_create_requires_a_target(self, authed_client: AsyncClient):
-        response = await authed_client.post("/api/v1/lessons", json={
-            "thesis_outcome": "wrong",
-            "lesson": "no target provided",
-        })
+        response = await authed_client.post(
+            "/api/v1/lessons",
+            json={
+                "thesis_outcome": "wrong",
+                "lesson": "no target provided",
+            },
+        )
         assert response.status_code == 400
 
     async def test_create_from_trade_derives_equity(
@@ -77,11 +86,14 @@ class TestLessonEndpoints:
         equity = await create_test_equity(db, symbol="LSN2")
         trade = await create_test_trade(db, equity, test_user)
 
-        created = await authed_client.post("/api/v1/lessons", json={
-            "trade_id": trade.id,
-            "thesis_outcome": "played_out",
-            "lesson": "Entry-zone discipline paid off.",
-        })
+        created = await authed_client.post(
+            "/api/v1/lessons",
+            json={
+                "trade_id": trade.id,
+                "thesis_outcome": "played_out",
+                "lesson": "Entry-zone discipline paid off.",
+            },
+        )
         assert created.status_code == 201
         body = created.json()["data"]
         assert body["symbol"] == "LSN2"
@@ -90,11 +102,14 @@ class TestLessonEndpoints:
     async def test_create_with_unknown_trade_returns_400(
         self, authed_client: AsyncClient
     ):
-        response = await authed_client.post("/api/v1/lessons", json={
-            "trade_id": 999999,
-            "thesis_outcome": "wrong",
-            "lesson": "x",
-        })
+        response = await authed_client.post(
+            "/api/v1/lessons",
+            json={
+                "trade_id": 999999,
+                "thesis_outcome": "wrong",
+                "lesson": "x",
+            },
+        )
         assert response.status_code == 400
 
 
@@ -123,17 +138,24 @@ class TestSimilarSetupMatching:
         await create_test_watchlist(db, name="NatGas Theme", equities=[eqt])
         unrelated = await create_test_equity(db, symbol="SPY")
         await create_test_lesson(
-            db, unrelated, test_user,
-            lesson="Theme-tagged lesson", tags=["natgas theme"],
+            db,
+            unrelated,
+            test_user,
+            lesson="Theme-tagged lesson",
+            tags=["natgas theme"],
         )
         await create_test_lesson(
-            db, unrelated, test_user,
-            lesson="Symbol-tagged lesson", tags=["eqt"],
+            db,
+            unrelated,
+            test_user,
+            lesson="Symbol-tagged lesson",
+            tags=["eqt"],
         )
 
         matched = await LessonService(db).relevant_lessons(test_user.id, ["EQT"])
         assert {m.lesson for m in matched} == {
-            "Theme-tagged lesson", "Symbol-tagged lesson",
+            "Theme-tagged lesson",
+            "Symbol-tagged lesson",
         }
 
     async def test_unrelated_lesson_does_not_match(self, db: AsyncSession, test_user):
@@ -210,7 +232,9 @@ class TestContextPackLessons:
     async def test_lessons_in_pack_and_markdown(self, db: AsyncSession, test_user):
         equity = await create_test_equity(db, symbol="LSN3")
         await create_test_lesson(
-            db, equity, test_user,
+            db,
+            equity,
+            test_user,
             thesis_outcome="played_out",
             lesson="Waited for the zone; thesis confirmed.",
             tags=["entry-zone"],

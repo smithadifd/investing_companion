@@ -42,9 +42,7 @@ class HandoffLog(Base, TimestampMixin):
     skipped_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     flagged_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
-    __table_args__ = (
-        Index("idx_handoff_log_created_at", "created_at"),
-    )
+    __table_args__ = (Index("idx_handoff_log_created_at", "created_at"),)
 
     def __repr__(self) -> str:
         return f"<HandoffLog(id={self.id}, source={self.source}, applied={self.applied_count})>"

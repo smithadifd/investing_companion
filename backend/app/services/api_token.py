@@ -60,7 +60,7 @@ def parse_api_token_prefix(token: str) -> str | None:
     """Extract the identifier from a token, or None if it is malformed."""
     if not token.startswith(API_TOKEN_PREFIX):
         return None
-    body = token[len(API_TOKEN_PREFIX):]
+    body = token[len(API_TOKEN_PREFIX) :]
     prefix, sep, secret = body.partition("_")
     if (
         not sep
@@ -114,7 +114,10 @@ class ApiTokenService:
         await self.db.refresh(row)
         logger.info(
             "API token minted id=%s prefix=%s user_id=%s scopes=%s",
-            row.id, row.token_prefix, row.user_id, ",".join(row.scopes),
+            row.id,
+            row.token_prefix,
+            row.user_id,
+            ",".join(row.scopes),
         )
         return row, plaintext
 
@@ -134,15 +137,21 @@ class ApiTokenService:
         if row is None:
             return None
         if not hmac.compare_digest(row.token_hash, hash_api_token(token)):
-            logger.warning("API token rejected: hash mismatch prefix=%s", row.token_prefix)
+            logger.warning(
+                "API token rejected: hash mismatch prefix=%s", row.token_prefix
+            )
             return None
 
         now = datetime.now(timezone.utc)
         if row.revoked_at is not None:
-            logger.warning("API token rejected: revoked id=%s prefix=%s", row.id, row.token_prefix)
+            logger.warning(
+                "API token rejected: revoked id=%s prefix=%s", row.id, row.token_prefix
+            )
             return None
         if row.expires_at is not None and row.expires_at <= now:
-            logger.warning("API token rejected: expired id=%s prefix=%s", row.id, row.token_prefix)
+            logger.warning(
+                "API token rejected: expired id=%s prefix=%s", row.id, row.token_prefix
+            )
             return None
 
         return row

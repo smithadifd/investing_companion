@@ -1,6 +1,5 @@
 """Schwab connection schemas (opt-in brokerage transaction/position sync)."""
 
-
 from pydantic import BaseModel
 
 

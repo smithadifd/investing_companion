@@ -137,7 +137,9 @@ class BrokerImportRun(Base, TimestampMixin):
     )
 
     def __repr__(self) -> str:
-        return f"<BrokerImportRun(id={self.id}, kind={self.kind}, status={self.status})>"
+        return (
+            f"<BrokerImportRun(id={self.id}, kind={self.kind}, status={self.status})>"
+        )
 
 
 class ImportedPosition(Base, TimestampMixin):

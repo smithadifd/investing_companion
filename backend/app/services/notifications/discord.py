@@ -21,6 +21,7 @@ EMBED_DESCRIPTION_LIMIT = 4096
 # name cannot crowd every other alert out of a batched embed.
 BATCH_LINE_NAME_LIMIT = 60
 
+
 def quote_delay_label(source: str | None, *, stale: bool = False) -> str | None:
     """Delay copy for a stale observation, or None when the quote is fresh.
 
@@ -88,9 +89,7 @@ def embed_timestamp(observed_at: datetime | str | None = None) -> str:
 # Ratio.numerator_symbol/denominator_symbol (String(20)); an equity symbol is
 # provider-sourced. Pre-dates this helper: the single-alert description already
 # interpolated target_symbol raw. Fixing it needs an allowlist, not a blocklist.
-_LINK_LABEL_DELIMITERS = str.maketrans(
-    {character: None for character in "[]()<>\\"}
-)
+_LINK_LABEL_DELIMITERS = str.maketrans({character: None for character in "[]()<>\\"})
 
 
 class DiscordNotificationService:
@@ -285,9 +284,11 @@ class DiscordNotificationService:
         comparison_period: str | None = None,
     ) -> str:
         """Get human-readable condition description."""
-        threshold_str = self._format_price(threshold) if condition_type not in (
-            "percent_up", "percent_down", "percent_from_high"
-        ) else f"{threshold}%"
+        threshold_str = (
+            self._format_price(threshold)
+            if condition_type not in ("percent_up", "percent_down", "percent_from_high")
+            else f"{threshold}%"
+        )
 
         descriptions = {
             "above": f"above {threshold_str}",
@@ -361,7 +362,9 @@ class DiscordNotificationService:
 
             target_type = "Ratio" if is_ratio else "Equity"
             current_str = (
-                f"{float(current_value):.4f}" if is_ratio else self._format_price(current_value)
+                f"{float(current_value):.4f}"
+                if is_ratio
+                else self._format_price(current_value)
             )
 
             embed = {
@@ -399,11 +402,13 @@ class DiscordNotificationService:
             }
 
             if notes:
-                embed["fields"].append({
-                    "name": "Notes",
-                    "value": notes[:200] + ("..." if len(notes) > 200 else ""),
-                    "inline": False,
-                })
+                embed["fields"].append(
+                    {
+                        "name": "Notes",
+                        "value": notes[:200] + ("..." if len(notes) > 200 else ""),
+                        "inline": False,
+                    }
+                )
 
             payload = {
                 "embeds": [embed],
@@ -525,9 +530,7 @@ class DiscordNotificationService:
         )
         return "\n".join([*kept, tail])
 
-    async def send_alert_batch(
-        self, alerts: list[dict]
-    ) -> tuple[bool, str | None]:
+    async def send_alert_batch(self, alerts: list[dict]) -> tuple[bool, str | None]:
         """Send ONE Discord embed covering every alert that tripped in a cycle.
 
         This is the batched counterpart of ``send_alert_notification``: the
@@ -576,7 +579,11 @@ class DiscordNotificationService:
                 "color": 0x5865F2,
                 "timestamp": embed_timestamp(
                     min(
-                        (str(a.get("observed_at")) for a in alerts if a.get("observed_at")),
+                        (
+                            str(a.get("observed_at"))
+                            for a in alerts
+                            if a.get("observed_at")
+                        ),
                         default=None,
                     )
                 ),
@@ -592,8 +599,7 @@ class DiscordNotificationService:
                 logger.info(f"Discord batched alert notification sent: {count} alerts")
                 return True, None
             error = (
-                f"Discord API returned status {response.status_code}: "
-                f"{response.text}"
+                f"Discord API returned status {response.status_code}: {response.text}"
             )
             logger.error(error)
             return False, error
@@ -716,13 +722,21 @@ class DiscordNotificationService:
             return False, "Discord webhook URL not configured"
 
         # Filter to only those above threshold
-        big_gainers = [g for g in gainers if float(g.get("change_percent", 0)) >= threshold_percent]
-        big_losers = [loser for loser in losers if float(loser.get("change_percent", 0)) <= -threshold_percent]
+        big_gainers = [
+            g for g in gainers if float(g.get("change_percent", 0)) >= threshold_percent
+        ]
+        big_losers = [
+            loser
+            for loser in losers
+            if float(loser.get("change_percent", 0)) <= -threshold_percent
+        ]
 
         # If no big movers, don't send notification
         total_movers = len(big_gainers) + len(big_losers)
         if total_movers == 0:
-            logger.info(f"No movers above {threshold_percent}% threshold, skipping notification")
+            logger.info(
+                f"No movers above {threshold_percent}% threshold, skipping notification"
+            )
             return True, None
 
         try:
@@ -735,11 +749,13 @@ class DiscordNotificationService:
                     f"• **{g['symbol']}** {self._format_percent(g['change_percent'])} ({self._format_price(g['price'])}) - {g.get('watchlist_name', 'Watchlist')}"
                     for g in big_gainers[:5]
                 )
-                fields.append({
-                    "name": f"🚀 Big Gainers (>{threshold_percent}%)",
-                    "value": gainers_text,
-                    "inline": False,
-                })
+                fields.append(
+                    {
+                        "name": f"🚀 Big Gainers (>{threshold_percent}%)",
+                        "value": gainers_text,
+                        "inline": False,
+                    }
+                )
 
             # Losers section
             if big_losers:
@@ -747,18 +763,22 @@ class DiscordNotificationService:
                     f"• **{loser['symbol']}** {self._format_percent(loser['change_percent'])} ({self._format_price(loser['price'])}) - {loser.get('watchlist_name', 'Watchlist')}"
                     for loser in big_losers[:5]
                 )
-                fields.append({
-                    "name": f"📉 Big Losers (<-{threshold_percent}%)",
-                    "value": losers_text,
-                    "inline": False,
-                })
+                fields.append(
+                    {
+                        "name": f"📉 Big Losers (<-{threshold_percent}%)",
+                        "value": losers_text,
+                        "inline": False,
+                    }
+                )
 
             # Summary
-            fields.append({
-                "name": "📈 Summary",
-                "value": f"{total_movers} of {total_items} equities moved >{threshold_percent}% across {watchlist_count} watchlist{'s' if watchlist_count != 1 else ''}",
-                "inline": False,
-            })
+            fields.append(
+                {
+                    "name": "📈 Summary",
+                    "value": f"{total_movers} of {total_items} equities moved >{threshold_percent}% across {watchlist_count} watchlist{'s' if watchlist_count != 1 else ''}",
+                    "inline": False,
+                }
+            )
 
             embed = {
                 "title": f"📊 Daily Movers Summary - {today}",
@@ -775,7 +795,9 @@ class DiscordNotificationService:
             response = await self._post_webhook(webhook_url, payload)
 
             if response.status_code == 204:
-                logger.info(f"Discord movers summary sent: {len(big_gainers)} gainers, {len(big_losers)} losers")
+                logger.info(
+                    f"Discord movers summary sent: {len(big_gainers)} gainers, {len(big_losers)} losers"
+                )
                 return True, None
             else:
                 return False, f"Discord API returned status {response.status_code}"
@@ -832,6 +854,7 @@ class DiscordNotificationService:
                 date_events = events_by_date[date_str]
                 try:
                     from datetime import datetime as dt
+
                     date_obj = dt.strptime(date_str, "%Y-%m-%d")
                     formatted_date = date_obj.strftime("%a, %b %d")
                 except Exception:
@@ -853,11 +876,13 @@ class DiscordNotificationService:
                 if date_events and len(date_events) > 8:
                     event_lines.append(f"... and {len(date_events) - 8} more")
 
-                fields.append({
-                    "name": formatted_date,
-                    "value": "\n".join(event_lines) or "No events",
-                    "inline": False,
-                })
+                fields.append(
+                    {
+                        "name": formatted_date,
+                        "value": "\n".join(event_lines) or "No events",
+                        "inline": False,
+                    }
+                )
 
             embed = {
                 "title": f"📅 Upcoming Events - {days_label}",
@@ -909,64 +934,88 @@ class DiscordNotificationService:
             fields = []
 
             # --- Movers section ---
-            big_gainers = [g for g in gainers if float(g.get("change_percent", 0)) >= threshold_percent]
-            big_losers = [loser for loser in losers if float(loser.get("change_percent", 0)) <= -threshold_percent]
+            big_gainers = [
+                g
+                for g in gainers
+                if float(g.get("change_percent", 0)) >= threshold_percent
+            ]
+            big_losers = [
+                loser
+                for loser in losers
+                if float(loser.get("change_percent", 0)) <= -threshold_percent
+            ]
 
             if big_gainers:
                 gainers_text = "\n".join(
                     f"• **{g['symbol']}** {self._format_percent(g['change_percent'])} ({self._format_price(g['price'])})"
                     for g in big_gainers[:5]
                 )
-                fields.append({
-                    "name": f"Big Gainers (>{threshold_percent}%)",
-                    "value": gainers_text,
-                    "inline": False,
-                })
+                fields.append(
+                    {
+                        "name": f"Big Gainers (>{threshold_percent}%)",
+                        "value": gainers_text,
+                        "inline": False,
+                    }
+                )
 
             if big_losers:
                 losers_text = "\n".join(
                     f"• **{loser['symbol']}** {self._format_percent(loser['change_percent'])} ({self._format_price(loser['price'])})"
                     for loser in big_losers[:5]
                 )
-                fields.append({
-                    "name": f"Big Losers (<-{threshold_percent}%)",
-                    "value": losers_text,
-                    "inline": False,
-                })
+                fields.append(
+                    {
+                        "name": f"Big Losers (<-{threshold_percent}%)",
+                        "value": losers_text,
+                        "inline": False,
+                    }
+                )
 
             if not big_gainers and not big_losers:
-                fields.append({
-                    "name": "Movers",
-                    "value": f"No equities moved more than {threshold_percent}% today",
-                    "inline": False,
-                })
+                fields.append(
+                    {
+                        "name": "Movers",
+                        "value": f"No equities moved more than {threshold_percent}% today",
+                        "inline": False,
+                    }
+                )
 
             # Top gainers/losers regardless of threshold
             top_movers_parts = []
             if gainers:
                 g = gainers[0]
-                top_movers_parts.append(f"Top gainer: **{g['symbol']}** {self._format_percent(g['change_percent'])}")
+                top_movers_parts.append(
+                    f"Top gainer: **{g['symbol']}** {self._format_percent(g['change_percent'])}"
+                )
             if losers:
                 top_loser = losers[0]
-                top_movers_parts.append(f"Top loser: **{top_loser['symbol']}** {self._format_percent(top_loser['change_percent'])}")
+                top_movers_parts.append(
+                    f"Top loser: **{top_loser['symbol']}** {self._format_percent(top_loser['change_percent'])}"
+                )
             if top_movers_parts:
-                fields.append({
-                    "name": f"Watchlist Overview ({total_items} equities)",
-                    "value": "\n".join(top_movers_parts),
-                    "inline": False,
-                })
+                fields.append(
+                    {
+                        "name": f"Watchlist Overview ({total_items} equities)",
+                        "value": "\n".join(top_movers_parts),
+                        "inline": False,
+                    }
+                )
 
             # --- Alerts section ---
-            alert_parts = [f"**{alerts_triggered}** triggered today | **{active_alerts}** active"]
+            alert_parts = [
+                f"**{alerts_triggered}** triggered today | **{active_alerts}** active"
+            ]
             if top_triggers:
                 for t in top_triggers[:3]:
                     alert_parts.append(f"• {t['name']}: {t['count']}x")
 
-            fields.append({
-                "name": "Alerts",
-                "value": "\n".join(alert_parts),
-                "inline": False,
-            })
+            fields.append(
+                {
+                    "name": "Alerts",
+                    "value": "\n".join(alert_parts),
+                    "inline": False,
+                }
+            )
 
             embed = {
                 "title": f"End of Day Summary - {today}",

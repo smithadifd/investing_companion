@@ -542,9 +542,7 @@ class BrokerCsvImportService:
             offset += 1
             if offset > MAX_CSV_ROWS:
                 raise CsvFormatError(f"CSV has more than {MAX_CSV_ROWS} data rows.")
-            record, reason = self._parse_row(
-                row, mapping, account_hash, offset, seen
-            )
+            record, reason = self._parse_row(row, mapping, account_hash, offset, seen)
             if record is None:
                 skipped.append(reason)
                 if reason.reason == "unrecognized_action":
@@ -584,9 +582,7 @@ class BrokerCsvImportService:
             return None, CsvSkippedRow(
                 row_number=row_number,
                 reason="unparseable_date",
-                detail=(
-                    f"Could not read a date from {_cell(row, mapping, 'date')!r}."
-                ),
+                detail=(f"Could not read a date from {_cell(row, mapping, 'date')!r}."),
             )
 
         action = _cell(row, mapping, "action")
@@ -608,8 +604,7 @@ class BrokerCsvImportService:
                 row_number=row_number,
                 reason="missing_quantity",
                 detail=(
-                    f"{action or 'Trade'} row for {symbol} has no readable "
-                    "quantity."
+                    f"{action or 'Trade'} row for {symbol} has no readable quantity."
                 ),
             )
         elif classified is None and symbol and raw_quantity is not None:

@@ -215,7 +215,7 @@ class ResilientProvider(MarketDataProvider):
         return int(getattr(self._provider, "quote_delay_minutes", 0))
 
     def _backoff(self, attempt: int) -> float:
-        delay = min(self.base_delay * (2 ** attempt), self.max_delay)
+        delay = min(self.base_delay * (2**attempt), self.max_delay)
         if self._jitter:
             # Equal-jitter: half fixed, half random, to de-correlate retries.
             delay = delay / 2 + random.random() * (delay / 2)
@@ -474,9 +474,7 @@ class FailoverQuoteProvider(MarketDataProvider):
             # the chain consults, or the election would silently do nothing —
             # the exact failure mode (a delayed feed quietly demoted again)
             # this parameter exists to prevent.
-            raise ValueError(
-                "quote_primary must be one of the providers in the chain"
-            )
+            raise ValueError("quote_primary must be one of the providers in the chain")
         #: The explicitly elected quote primary, or ``None`` for the default
         #: live-first ordering. Public so the election is inspectable at
         #: runtime rather than only visible in ``quote_order()``.

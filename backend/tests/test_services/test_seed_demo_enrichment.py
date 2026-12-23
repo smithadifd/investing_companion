@@ -18,8 +18,17 @@ from tests.factories import (
 )
 
 SEEDED_TICKERS = [
-    "AAPL", "MSFT", "GOOGL", "AMZN", "NVDA", "META",
-    "PLTR", "SNOW", "CRWD", "NET", "DDOG",
+    "AAPL",
+    "MSFT",
+    "GOOGL",
+    "AMZN",
+    "NVDA",
+    "META",
+    "PLTR",
+    "SNOW",
+    "CRWD",
+    "NET",
+    "DDOG",
 ]
 
 
@@ -34,7 +43,10 @@ def not_demo_mode(monkeypatch):
 
 
 async def _equities(db: AsyncSession) -> dict[str, Equity]:
-    return {s: await create_test_equity(db, symbol=s, name=f"{s} Inc.") for s in SEEDED_TICKERS}
+    return {
+        s: await create_test_equity(db, symbol=s, name=f"{s} Inc.")
+        for s in SEEDED_TICKERS
+    }
 
 
 async def _old_seed(db: AsyncSession, equities: dict[str, Equity]) -> None:
@@ -107,7 +119,9 @@ async def test_edited_values_are_not_overwritten(db: AsyncSession, demo_mode):
         db, tech, equities["AAPL"], thesis="My own AAPL thesis", entry_zones=own_zones
     )
     # Only the thesis was edited here; the empty zones still get filled.
-    await create_test_watchlist_item(db, tech, equities["NVDA"], thesis="My own NVDA thesis")
+    await create_test_watchlist_item(
+        db, tech, equities["NVDA"], thesis="My own NVDA thesis"
+    )
 
     written = await seed.enrich_demo_theses(db)
 
@@ -126,13 +140,9 @@ async def test_second_run_changes_nothing(db: AsyncSession, demo_mode):
     await _old_seed(db, await _equities(db))
 
     first = await seed.enrich_demo_theses(db)
-    before = {
-        k: (v.thesis, v.entry_zones) for k, v in (await _items(db)).items()
-    }
+    before = {k: (v.thesis, v.entry_zones) for k, v in (await _items(db)).items()}
     second = await seed.enrich_demo_theses(db)
-    after = {
-        k: (v.thesis, v.entry_zones) for k, v in (await _items(db)).items()
-    }
+    after = {k: (v.thesis, v.entry_zones) for k, v in (await _items(db)).items()}
 
     assert first > 0
     assert second == 0
@@ -150,7 +160,9 @@ async def test_does_nothing_outside_demo_mode(db: AsyncSession, not_demo_mode):
         assert item.entry_zones is None
 
 
-async def test_user_owned_list_with_a_demo_name_is_left_alone(db: AsyncSession, demo_mode):
+async def test_user_owned_list_with_a_demo_name_is_left_alone(
+    db: AsyncSession, demo_mode
+):
     equities = await _equities(db)
     owner = await create_test_user(db, email="seed-owner@example.com")
     mine = await create_test_watchlist(db, name="Tech Giants", user_id=owner.id)
@@ -187,6 +199,7 @@ async def test_main_runs_the_enrichment_after_the_watchlist_seed(monkeypatch):
         async def _fn(db, *args):
             assert db is session
             return await record(name)
+
         return _fn
 
     monkeypatch.setattr(seed, "AsyncSessionLocal", fake_session)

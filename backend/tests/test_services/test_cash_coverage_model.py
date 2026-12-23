@@ -111,9 +111,13 @@ async def _cash(db, user, account, *, days_ago, amount="1000"):
 
 async def _trade(db, equity, user, *, days_ago, account_id):
     return await create_test_trade(
-        db, equity, user,
-        quantity=Decimal("10"), price=Decimal("100"),
-        executed_at=_ago(days_ago), account_id=account_id,
+        db,
+        equity,
+        user,
+        quantity=Decimal("10"),
+        price=Decimal("100"),
+        executed_at=_ago(days_ago),
+        account_id=account_id,
     )
 
 
@@ -231,7 +235,9 @@ class TestProvenanceIsRecheckedAgainstLiveActivity:
 
         await CashBackfillService(db).backfill(test_user.id, acct.id)
         service = CashLedgerService(db)
-        assert (await service.coverage(test_user.id, [acct.id])).opening_balance_is_known
+        assert (
+            await service.coverage(test_user.id, [acct.id])
+        ).opening_balance_is_known
 
         # A year-old fill is entered afterwards. The backfill is not re-run -
         # nothing prompts the user to. The stored window did not change; what
@@ -266,7 +272,9 @@ class TestProvenanceIsRecheckedAgainstLiveActivity:
 
         await db.delete(old)
         await db.commit()
-        assert (await service.coverage(test_user.id, [acct.id])).opening_balance_is_known
+        assert (
+            await service.coverage(test_user.id, [acct.id])
+        ).opening_balance_is_known
 
 
 class TestGapStateIsCombinedAcrossRuns:
@@ -283,7 +291,9 @@ class TestGapStateIsCombinedAcrossRuns:
         await _link(db, test_user, acct.id, "HASH_GAP")
         # Older run: clamped to the 60-day horizon.
         await _run(
-            db, test_user, "HASH_GAP",
+            db,
+            test_user,
+            "HASH_GAP",
             window_start=_ago(59),
             notes="HISTORY GAP: requested window start predates ...",
             created_days_ago=30,
@@ -312,7 +322,9 @@ class TestGapStateIsCombinedAcrossRuns:
         acct = await create_test_account(db, test_user, name="Roth")
         await _link(db, test_user, acct.id, "HASH_CLOSE")
         await _run(
-            db, test_user, "HASH_CLOSE",
+            db,
+            test_user,
+            "HASH_CLOSE",
             window_start=_ago(59),
             notes="HISTORY GAP: requested window start predates ...",
             created_days_ago=30,
@@ -320,7 +332,9 @@ class TestGapStateIsCombinedAcrossRuns:
         run2 = await _run(
             db, test_user, "HASH_CLOSE", window_start=_ago(500), created_days_ago=0
         )
-        await _txn(db, test_user, run2, "HASH_CLOSE", external_id="cov:g2", days_ago=400)
+        await _txn(
+            db, test_user, run2, "HASH_CLOSE", external_id="cov:g2", days_ago=400
+        )
         await db.commit()
 
         result = await CashBackfillService(db).backfill(test_user.id, acct.id)
@@ -341,7 +355,9 @@ class TestEmptyLedgerNeverOverridesProvenance:
         acct = await create_test_account(db, test_user, name="Roth")
         await _link(db, test_user, acct.id, "HASH_EMPTY")
         await _run(
-            db, test_user, "HASH_EMPTY",
+            db,
+            test_user,
+            "HASH_EMPTY",
             window_start=_ago(59),
             notes="HISTORY GAP: requested window start predates ...",
         )
@@ -360,7 +376,9 @@ class TestEmptyLedgerNeverOverridesProvenance:
         acct = await create_test_account(db, test_user, name="Roth")
         await _link(db, test_user, acct.id, "HASH_EMPTY2")
         await _run(
-            db, test_user, "HASH_EMPTY2",
+            db,
+            test_user,
+            "HASH_EMPTY2",
             window_start=_ago(59),
             notes="HISTORY GAP: requested window start predates ...",
         )
@@ -400,7 +418,9 @@ class TestManualHistoryCanStillCloseAGap:
         acct = await create_test_account(db, test_user, name="Roth")
         await _link(db, test_user, acct.id, "HASH_HAND")
         await _run(
-            db, test_user, "HASH_HAND",
+            db,
+            test_user,
+            "HASH_HAND",
             window_start=_ago(59),
             notes="HISTORY GAP: requested window start predates ...",
         )
@@ -417,7 +437,9 @@ class TestManualHistoryCanStillCloseAGap:
         await _cash(db, test_user, acct, days_ago=500, amount="25000")
         await db.commit()
 
-        assert (await service.coverage(test_user.id, [acct.id])).opening_balance_is_known
+        assert (
+            await service.coverage(test_user.id, [acct.id])
+        ).opening_balance_is_known
 
     async def test_cash_inside_the_window_is_not_an_assertion(
         self, db: AsyncSession, test_user
@@ -428,7 +450,9 @@ class TestManualHistoryCanStillCloseAGap:
         acct = await create_test_account(db, test_user, name="Roth")
         await _link(db, test_user, acct.id, "HASH_INSIDE")
         await _run(
-            db, test_user, "HASH_INSIDE",
+            db,
+            test_user,
+            "HASH_INSIDE",
             window_start=_ago(59),
             notes="HISTORY GAP: requested window start predates ...",
         )

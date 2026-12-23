@@ -67,7 +67,11 @@ def _read(directory: Path, filename: str, expected: str, parse) -> ContractDoc:
         # undecodable file must take the same 503 path. Log the cause (type and
         # message only, never the directory contents).
         logger.error(
-            "Contract doc %s unreadable: %s: %s", filename, type(exc).__name__, exc, exc_info=True
+            "Contract doc %s unreadable: %s: %s",
+            filename,
+            type(exc).__name__,
+            exc,
+            exc_info=True,
         )
         raise ContractDocsUnavailable(
             f"Contract doc {filename} is not available on this deployment"
@@ -84,8 +88,13 @@ def load_contract_docs() -> tuple[ContractDoc, ContractDoc]:
     """Return (handoff-schema, advisor-actions); raise if either is unreadable."""
     directory = contract_docs_dir()
     return (
-        _read(directory, HANDOFF_SCHEMA_DOC, SCHEMA_VERSION, parse_handoff_schema_stamp),
         _read(
-            directory, ADVISOR_ACTIONS_DOC, ADVISOR_ACTIONS_VERSION, parse_advisor_actions_stamp
+            directory, HANDOFF_SCHEMA_DOC, SCHEMA_VERSION, parse_handoff_schema_stamp
+        ),
+        _read(
+            directory,
+            ADVISOR_ACTIONS_DOC,
+            ADVISOR_ACTIONS_VERSION,
+            parse_advisor_actions_stamp,
         ),
     )

@@ -71,15 +71,11 @@ async def build_trade_readiness(
         return []
 
     involved_symbols = {
-        a.equity.symbol
-        for _, alerts, _ in actionable
-        for a in alerts
-        if a.equity
+        a.equity.symbol for _, alerts, _ in actionable for a in alerts if a.equity
     }
 
     positions_by_symbol = {
-        p.equity.symbol: p
-        for p in await TradeService(db).get_open_positions(user_id)
+        p.equity.symbol: p for p in await TradeService(db).get_open_positions(user_id)
     }
     held_symbols = set(positions_by_symbol)
 
@@ -126,9 +122,7 @@ async def build_trade_readiness(
         ]
 
         distances = [
-            d
-            for a in alerts
-            if a.is_active and (d := _alert_distance(a)) is not None
+            d for a in alerts if a.is_active and (d := _alert_distance(a)) is not None
         ]
         distance: Decimal | None = min(distances, key=abs) if distances else None
 

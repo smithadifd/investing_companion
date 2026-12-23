@@ -1,6 +1,5 @@
 """Ratio endpoints."""
 
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -45,7 +44,9 @@ async def list_ratios(
     return DataResponse(data=data)
 
 
-@router.post("", response_model=DataResponse[RatioResponse], status_code=status.HTTP_201_CREATED)
+@router.post(
+    "", response_model=DataResponse[RatioResponse], status_code=status.HTTP_201_CREATED
+)
 async def create_ratio(
     data: RatioCreate,
     current_user: User = Depends(get_current_user),

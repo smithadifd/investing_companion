@@ -44,7 +44,9 @@ def test_detailed_with_invalid_token_is_401():
 
 
 def test_detailed_with_valid_token_passes(monkeypatch):
-    monkeypatch.setattr(app_settings, "SECRET_KEY", "unit-test-secret-key-32-chars-minimum!!")
+    monkeypatch.setattr(
+        app_settings, "SECRET_KEY", "unit-test-secret-key-32-chars-minimum!!"
+    )
     token = _valid_token()
     assert (
         require_auth_for_detailed_health(detailed=True, credentials=_creds(token))

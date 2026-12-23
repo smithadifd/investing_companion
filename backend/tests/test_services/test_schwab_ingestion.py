@@ -567,7 +567,9 @@ class TestPullPositions:
         patch_provider(
             _FakeProvider(
                 positions=[
-                    _position_fixture(longQuantity=0.0, shortQuantity=5.0, symbol="SHRT")
+                    _position_fixture(
+                        longQuantity=0.0, shortQuantity=5.0, symbol="SHRT"
+                    )
                 ]
             )
         )
@@ -659,10 +661,14 @@ class TestSessionOwnership:
         # ...and never committed to the database.
         async with factory() as read_db:
             committed = (
-                await read_db.execute(
-                    select(Account).where(Account.name == "stray-unrelated-account")
+                (
+                    await read_db.execute(
+                        select(Account).where(Account.name == "stray-unrelated-account")
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
         assert committed == []
 
         # The failed-run bookkeeping still happened, on the service's own
@@ -812,14 +818,18 @@ class TestPullTransactions:
             end_date=now - timedelta(days=10),
         )
         patch_provider(
-            _FakeProvider(transaction_pages=[[_transaction_fixture(netAmount=-1502.30)]])
+            _FakeProvider(
+                transaction_pages=[[_transaction_fixture(netAmount=-1502.30)]]
+            )
         )
         await pull_transactions(
             user_id, ACCOUNT_HASH, session_factory=factory, **window
         )
 
         patch_provider(
-            _FakeProvider(transaction_pages=[[_transaction_fixture(netAmount=-1400.00)]])
+            _FakeProvider(
+                transaction_pages=[[_transaction_fixture(netAmount=-1400.00)]]
+            )
         )
         await pull_transactions(
             user_id, ACCOUNT_HASH, session_factory=factory, **window
@@ -840,8 +850,10 @@ class TestPullTransactions:
 
         assert len(fake.transaction_calls) == 1
         _, called_start, called_end = fake.transaction_calls[0]
-        assert (before - timedelta(days=30)) <= called_start <= (
-            after - timedelta(days=30)
+        assert (
+            (before - timedelta(days=30))
+            <= called_start
+            <= (after - timedelta(days=30))
         )
 
     async def test_default_window_starts_at_cursor_when_transactions_exist(
@@ -913,8 +925,10 @@ class TestPullTransactions:
         # ...with the effective start clamped to the horizon, not the cursor.
         assert len(fake.transaction_calls) == 1
         _, called_start, _ = fake.transaction_calls[0]
-        assert (before - timedelta(days=_CLAMP_DAYS)) <= called_start <= (
-            after - timedelta(days=_CLAMP_DAYS)
+        assert (
+            (before - timedelta(days=_CLAMP_DAYS))
+            <= called_start
+            <= (after - timedelta(days=_CLAMP_DAYS))
         )
         assert run.window_start == called_start
         # ...and the unrecoverable gap is recorded loudly, not silently.
@@ -940,8 +954,10 @@ class TestPullTransactions:
 
         assert run.status == ImportStatus.COMPLETE
         _, called_start, _ = fake.transaction_calls[0]
-        assert (before - timedelta(days=_CLAMP_DAYS)) <= called_start <= (
-            after - timedelta(days=_CLAMP_DAYS)
+        assert (
+            (before - timedelta(days=_CLAMP_DAYS))
+            <= called_start
+            <= (after - timedelta(days=_CLAMP_DAYS))
         )
         assert run.notes is not None
         assert "HISTORY GAP" in run.notes

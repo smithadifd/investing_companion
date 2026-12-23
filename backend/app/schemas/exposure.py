@@ -19,4 +19,6 @@ class CatalystCluster(BaseModel):
         None, description="Summed current value of the held symbols (null if unpriced)"
     )
     percent_of_portfolio: Decimal | None = None
-    position_count: int = Field(..., description="Number of held positions in the cluster")
+    position_count: int = Field(
+        ..., description="Number of held positions in the cluster"
+    )

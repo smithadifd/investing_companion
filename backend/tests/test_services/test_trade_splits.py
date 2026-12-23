@@ -36,7 +36,9 @@ def _at(days_ago: int) -> datetime:
     return datetime.now(timezone.utc) - timedelta(days=days_ago)
 
 
-async def _trade(db, equity, user, ttype, qty, price, days_ago, account_id=None, fees="0"):
+async def _trade(
+    db, equity, user, ttype, qty, price, days_ago, account_id=None, fees="0"
+):
     return await create_test_trade(
         db,
         equity,
@@ -173,7 +175,9 @@ class TestSplitThroughTheMutatingWalk:
         service = TradeService(db)
         equity = await create_test_equity(db, symbol="FEES4")
         acct = await create_test_account(db, test_user, name="Roth")
-        await _trade(db, equity, test_user, TradeType.BUY, 100, 400, 30, acct.id, fees="40")
+        await _trade(
+            db, equity, test_user, TradeType.BUY, 100, 400, 30, acct.id, fees="40"
+        )
         await _trade(db, equity, test_user, TradeType.SPLIT, 4, 0, 20, None)
         await _trade(db, equity, test_user, TradeType.SELL, 400, 110, 10, acct.id)
         await db.commit()
@@ -191,7 +195,9 @@ class TestSplitThroughTheMutatingWalk:
         service = TradeService(db)
         equity = await create_test_equity(db, symbol="MULTI")
         roth = await create_test_account(db, test_user, name="Roth")
-        taxable = await create_test_account(db, test_user, name="Taxable", display_order=1)
+        taxable = await create_test_account(
+            db, test_user, name="Taxable", display_order=1
+        )
         await _trade(db, equity, test_user, TradeType.BUY, 100, 400, 30, roth.id)
         await _trade(db, equity, test_user, TradeType.BUY, 50, 400, 30, taxable.id)
         await _trade(db, equity, test_user, TradeType.SPLIT, 4, 0, 20, None)
@@ -221,9 +227,7 @@ class TestSplitThroughTheMutatingWalk:
         assert len(pairs) == 1
         assert pairs[0].realized_pnl == Decimal("4000")
 
-    async def test_a_split_writes_no_pair_of_its_own(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_a_split_writes_no_pair_of_its_own(self, db: AsyncSession, test_user):
         """A split realizes nothing."""
         service = TradeService(db)
         equity = await create_test_equity(db, symbol="NOPAIR")
@@ -248,7 +252,9 @@ class TestSplitThroughTheMutatingWalk:
         equity = await create_test_equity(db, symbol="INERT")
         acct = await create_test_account(db, test_user, name="Roth")
         await _trade(db, equity, test_user, TradeType.BUY, 100, 50, 30, acct.id)
-        await _trade(db, equity, test_user, TradeType.DIVIDEND, 100, "1.20", 20, acct.id)
+        await _trade(
+            db, equity, test_user, TradeType.DIVIDEND, 100, "1.20", 20, acct.id
+        )
         await _trade(db, equity, test_user, TradeType.DEPOSIT, 500, 1, 19, acct.id)
         await _trade(db, equity, test_user, TradeType.WITHDRAWAL, 200, 1, 18, acct.id)
         await _trade(db, equity, test_user, TradeType.SELL, 100, 60, 10, acct.id)
@@ -261,9 +267,7 @@ class TestSplitThroughTheMutatingWalk:
 
 
 class TestSplitThroughTheReadOnlyWalk:
-    async def test_open_lots_and_basis_after_a_split(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_open_lots_and_basis_after_a_split(self, db: AsyncSession, test_user):
         """A split-unaware basis reports false drift against the broker's own
         post-split average - this is the Schwab reconciliation guard."""
         service = TradeService(db)
@@ -367,7 +371,9 @@ class TestSplitThroughThePositionFold:
         service = TradeService(db)
         equity = await create_test_equity(db, symbol="AGGS")
         roth = await create_test_account(db, test_user, name="Roth")
-        taxable = await create_test_account(db, test_user, name="Taxable", display_order=1)
+        taxable = await create_test_account(
+            db, test_user, name="Taxable", display_order=1
+        )
         await _trade(db, equity, test_user, TradeType.BUY, 100, 400, 30, roth.id)
         await _trade(db, equity, test_user, TradeType.BUY, 50, 400, 30, taxable.id)
         await _trade(db, equity, test_user, TradeType.SPLIT, 4, 0, 20, None)

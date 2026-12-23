@@ -182,6 +182,8 @@ class CashTransaction(Base, TimestampMixin):
             f"<CashTransaction(id={self.id}, {self.kind.value} "
             f"{self.amount} account={self.account_id})>"
         )
+
+
 class CashLedgerCoverage(Base, TimestampMixin):
     """What the cash ledger for one account is actually KNOWN to cover.
 

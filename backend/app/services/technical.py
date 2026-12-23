@@ -40,7 +40,7 @@ class TechnicalIndicators:
                 result.append(None)
             elif i == period - 1:
                 # First EMA is SMA
-                sma = sum(closes[: period]) / period
+                sma = sum(closes[:period]) / period
                 result.append(sma)
             else:
                 prev_ema = result[-1]
@@ -175,9 +175,7 @@ class TechnicalAnalysisService:
     def __init__(self):
         self.indicators = TechnicalIndicators()
 
-    def calculate_all(
-        self, history: list[OHLCVData]
-    ) -> dict:
+    def calculate_all(self, history: list[OHLCVData]) -> dict:
         """Calculate all technical indicators for the given history."""
         if not history:
             return {}
@@ -196,7 +194,9 @@ class TechnicalAnalysisService:
         bb_data = self.indicators.bollinger_bands(closes)
 
         return {
-            "timestamps": [t.isoformat() if hasattr(t, 'isoformat') else str(t) for t in timestamps],
+            "timestamps": [
+                t.isoformat() if hasattr(t, "isoformat") else str(t) for t in timestamps
+            ],
             "closes": closes,
             "sma_20": sma_20,
             "sma_50": sma_50,
@@ -238,8 +238,12 @@ class TechnicalAnalysisService:
             "above_sma_50": current_price > sma_50[-1] if sma_50[-1] else None,
             "above_sma_200": current_price > sma_200[-1] if sma_200[-1] else None,
             "rsi_signal": (
-                "overbought" if rsi[-1] and rsi[-1] > 70 else
-                "oversold" if rsi[-1] and rsi[-1] < 30 else
-                "neutral"
-            ) if rsi[-1] else None,
+                "overbought"
+                if rsi[-1] and rsi[-1] > 70
+                else "oversold"
+                if rsi[-1] and rsi[-1] < 30
+                else "neutral"
+            )
+            if rsi[-1]
+            else None,
         }

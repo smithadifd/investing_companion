@@ -276,9 +276,7 @@ class TestSchwabCallback:
             headers={"host": "example.com"},
         )
         assert response.status_code == 302
-        assert captured["url"].startswith(
-            "https://example.com/api/v1/schwab/callback"
-        )
+        assert captured["url"].startswith("https://example.com/api/v1/schwab/callback")
         assert "code=abc" in captured["url"] and "state=good" in captured["url"]
 
     async def test_blocked_in_demo_mode(self, client, schwab_configured, monkeypatch):

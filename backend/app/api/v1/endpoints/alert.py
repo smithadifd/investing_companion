@@ -1,6 +1,5 @@
 """Alert endpoints."""
 
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,7 +17,10 @@ from app.schemas.alert import (
 )
 from app.schemas.common import DataResponse
 from app.services.alert import AlertService
-from app.services.notifications.discord import discord_service, get_discord_service_configured
+from app.services.notifications.discord import (
+    discord_service,
+    get_discord_service_configured,
+)
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
@@ -54,7 +56,9 @@ async def list_alerts(
     return DataResponse(data=data)
 
 
-@router.post("", response_model=DataResponse[AlertResponse], status_code=status.HTTP_201_CREATED)
+@router.post(
+    "", response_model=DataResponse[AlertResponse], status_code=status.HTTP_201_CREATED
+)
 async def create_alert(
     data: AlertCreate,
     _demo_guard: None = Depends(require_not_demo),
@@ -213,7 +217,9 @@ async def toggle_alert(
     return DataResponse(data=alert)
 
 
-@router.get("/{alert_id}/history", response_model=DataResponse[list[AlertHistoryResponse]])
+@router.get(
+    "/{alert_id}/history", response_model=DataResponse[list[AlertHistoryResponse]]
+)
 async def get_alert_history(
     alert_id: int,
     limit: int = 50,
@@ -253,9 +259,7 @@ async def check_alert(
     from app.db.models.alert import Alert
     from sqlalchemy import select
 
-    stmt = select(Alert).where(
-        Alert.id == alert_id, Alert.user_id == service.user_id
-    )
+    stmt = select(Alert).where(Alert.id == alert_id, Alert.user_id == service.user_id)
     result = await service.db.execute(stmt)
     alert = result.scalar_one_or_none()
 
@@ -296,6 +300,7 @@ async def check_alert(
 
 
 # Discord notification endpoints
+
 
 @router.post("/notifications/test", response_model=DataResponse[dict])
 async def test_discord_notification(

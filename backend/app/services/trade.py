@@ -384,7 +384,8 @@ class TradeService:
         if trade.is_synthetic:
             protected = ("trade_type", "quantity", "price", "executed_at")
             attempted = [
-                f for f in protected
+                f
+                for f in protected
                 if f in data.model_fields_set and getattr(data, f) is not None
             ]
             if attempted:
@@ -398,8 +399,10 @@ class TradeService:
         # Validate the account before mutating anything (explicit null
         # unassigns; a given id must belong to this user).
         reassign_account = "account_id" in data.model_fields_set
-        if reassign_account and data.account_id is not None and not await self._account_owned(
-            user_id, data.account_id
+        if (
+            reassign_account
+            and data.account_id is not None
+            and not await self._account_owned(user_id, data.account_id)
         ):
             raise ValueError(f"Unknown account id: {data.account_id}")
 
@@ -491,9 +494,7 @@ class TradeService:
 
         return True
 
-    async def detach_trade(
-        self, trade_id: int, user_id: UUID
-    ) -> TradeResponse | None:
+    async def detach_trade(self, trade_id: int, user_id: UUID) -> TradeResponse | None:
         """Detach a synthetic (adoption) trade into an ordinary manual trade.
 
         Clears ``is_synthetic`` and ``source_import_run_id`` (§2's explicit
@@ -524,7 +525,9 @@ class TradeService:
 
         return self._trade_to_response(trade)
 
-    async def get_position(self, user_id: UUID, equity_id: int) -> PositionSummary | None:
+    async def get_position(
+        self, user_id: UUID, equity_id: int
+    ) -> PositionSummary | None:
         """Get current position for a single equity."""
         positions = await self._calculate_positions(user_id, equity_id=equity_id)
         return positions[0] if positions else None
@@ -550,8 +553,12 @@ class TradeService:
 
         # Sum up totals
         total_invested = sum(p.total_cost for p in positions)
-        current_value = sum(p.current_value for p in positions if p.current_value is not None)
-        total_unrealized = sum(p.unrealized_pnl for p in positions if p.unrealized_pnl is not None)
+        current_value = sum(
+            p.current_value for p in positions if p.current_value is not None
+        )
+        total_unrealized = sum(
+            p.unrealized_pnl for p in positions if p.unrealized_pnl is not None
+        )
         total_realized = sum(p.realized_pnl for p in positions)
         day_changes = [p.day_change for p in positions if p.day_change is not None]
         open_positions = [p for p in positions if p.quantity != 0]
@@ -624,7 +631,9 @@ class TradeService:
         metrics = self._calculate_metrics(pairs)
 
         # Group by sector
-        by_sector = self._group_by_category(pairs, lambda p: p.equity.sector or "Unknown")
+        by_sector = self._group_by_category(
+            pairs, lambda p: p.equity.sector or "Unknown"
+        )
 
         # Group by equity
         by_equity = self._group_by_category(pairs, lambda p: p.equity.symbol)
@@ -673,7 +682,9 @@ class TradeService:
             for p in pairs
         ]
 
-    def calculate_position_size(self, request: PositionSizeRequest) -> PositionSizeResponse:
+    def calculate_position_size(
+        self, request: PositionSizeRequest
+    ) -> PositionSizeResponse:
         """Calculate recommended position size based on risk parameters."""
         risk_amount = request.account_size * (request.risk_percent / Decimal("100"))
         risk_per_share = abs(request.entry_price - request.stop_loss)
@@ -790,16 +801,25 @@ class TradeService:
         # Each entry: (trade_id, remaining_quantity, price, executed_at,
         # open_fee_per_share) - the per-share opening fee rides along so a close
         # can net its matched share of it out of realized P&L.
-        long_queues: dict[int | None, list[tuple[int, Decimal, Decimal, datetime, Decimal]]] = {}
-        short_queues: dict[int | None, list[tuple[int, Decimal, Decimal, datetime, Decimal]]] = {}
+        long_queues: dict[
+            int | None, list[tuple[int, Decimal, Decimal, datetime, Decimal]]
+        ] = {}
+        short_queues: dict[
+            int | None, list[tuple[int, Decimal, Decimal, datetime, Decimal]]
+        ] = {}
 
         for trade in trades:
             acct = trade.account_id
             if trade.trade_type == TradeType.BUY:
                 # Opening long position
                 long_queues.setdefault(acct, []).append(
-                    (trade.id, trade.quantity, trade.price, trade.executed_at,
-                     _fee_per_share(trade))
+                    (
+                        trade.id,
+                        trade.quantity,
+                        trade.price,
+                        trade.executed_at,
+                        _fee_per_share(trade),
+                    )
                 )
             elif trade.trade_type == TradeType.SELL:
                 # Closing long position (FIFO within the account)
@@ -837,7 +857,10 @@ class TradeService:
                         queue.pop(0)
                     else:
                         queue[0] = (
-                            open_id, open_qty - matched, open_price, open_date,
+                            open_id,
+                            open_qty - matched,
+                            open_price,
+                            open_date,
                             open_fee_ps,
                         )
 
@@ -861,8 +884,13 @@ class TradeService:
             elif trade.trade_type == TradeType.SHORT:
                 # Opening short position
                 short_queues.setdefault(acct, []).append(
-                    (trade.id, trade.quantity, trade.price, trade.executed_at,
-                     _fee_per_share(trade))
+                    (
+                        trade.id,
+                        trade.quantity,
+                        trade.price,
+                        trade.executed_at,
+                        _fee_per_share(trade),
+                    )
                 )
             elif trade.trade_type == TradeType.COVER:
                 # Closing short position (FIFO within the account)
@@ -898,7 +926,10 @@ class TradeService:
                         queue.pop(0)
                     else:
                         queue[0] = (
-                            open_id, open_qty - matched, open_price, open_date,
+                            open_id,
+                            open_qty - matched,
+                            open_price,
+                            open_date,
                             open_fee_ps,
                         )
 
@@ -945,9 +976,7 @@ class TradeService:
         conditions.append(or_(account_scope, Trade.trade_type == TradeType.SPLIT))
 
         stmt = (
-            select(Trade)
-            .where(and_(*conditions))
-            .order_by(Trade.executed_at, Trade.id)
+            select(Trade).where(and_(*conditions)).order_by(Trade.executed_at, Trade.id)
         )
         result = await self.db.execute(stmt)
         trades = result.scalars().all()
@@ -959,8 +988,13 @@ class TradeService:
         for trade in trades:
             if trade.trade_type == TradeType.BUY:
                 long_queue.append(
-                    (trade.id, trade.quantity, trade.price, trade.executed_at,
-                     _fee_per_share(trade))
+                    (
+                        trade.id,
+                        trade.quantity,
+                        trade.price,
+                        trade.executed_at,
+                        _fee_per_share(trade),
+                    )
                 )
             elif trade.trade_type == TradeType.SPLIT:
                 # The clone of the mutating walk's split branch, through the
@@ -971,13 +1005,17 @@ class TradeService:
                 short_queue = split_adjusted_lots(short_queue, trade.quantity)
             elif trade.trade_type == TradeType.SHORT:
                 short_queue.append(
-                    (trade.id, trade.quantity, trade.price, trade.executed_at,
-                     _fee_per_share(trade))
+                    (
+                        trade.id,
+                        trade.quantity,
+                        trade.price,
+                        trade.executed_at,
+                        _fee_per_share(trade),
+                    )
                 )
             elif trade.trade_type in (TradeType.SELL, TradeType.COVER):
                 queue = (
-                    long_queue if trade.trade_type == TradeType.SELL
-                    else short_queue
+                    long_queue if trade.trade_type == TradeType.SELL else short_queue
                 )
                 remaining = trade.quantity
                 while remaining > 0 and queue:
@@ -988,7 +1026,10 @@ class TradeService:
                         queue.pop(0)
                     else:
                         queue[0] = (
-                            open_id, open_qty - matched, open_price, open_date,
+                            open_id,
+                            open_qty - matched,
+                            open_price,
+                            open_date,
                             open_fee,
                         )
                 if remaining > 0:
@@ -1084,7 +1125,9 @@ class TradeService:
             net_quantity, total_cost = _fold_position(rows)
 
             # Calculate average cost basis
-            avg_cost = abs(total_cost / net_quantity) if net_quantity != 0 else Decimal("0")
+            avg_cost = (
+                abs(total_cost / net_quantity) if net_quantity != 0 else Decimal("0")
+            )
 
             # Get realized P&L (scoped to the account when per-account)
             pnl_conditions = [
@@ -1118,7 +1161,9 @@ class TradeService:
                     current_value = net_quantity * current_price
                     unrealized_pnl = current_value - (net_quantity * avg_cost)
                     if total_cost != 0:
-                        unrealized_pnl_percent = (unrealized_pnl / abs(total_cost)) * 100
+                        unrealized_pnl_percent = (
+                            unrealized_pnl / abs(total_cost)
+                        ) * 100
                     quote_stale = quote.stale
                     # Providers send a change of 0 when they have no previous
                     # close to measure from: that is unknown, not flat.
@@ -1135,7 +1180,9 @@ class TradeService:
                     equity_id=eq_id,
                     equity=TradeEquity.model_validate(equity),
                     account_id=account_id,
-                    account=AccountRef.model_validate(account_obj) if account_obj else None,
+                    account=AccountRef.model_validate(account_obj)
+                    if account_obj
+                    else None,
                     quantity=net_quantity,
                     avg_cost_basis=avg_cost,
                     total_cost=abs(total_cost),
@@ -1244,7 +1291,11 @@ class TradeService:
         for category, category_pairs in groups.items():
             wins = [p for p in category_pairs if p.realized_pnl > 0]
             total_pnl = sum(p.realized_pnl for p in category_pairs)
-            win_rate = Decimal(len(wins)) / Decimal(len(category_pairs)) if category_pairs else Decimal("0")
+            win_rate = (
+                Decimal(len(wins)) / Decimal(len(category_pairs))
+                if category_pairs
+                else Decimal("0")
+            )
 
             results.append(
                 PerformanceByCategory(

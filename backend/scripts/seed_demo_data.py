@@ -162,32 +162,64 @@ FOMC_DATES_2026 = [
 
 # CPI releases - typically second week of month at 8:30 AM ET
 CPI_DATES_2025 = [
-    date(2025, 1, 15), date(2025, 2, 12), date(2025, 3, 12),
-    date(2025, 4, 10), date(2025, 5, 13), date(2025, 6, 11),
-    date(2025, 7, 11), date(2025, 8, 13), date(2025, 9, 10),
-    date(2025, 10, 15), date(2025, 11, 13), date(2025, 12, 10),
+    date(2025, 1, 15),
+    date(2025, 2, 12),
+    date(2025, 3, 12),
+    date(2025, 4, 10),
+    date(2025, 5, 13),
+    date(2025, 6, 11),
+    date(2025, 7, 11),
+    date(2025, 8, 13),
+    date(2025, 9, 10),
+    date(2025, 10, 15),
+    date(2025, 11, 13),
+    date(2025, 12, 10),
 ]
 
 CPI_DATES_2026 = [
-    date(2026, 1, 14), date(2026, 2, 11), date(2026, 3, 11),
-    date(2026, 4, 14), date(2026, 5, 12), date(2026, 6, 10),
-    date(2026, 7, 14), date(2026, 8, 12), date(2026, 9, 15),
-    date(2026, 10, 13), date(2026, 11, 12), date(2026, 12, 9),
+    date(2026, 1, 14),
+    date(2026, 2, 11),
+    date(2026, 3, 11),
+    date(2026, 4, 14),
+    date(2026, 5, 12),
+    date(2026, 6, 10),
+    date(2026, 7, 14),
+    date(2026, 8, 12),
+    date(2026, 9, 15),
+    date(2026, 10, 13),
+    date(2026, 11, 12),
+    date(2026, 12, 9),
 ]
 
 # NFP/Jobs report - first Friday of month at 8:30 AM ET
 NFP_DATES_2025 = [
-    date(2025, 1, 10), date(2025, 2, 7), date(2025, 3, 7),
-    date(2025, 4, 4), date(2025, 5, 2), date(2025, 6, 6),
-    date(2025, 7, 3), date(2025, 8, 1), date(2025, 9, 5),
-    date(2025, 10, 3), date(2025, 11, 7), date(2025, 12, 5),
+    date(2025, 1, 10),
+    date(2025, 2, 7),
+    date(2025, 3, 7),
+    date(2025, 4, 4),
+    date(2025, 5, 2),
+    date(2025, 6, 6),
+    date(2025, 7, 3),
+    date(2025, 8, 1),
+    date(2025, 9, 5),
+    date(2025, 10, 3),
+    date(2025, 11, 7),
+    date(2025, 12, 5),
 ]
 
 NFP_DATES_2026 = [
-    date(2026, 1, 9), date(2026, 2, 6), date(2026, 3, 6),
-    date(2026, 4, 3), date(2026, 5, 8), date(2026, 6, 5),
-    date(2026, 7, 2), date(2026, 8, 7), date(2026, 9, 4),
-    date(2026, 10, 2), date(2026, 11, 6), date(2026, 12, 4),
+    date(2026, 1, 9),
+    date(2026, 2, 6),
+    date(2026, 3, 6),
+    date(2026, 4, 3),
+    date(2026, 5, 8),
+    date(2026, 6, 5),
+    date(2026, 7, 2),
+    date(2026, 8, 7),
+    date(2026, 9, 4),
+    date(2026, 10, 2),
+    date(2026, 11, 6),
+    date(2026, 12, 4),
 ]
 
 # GDP releases - quarterly
@@ -226,15 +258,14 @@ GDP_DATES_2026 = [
 # Seeding Functions
 # ============================================================================
 
+
 async def seed_ratios(db: AsyncSession) -> int:
     """Seed default ratios. Skips existing ratios (by name)."""
     count = 0
 
     for ratio_data in DEFAULT_RATIOS:
         # Check if ratio already exists
-        result = await db.execute(
-            select(Ratio).where(Ratio.name == ratio_data["name"])
-        )
+        result = await db.execute(select(Ratio).where(Ratio.name == ratio_data["name"]))
         if result.scalar_one_or_none():
             continue
 
@@ -255,9 +286,7 @@ async def seed_fomc_events(db: AsyncSession, year: int) -> int:
         recurrence_key = f"fomc_{event_date.year}_{event_date.month:02d}"
 
         result = await db.execute(
-            select(EconomicEvent).where(
-                EconomicEvent.recurrence_key == recurrence_key
-            )
+            select(EconomicEvent).where(EconomicEvent.recurrence_key == recurrence_key)
         )
         if result.scalar_one_or_none():
             continue
@@ -269,8 +298,8 @@ async def seed_fomc_events(db: AsyncSession, year: int) -> int:
             event_time=time(14, 0),  # 2:00 PM ET
             all_day=False,
             title="FOMC Rate Decision",
-            description=f"{label} meeting. Rate decision and statement at 2:00 PM ET." +
-                        (" Includes Summary of Economic Projections." if is_sep else ""),
+            description=f"{label} meeting. Rate decision and statement at 2:00 PM ET."
+            + (" Includes Summary of Economic Projections." if is_sep else ""),
             importance="high",
             source=EventSource.SEED.value,
             is_confirmed=True,
@@ -292,9 +321,7 @@ async def seed_cpi_events(db: AsyncSession, year: int) -> int:
         recurrence_key = f"cpi_{event_date.year}_{event_date.month:02d}"
 
         result = await db.execute(
-            select(EconomicEvent).where(
-                EconomicEvent.recurrence_key == recurrence_key
-            )
+            select(EconomicEvent).where(EconomicEvent.recurrence_key == recurrence_key)
         )
         if result.scalar_one_or_none():
             continue
@@ -327,9 +354,7 @@ async def seed_nfp_events(db: AsyncSession, year: int) -> int:
         recurrence_key = f"nfp_{event_date.year}_{event_date.month:02d}"
 
         result = await db.execute(
-            select(EconomicEvent).where(
-                EconomicEvent.recurrence_key == recurrence_key
-            )
+            select(EconomicEvent).where(EconomicEvent.recurrence_key == recurrence_key)
         )
         if result.scalar_one_or_none():
             continue
@@ -359,12 +384,12 @@ async def seed_gdp_events(db: AsyncSession, year: int) -> int:
     count = 0
 
     for event_date, label in dates:
-        recurrence_key = f"gdp_{event_date.year}_{event_date.month:02d}_{event_date.day:02d}"
+        recurrence_key = (
+            f"gdp_{event_date.year}_{event_date.month:02d}_{event_date.day:02d}"
+        )
 
         result = await db.execute(
-            select(EconomicEvent).where(
-                EconomicEvent.recurrence_key == recurrence_key
-            )
+            select(EconomicEvent).where(EconomicEvent.recurrence_key == recurrence_key)
         )
         if result.scalar_one_or_none():
             continue
@@ -420,21 +445,14 @@ def main():
     parser = argparse.ArgumentParser(
         description="Seed production data for Investing Companion"
     )
+    parser.add_argument("--all", action="store_true", help="Seed all data (default)")
+    parser.add_argument("--ratios", action="store_true", help="Seed ratios only")
+    parser.add_argument("--events", action="store_true", help="Seed macro events only")
     parser.add_argument(
-        "--all", action="store_true",
-        help="Seed all data (default)"
-    )
-    parser.add_argument(
-        "--ratios", action="store_true",
-        help="Seed ratios only"
-    )
-    parser.add_argument(
-        "--events", action="store_true",
-        help="Seed macro events only"
-    )
-    parser.add_argument(
-        "--year", type=int, choices=[2025, 2026],
-        help="Specific year for events (default: both 2025 and 2026)"
+        "--year",
+        type=int,
+        choices=[2025, 2026],
+        help="Specific year for events (default: both 2025 and 2026)",
     )
 
     args = parser.parse_args()

@@ -102,7 +102,9 @@ class AlphaVantageProvider(MarketDataProvider):
             raise ProviderError(f"Alpha Vantage returned HTTP {response.status_code}")
         payload = response.json()
         # A rate-limit / usage note is a soft failure worth failing over from.
-        if isinstance(payload, dict) and (payload.get("Note") or payload.get("Information")):
+        if isinstance(payload, dict) and (
+            payload.get("Note") or payload.get("Information")
+        ):
             raise ProviderError("Alpha Vantage rate limit / usage note")
         return payload
 

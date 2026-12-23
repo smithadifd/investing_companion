@@ -1,6 +1,5 @@
 """Equity service - business logic for equity operations."""
 
-
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -152,6 +151,7 @@ class EquityService:
     async def get_or_create_equity(self, symbol: str) -> Equity | None:
         """Get equity from DB or create from provider data."""
         import logging
+
         logger = logging.getLogger(__name__)
 
         try:
@@ -219,9 +219,13 @@ class EquityService:
             info = await self.yahoo.get_info(symbol)
             return EquityDetailResponse(
                 symbol=symbol.upper(),
-                name=info.get("longName") or info.get("shortName") or symbol if info else symbol,
+                name=info.get("longName") or info.get("shortName") or symbol
+                if info
+                else symbol,
                 exchange=info.get("exchange") if info else None,
-                asset_type=(info.get("quoteType") or "stock").lower() if info else "stock",
+                asset_type=(info.get("quoteType") or "stock").lower()
+                if info
+                else "stock",
                 sector=info.get("sector") if info else None,
                 industry=info.get("industry") if info else None,
                 country=info.get("country") or "US" if info else "US",
@@ -232,9 +236,12 @@ class EquityService:
 
         return None
 
-    async def get_peers(self, symbol: str, limit: int = 5) -> list[EquityDetailResponse]:
+    async def get_peers(
+        self, symbol: str, limit: int = 5
+    ) -> list[EquityDetailResponse]:
         """Get peer companies in the same sector for comparison."""
         import logging
+
         logger = logging.getLogger(__name__)
 
         # First get the target equity's sector
@@ -264,7 +271,9 @@ class EquityService:
 
             # If we don't have enough in DB, use external data
             if len(peer_equities) < limit:
-                return await self.get_sector_peers_external(symbol, equity.sector, limit)
+                return await self.get_sector_peers_external(
+                    symbol, equity.sector, limit
+                )
 
             # Get full details for each peer
             peers = []
@@ -283,28 +292,152 @@ class EquityService:
     ) -> list[EquityDetailResponse]:
         """Get peer companies using external data (common sector constituents)."""
         import logging
+
         logger = logging.getLogger(__name__)
 
         # Common sector stocks for peer discovery
         SECTOR_STOCKS = {
-            "Technology": ["AAPL", "MSFT", "NVDA", "GOOGL", "META", "AVGO", "ORCL", "CRM", "AMD", "INTC"],
-            "Healthcare": ["UNH", "JNJ", "LLY", "PFE", "ABBV", "MRK", "TMO", "ABT", "DHR", "BMY"],
-            "Financial Services": ["BRK-B", "JPM", "V", "MA", "BAC", "WFC", "GS", "MS", "AXP", "C"],
-            "Consumer Cyclical": ["AMZN", "TSLA", "HD", "MCD", "NKE", "SBUX", "TJX", "LOW", "BKNG", "CMG"],
-            "Communication Services": ["GOOGL", "META", "NFLX", "DIS", "CMCSA", "VZ", "T", "TMUS", "CHTR", "EA"],
-            "Industrials": ["UNP", "HON", "UPS", "BA", "CAT", "RTX", "DE", "LMT", "GE", "MMM"],
-            "Consumer Defensive": ["PG", "KO", "PEP", "WMT", "COST", "PM", "MO", "CL", "MDLZ", "KHC"],
-            "Energy": ["XOM", "CVX", "COP", "SLB", "EOG", "MPC", "PXD", "VLO", "PSX", "OXY"],
-            "Utilities": ["NEE", "DUK", "SO", "D", "SRE", "AEP", "EXC", "XEL", "ED", "WEC"],
-            "Real Estate": ["AMT", "PLD", "CCI", "EQIX", "PSA", "O", "SPG", "WELL", "DLR", "AVB"],
-            "Basic Materials": ["LIN", "APD", "SHW", "ECL", "FCX", "NEM", "NUE", "DOW", "DD", "PPG"],
+            "Technology": [
+                "AAPL",
+                "MSFT",
+                "NVDA",
+                "GOOGL",
+                "META",
+                "AVGO",
+                "ORCL",
+                "CRM",
+                "AMD",
+                "INTC",
+            ],
+            "Healthcare": [
+                "UNH",
+                "JNJ",
+                "LLY",
+                "PFE",
+                "ABBV",
+                "MRK",
+                "TMO",
+                "ABT",
+                "DHR",
+                "BMY",
+            ],
+            "Financial Services": [
+                "BRK-B",
+                "JPM",
+                "V",
+                "MA",
+                "BAC",
+                "WFC",
+                "GS",
+                "MS",
+                "AXP",
+                "C",
+            ],
+            "Consumer Cyclical": [
+                "AMZN",
+                "TSLA",
+                "HD",
+                "MCD",
+                "NKE",
+                "SBUX",
+                "TJX",
+                "LOW",
+                "BKNG",
+                "CMG",
+            ],
+            "Communication Services": [
+                "GOOGL",
+                "META",
+                "NFLX",
+                "DIS",
+                "CMCSA",
+                "VZ",
+                "T",
+                "TMUS",
+                "CHTR",
+                "EA",
+            ],
+            "Industrials": [
+                "UNP",
+                "HON",
+                "UPS",
+                "BA",
+                "CAT",
+                "RTX",
+                "DE",
+                "LMT",
+                "GE",
+                "MMM",
+            ],
+            "Consumer Defensive": [
+                "PG",
+                "KO",
+                "PEP",
+                "WMT",
+                "COST",
+                "PM",
+                "MO",
+                "CL",
+                "MDLZ",
+                "KHC",
+            ],
+            "Energy": [
+                "XOM",
+                "CVX",
+                "COP",
+                "SLB",
+                "EOG",
+                "MPC",
+                "PXD",
+                "VLO",
+                "PSX",
+                "OXY",
+            ],
+            "Utilities": [
+                "NEE",
+                "DUK",
+                "SO",
+                "D",
+                "SRE",
+                "AEP",
+                "EXC",
+                "XEL",
+                "ED",
+                "WEC",
+            ],
+            "Real Estate": [
+                "AMT",
+                "PLD",
+                "CCI",
+                "EQIX",
+                "PSA",
+                "O",
+                "SPG",
+                "WELL",
+                "DLR",
+                "AVB",
+            ],
+            "Basic Materials": [
+                "LIN",
+                "APD",
+                "SHW",
+                "ECL",
+                "FCX",
+                "NEM",
+                "NUE",
+                "DOW",
+                "DD",
+                "PPG",
+            ],
         }
 
         peers = []
         symbols_to_check = SECTOR_STOCKS.get(sector, [])
 
         # Filter out the current symbol and limit
-        symbols_to_check = [s for s in symbols_to_check if s.upper() != symbol.upper()][:limit]
+        symbols_to_check = [s for s in symbols_to_check if s.upper() != symbol.upper()][
+            :limit
+        ]
 
         for peer_symbol in symbols_to_check:
             try:

@@ -220,7 +220,9 @@ async def test_migration_and_models_build_the_same_schema(db: AsyncSession):
     before = await _snapshot(db)
     assert before["functions"] == before["triggers"] == before["indexes"] == []
     assert not [
-        row for row in before["columns"] if row[0] == "setting_changes" or row[1] == "revision"
+        row
+        for row in before["columns"]
+        if row[0] == "setting_changes" or row[1] == "revision"
     ]
 
     await db.run_sync(_run_migration, "upgrade")
@@ -275,7 +277,8 @@ async def test_upgrade_locks_first_and_records_the_baseline_before_the_triggers(
         "IN ACCESS EXCLUSIVE MODE"
     )
     baseline = [
-        n for n, sql in enumerate(statements)
+        n
+        for n, sql in enumerate(statements)
         if sql.startswith("INSERT INTO setting_changes")
     ]
     triggers = [

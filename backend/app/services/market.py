@@ -55,12 +55,60 @@ CURRENCIES_COMMODITIES = [
 
 # Popular stocks for gainers/losers (large caps with high volume)
 POPULAR_STOCKS = [
-    "AAPL", "MSFT", "GOOGL", "AMZN", "NVDA", "META", "TSLA", "BRK-B",
-    "UNH", "JNJ", "JPM", "V", "PG", "MA", "HD", "CVX", "MRK", "ABBV",
-    "PFE", "KO", "PEP", "COST", "AVGO", "TMO", "MCD", "WMT", "CSCO",
-    "ACN", "ABT", "DHR", "NKE", "ORCL", "VZ", "ADBE", "CRM", "CMCSA",
-    "INTC", "AMD", "NFLX", "PYPL", "T", "PM", "UNP", "NEE", "RTX",
-    "HON", "LOW", "UPS", "BA", "CAT", "GS", "BLK", "SPGI", "AXP",
+    "AAPL",
+    "MSFT",
+    "GOOGL",
+    "AMZN",
+    "NVDA",
+    "META",
+    "TSLA",
+    "BRK-B",
+    "UNH",
+    "JNJ",
+    "JPM",
+    "V",
+    "PG",
+    "MA",
+    "HD",
+    "CVX",
+    "MRK",
+    "ABBV",
+    "PFE",
+    "KO",
+    "PEP",
+    "COST",
+    "AVGO",
+    "TMO",
+    "MCD",
+    "WMT",
+    "CSCO",
+    "ACN",
+    "ABT",
+    "DHR",
+    "NKE",
+    "ORCL",
+    "VZ",
+    "ADBE",
+    "CRM",
+    "CMCSA",
+    "INTC",
+    "AMD",
+    "NFLX",
+    "PYPL",
+    "T",
+    "PM",
+    "UNP",
+    "NEE",
+    "RTX",
+    "HON",
+    "LOW",
+    "UPS",
+    "BA",
+    "CAT",
+    "GS",
+    "BLK",
+    "SPGI",
+    "AXP",
 ]
 
 
@@ -189,7 +237,9 @@ class MarketService:
 
     async def get_currencies_commodities(self) -> list[CurrencyCommodity]:
         """Fetch currencies and commodities data."""
-        tasks = [self._fetch_quote_data(symbol) for symbol, _, _ in CURRENCIES_COMMODITIES]
+        tasks = [
+            self._fetch_quote_data(symbol) for symbol, _, _ in CURRENCIES_COMMODITIES
+        ]
         results = await asyncio.gather(*tasks, return_exceptions=True)
 
         items = []
@@ -216,9 +266,12 @@ class MarketService:
         movers_task = self.get_movers()
         cc_task = self.get_currencies_commodities()
 
-        indices, sectors, (gainers, losers), currencies_commodities = await asyncio.gather(
-            indices_task, sectors_task, movers_task, cc_task
-        )
+        (
+            indices,
+            sectors,
+            (gainers, losers),
+            currencies_commodities,
+        ) = await asyncio.gather(indices_task, sectors_task, movers_task, cc_task)
 
         return MarketOverviewResponse(
             indices=indices,

@@ -64,7 +64,9 @@ class TestQuoteFromBars:
         assert quote.price == Decimal("104.0")
         assert quote.previous_close == Decimal("102.5")
         assert quote.change == Decimal("1.5")  # 104.0 - 102.5
-        assert quote.change_percent == pytest.approx(Decimal("1.463"), abs=Decimal("0.01"))
+        assert quote.change_percent == pytest.approx(
+            Decimal("1.463"), abs=Decimal("0.01")
+        )
         assert quote.source == "stooq"
 
     def test_timestamp_is_latest_bar_not_fetch_time(self):

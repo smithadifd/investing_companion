@@ -104,9 +104,7 @@ def test_allowlist_has_no_stale_entries():
 def test_event_refresh_routes_are_guarded():
     """Regression pin for the audit finding: both /events/refresh POSTs block demo."""
     guarded = {
-        f"{m} {p}"
-        for m, p, route in _mutating_routes()
-        if _has_demo_guard(route)
+        f"{m} {p}" for m, p, route in _mutating_routes() if _has_demo_guard(route)
     }
     assert "POST /api/v1/events/refresh/{symbol}" in guarded
     assert "POST /api/v1/events/refresh/watchlist" in guarded
@@ -197,10 +195,16 @@ async def _mint(db, user, scopes=(SCOPE_PACK_READ,), **kw) -> tuple[ApiToken, st
 async def _raw_token(db, user, scopes, **fields) -> str:
     """Insert a token row directly (bypasses create()'s scope validation)."""
     plaintext, prefix = generate_api_token()
-    db.add(ApiToken(
-        user_id=user.id, name="raw", token_prefix=prefix,
-        token_hash=hash_api_token(plaintext), scopes=list(scopes), **fields,
-    ))
+    db.add(
+        ApiToken(
+            user_id=user.id,
+            name="raw",
+            token_prefix=prefix,
+            token_hash=hash_api_token(plaintext),
+            scopes=list(scopes),
+            **fields,
+        )
+    )
     await db.flush()
     return plaintext
 
@@ -211,16 +215,23 @@ def _bearer(token: str) -> dict:
 
 def test_allowlist_grants_only_known_scopes():
     assert API_TOKEN_ROUTE_ALLOWLIST, "the allow-list must not be empty"
-    assert set(API_TOKEN_ROUTE_ALLOWLIST.values()) == {SCOPE_PACK_READ, SCOPE_ADVISOR_WRITE}
+    assert set(API_TOKEN_ROUTE_ALLOWLIST.values()) == {
+        SCOPE_PACK_READ,
+        SCOPE_ADVISOR_WRITE,
+    }
 
 
 def test_allowlisted_routes_exist():
     live = {(m, normalize_template(p)) for m, p in _iter_all_routes(app)}
     allowed = {(m, normalize_template(p)) for m, p in API_TOKEN_ROUTE_ALLOWLIST}
-    assert allowed <= live, f"allow-listed routes missing from the app: {allowed - live}"
+    assert allowed <= live, (
+        f"allow-listed routes missing from the app: {allowed - live}"
+    )
 
 
-async def test_api_token_sweep_every_route_denied_except_allowlist(client, db, test_user):
+async def test_api_token_sweep_every_route_denied_except_allowlist(
+    client, db, test_user
+):
     """Every registered route NOT in the allow-list answers 403 to a token.
     Each allow-listed route answers 403 (missing scope) to a token holding only
     the wrong scope; pack:read routes answer 200 to a pack:read token.
@@ -242,12 +253,15 @@ async def test_api_token_sweep_every_route_denied_except_allowlist(client, db, t
         needed = required_scope(method, concrete)
         # The sweep fills params with "1"; "1" is a valid {id} and {symbol}.
         right_token, wrong_token = (
-            (pack_token, write_token) if needed == SCOPE_PACK_READ else (write_token, pack_token)
+            (pack_token, write_token)
+            if needed == SCOPE_PACK_READ
+            else (write_token, pack_token)
         )
         if needed is None:
             resp = await client.request(method, concrete, headers=_bearer(pack_token))
             if resp.status_code != 403 or (
-                method != "HEAD" and resp.json().get("detail") != API_TOKEN_ROUTE_DENIED_DETAIL
+                method != "HEAD"
+                and resp.json().get("detail") != API_TOKEN_ROUTE_DENIED_DETAIL
             ):
                 wrong.append(f"{method} {path}: expected 403, got {resp.status_code}")
             continue
@@ -304,7 +318,9 @@ async def test_revoked_api_token_is_401(client, db, test_user):
 
 async def test_expired_api_token_is_401(client, db, test_user):
     token = await _raw_token(
-        db, test_user, [SCOPE_PACK_READ],
+        db,
+        test_user,
+        [SCOPE_PACK_READ],
         expires_at=datetime.now(timezone.utc) - timedelta(seconds=1),
     )
     resp = await client.get("/api/v1/export/context-pack", headers=_bearer(token))
@@ -313,7 +329,9 @@ async def test_expired_api_token_is_401(client, db, test_user):
 
 async def test_unexpired_api_token_with_expiry_is_accepted(client, db, test_user):
     token = await _raw_token(
-        db, test_user, [SCOPE_PACK_READ],
+        db,
+        test_user,
+        [SCOPE_PACK_READ],
         expires_at=datetime.now(timezone.utc) + timedelta(days=1),
     )
     resp = await client.get("/api/v1/export/context-pack", headers=_bearer(token))
@@ -323,8 +341,12 @@ async def test_unexpired_api_token_with_expiry_is_accepted(client, db, test_user
 async def test_unknown_and_tampered_api_tokens_are_401(client, db, test_user):
     _, token = await _mint(db, test_user)
     unknown, _ = generate_api_token()  # well-formed, never stored
-    tampered = token[:-2] + ("AA" if not token.endswith("AA") else "BB")  # right prefix, wrong secret
-    for case, bad in enumerate((unknown, tampered, "ict_", "ict_nothex00_x", "ict_0123abcd")):
+    tampered = token[:-2] + (
+        "AA" if not token.endswith("AA") else "BB"
+    )  # right prefix, wrong secret
+    for case, bad in enumerate(
+        (unknown, tampered, "ict_", "ict_nothex00_x", "ict_0123abcd")
+    ):
         resp = await client.get("/api/v1/export/context-pack", headers=_bearer(bad))
         assert resp.status_code == 401, f"bad-token case {case}"
 
@@ -334,11 +356,11 @@ def test_token_prefix_parser_rejects_malformed_tokens():
     assert parse_api_token_prefix(token) == prefix
     for bad in (
         "ict_",
-        "ict_0123abcd",           # no secret part
-        "ict_0123abcd_",          # empty secret
-        "ict_0123abc_secret",     # prefix too short
-        "ict_NOTHEX00_secret",    # prefix not lowercase hex
-        "eyJhbGciOi.jwt.shape",   # not an API token at all
+        "ict_0123abcd",  # no secret part
+        "ict_0123abcd_",  # empty secret
+        "ict_0123abc_secret",  # prefix too short
+        "ict_NOTHEX00_secret",  # prefix not lowercase hex
+        "eyJhbGciOi.jwt.shape",  # not an API token at all
     ):
         assert parse_api_token_prefix(bad) is None, bad
 
@@ -355,7 +377,9 @@ async def test_api_token_without_pack_read_is_403_on_allowlisted_routes(
 
 
 async def test_api_token_of_inactive_user_is_refused(client, db):
-    user = await create_test_user(db, email="inactive-token@example.com", is_active=False)
+    user = await create_test_user(
+        db, email="inactive-token@example.com", is_active=False
+    )
     _, token = await _mint(db, user)
     resp = await client.get("/api/v1/export/context-pack", headers=_bearer(token))
     assert resp.status_code == 403
@@ -400,7 +424,9 @@ async def test_cors_preflight_with_token_has_no_body_and_later_get_needs_scope(
     assert preflight.headers["access-control-allow-origin"] == "http://localhost:3000"
     assert preflight.text == "OK"  # CORS layer's plain reply, not the guard's JSON 403
 
-    follow_up = await client.get("/api/v1/export/context-pack", headers=_bearer(no_scope))
+    follow_up = await client.get(
+        "/api/v1/export/context-pack", headers=_bearer(no_scope)
+    )
     assert follow_up.status_code == 403
     assert follow_up.json()["detail"] == "API token lacks the required scope"
 
@@ -442,7 +468,9 @@ async def test_new_authed_route_denied_by_dependency_alone(db, test_user):
     route that is not allow-listed - a new endpoint cannot forget to opt out."""
     _, token = await _mint(db, test_user)
     probe = _probe_app(db, with_middleware=False)
-    async with AsyncClient(transport=ASGITransport(app=probe), base_url="http://t") as c:
+    async with AsyncClient(
+        transport=ASGITransport(app=probe), base_url="http://t"
+    ) as c:
         resp = await c.get("/api/v1/brand-new-read", headers=_bearer(token))
     assert resp.status_code == 403
     assert resp.json()["detail"] == API_TOKEN_ROUTE_DENIED_DETAIL
@@ -452,7 +480,9 @@ async def test_new_public_route_denied_by_middleware(db, test_user):
     """The middleware refuses an API token even on a route with no auth at all."""
     _, token = await _mint(db, test_user)
     probe = _probe_app(db, with_middleware=True)
-    async with AsyncClient(transport=ASGITransport(app=probe), base_url="http://t") as c:
+    async with AsyncClient(
+        transport=ASGITransport(app=probe), base_url="http://t"
+    ) as c:
         denied = await c.get("/api/v1/brand-new-public", headers=_bearer(token))
         anonymous = await c.get("/api/v1/brand-new-public")
     assert denied.status_code == 403
@@ -463,7 +493,9 @@ async def test_new_public_route_denied_by_middleware(db, test_user):
 async def test_api_token_bearer_scheme_is_case_insensitive_in_middleware(db, test_user):
     _, token = await _mint(db, test_user)
     probe = _probe_app(db, with_middleware=True)
-    async with AsyncClient(transport=ASGITransport(app=probe), base_url="http://t") as c:
+    async with AsyncClient(
+        transport=ASGITransport(app=probe), base_url="http://t"
+    ) as c:
         resp = await c.get(
             "/api/v1/brand-new-public", headers={"Authorization": f"bearer {token}"}
         )
@@ -511,7 +543,9 @@ async def test_plaintext_token_never_logged_during_auth(client, db, test_user, c
 
 async def test_only_the_hash_is_stored(db, test_user):
     row, token = await _mint(db, test_user)
-    stored = (await db.execute(select(ApiToken).where(ApiToken.id == row.id))).scalar_one()
+    stored = (
+        await db.execute(select(ApiToken).where(ApiToken.id == row.id))
+    ).scalar_one()
     values = [str(getattr(stored, c.key)) for c in ApiToken.__table__.columns]
     assert stored.token_hash == hash_api_token(token)
     assert not any(token in v for v in values)
@@ -554,7 +588,9 @@ def _prefixed_client(root_path: str) -> AsyncClient:
     )
 
 
-async def test_api_token_under_root_path_reaches_allowlisted_read(client, db, test_user):
+async def test_api_token_under_root_path_reaches_allowlisted_read(
+    client, db, test_user
+):
     """Behind a path prefix the allow-listed GET still answers 200 (the guard
     and the dependency both match the path with root_path stripped)."""
     row, token = await _mint(db, test_user)
@@ -568,7 +604,9 @@ async def test_api_token_under_root_path_still_denied_elsewhere(client, db, test
     _, token = await _mint(db, test_user)
     async with _prefixed_client("/invest") as c:
         resp = await c.get("/invest/api/v1/settings", headers=_bearer(token))
-        head = await c.head("/invest/api/v1/export/context-pack", headers=_bearer(token))
+        head = await c.head(
+            "/invest/api/v1/export/context-pack", headers=_bearer(token)
+        )
     assert resp.status_code == 403
     assert resp.json()["detail"] == API_TOKEN_ROUTE_DENIED_DETAIL
     assert head.status_code == 403
@@ -586,10 +624,15 @@ def test_route_path_strips_root_path_only_when_it_is_a_prefix():
     # on a '/' in pack, so only the prefix check keeps this unchanged).
     assert route_path({"path": pack, "root_path": "/invest"}) == pack
     # A prefix that does not end on a segment boundary is not stripped either.
-    assert route_path({"path": "/investx" + pack, "root_path": "/invest"}) == "/investx" + pack
+    assert (
+        route_path({"path": "/investx" + pack, "root_path": "/invest"})
+        == "/investx" + pack
+    )
 
 
-async def test_middleware_does_not_strip_a_root_path_that_is_not_a_prefix(db, test_user):
+async def test_middleware_does_not_strip_a_root_path_that_is_not_a_prefix(
+    db, test_user
+):
     """With root_path='/invest' and a path that does not start with it, the
     guard matches the path as-is: exact matching, deny by default."""
     _, token = await _mint(db, test_user)
@@ -617,7 +660,9 @@ async def _row_for(db, token: str) -> ApiToken:
 
 async def test_refused_api_token_requests_do_not_stamp_last_used(client, db, test_user):
     no_scope = await _raw_token(db, test_user, ["other:read"])
-    inactive = await create_test_user(db, email="inactive-stamp@example.com", is_active=False)
+    inactive = await create_test_user(
+        db, email="inactive-stamp@example.com", is_active=False
+    )
     _, inactive_token = await _mint(db, inactive)
 
     for token in (no_scope, inactive_token):
@@ -672,8 +717,10 @@ async def test_create_gives_up_with_clear_error_after_repeated_collisions(
         return f"ict_{existing.token_prefix}_collidingsecret", existing.token_prefix
 
     monkeypatch.setattr(api_token_service, "generate_api_token", always_colliding)
-    with pytest.raises(api_token_service.TokenPrefixCollisionError, match="unused token prefix"):
+    with pytest.raises(
+        api_token_service.TokenPrefixCollisionError, match="unused token prefix"
+    ):
         await _mint(db, test_user)
     assert len(calls) == api_token_service._MAX_PREFIX_ATTEMPTS
-    rows = (await db.execute(select(ApiToken).where(ApiToken.user_id == test_user.id)))
+    rows = await db.execute(select(ApiToken).where(ApiToken.user_id == test_user.id))
     assert [r.id for r in rows.scalars().all()] == [existing.id]

@@ -35,8 +35,12 @@ class TradeJournalEntry(Base, TimestampMixin):
         nullable=False,
     )
 
-    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    window_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    window_start: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    window_end: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
 
     # Narrative summary, e.g. "You sold winners 3x faster than losers this week."
     summary: Mapped[str] = mapped_column(Text, nullable=False)

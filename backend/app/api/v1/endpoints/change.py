@@ -22,7 +22,9 @@ router = APIRouter()
 
 @router.get("", response_model=ListResponse[SettingChangeResponse])
 async def list_changes(
-    symbol: Annotated[str | None, Query(description="Stock at the time of the change")] = None,
+    symbol: Annotated[
+        str | None, Query(description="Stock at the time of the change")
+    ] = None,
     object_type: Annotated[SettingChangeObject | None, Query()] = None,
     object_id: Annotated[int | None, Query(ge=1, le=2**31 - 1)] = None,
     action: Annotated[

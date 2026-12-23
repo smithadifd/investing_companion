@@ -55,7 +55,9 @@ def _now() -> datetime:
     return datetime.now(timezone.utc) - timedelta(minutes=1)
 
 
-def _trade(user_id, equity_id, *, quantity, price="10", trade_type=TradeType.BUY) -> Trade:
+def _trade(
+    user_id, equity_id, *, quantity, price="10", trade_type=TradeType.BUY
+) -> Trade:
     return Trade(
         user_id=user_id,
         equity_id=equity_id,
@@ -91,7 +93,9 @@ class TestQuantityRejectedAtTheDatabase:
     @pytest.mark.parametrize(
         "trade_type", [TradeType.BUY, TradeType.SELL, TradeType.SHORT, TradeType.COVER]
     )
-    async def test_rejected_for_every_direction(self, db: AsyncSession, test_user, trade_type):
+    async def test_rejected_for_every_direction(
+        self, db: AsyncSession, test_user, trade_type
+    ):
         """Direction lives in trade_type, so no trade type may carry a
         negative quantity - a short is not "a buy of -N"."""
         equity = await create_test_equity(db, symbol=f"D{trade_type.value[:3].upper()}")
@@ -111,11 +115,17 @@ class TestQuantityRejectedAtTheDatabase:
                     "(user_id, equity_id, trade_type, quantity, price, fees, executed_at) "
                     "VALUES (:user_id, :equity_id, 'buy', 0, 10, 0, :executed_at)"
                 ),
-                {"user_id": test_user.id, "equity_id": equity.id, "executed_at": _now()},
+                {
+                    "user_id": test_user.id,
+                    "equity_id": equity.id,
+                    "executed_at": _now(),
+                },
             )
         assert CONSTRAINT_NAME in str(exc_info.value)
 
-    async def test_update_to_non_positive_is_rejected(self, db: AsyncSession, test_user):
+    async def test_update_to_non_positive_is_rejected(
+        self, db: AsyncSession, test_user
+    ):
         """The constraint covers UPDATEs, not just INSERTs."""
         equity = await create_test_equity(db, symbol="UPDQ")
         trade = _trade(test_user.id, equity.id, quantity="10")
@@ -149,7 +159,9 @@ class TestStillAccepted:
         equity = await create_test_equity(db, symbol="RSU")
         db.add(_trade(test_user.id, equity.id, quantity="100", price="0"))
         await db.flush()
-        stored = await db.scalar(select(Trade.price).where(Trade.equity_id == equity.id))
+        stored = await db.scalar(
+            select(Trade.price).where(Trade.equity_id == equity.id)
+        )
         assert stored == Decimal("0")
 
 

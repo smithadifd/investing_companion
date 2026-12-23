@@ -210,9 +210,7 @@ class TestResilientBreaker:
 
     async def test_recovers_on_half_open_probe(self):
         clock = _FakeClock()
-        breaker = CircuitBreaker(
-            failure_threshold=1, recovery_timeout=10, clock=clock
-        )
+        breaker = CircuitBreaker(failure_threshold=1, recovery_timeout=10, clock=clock)
         provider = ScriptedProvider(script=[RuntimeError("down")], default=_quote())
         resilient = ResilientProvider(
             provider, max_retries=0, breaker=breaker, sleep=AsyncMock()
@@ -237,9 +235,7 @@ class TestHalfOpenSingleFlight:
 
     async def test_only_one_probe_admitted_during_concurrent_burst(self):
         clock = _FakeClock()
-        breaker = CircuitBreaker(
-            failure_threshold=1, recovery_timeout=10, clock=clock
-        )
+        breaker = CircuitBreaker(failure_threshold=1, recovery_timeout=10, clock=clock)
         breaker.record_failure()  # -> OPEN
         clock.advance(10)  # next state read promotes to HALF_OPEN
 
@@ -296,9 +292,7 @@ class TestHalfOpenProbeReleaseOnUnentitled:
 
     async def test_unentitled_probe_does_not_wedge_the_breaker(self):
         clock = _FakeClock()
-        breaker = CircuitBreaker(
-            failure_threshold=1, recovery_timeout=10, clock=clock
-        )
+        breaker = CircuitBreaker(failure_threshold=1, recovery_timeout=10, clock=clock)
         breaker.record_failure()  # -> OPEN
         clock.advance(10)  # cool-down elapses -> HALF_OPEN, one probe available
         assert breaker.state == CircuitState.HALF_OPEN
@@ -404,7 +398,9 @@ class TestFailover:
     async def test_skips_provider_lacking_capability(self):
         # Stooq-like provider declares no QUOTE capability -> skipped entirely.
         no_quote = StaticProvider(
-            "history_only", _quote(price="1"), caps=frozenset({ProviderCapability.HISTORY})
+            "history_only",
+            _quote(price="1"),
+            caps=frozenset({ProviderCapability.HISTORY}),
         )
         real = StaticProvider("yahoo", _quote(price="100"))
         failover = FailoverQuoteProvider([no_quote, real])
@@ -889,9 +885,7 @@ class TestExplicitQuotePrimary:
         delayed = self._delayed(quote=None)  # entitled but nothing to say
         yahoo = StaticProvider("yahoo", _quote(price="100"))
         stooq = StaticProvider("stooq", _quote(price="99"))
-        failover = FailoverQuoteProvider(
-            [delayed, yahoo, stooq], quote_primary=delayed
-        )
+        failover = FailoverQuoteProvider([delayed, yahoo, stooq], quote_primary=delayed)
 
         quote = await failover.get_quote("AAPL")
         assert quote.source == "yahoo"
@@ -902,9 +896,7 @@ class TestExplicitQuotePrimary:
         delayed = self._delayed(quote=None)
         yahoo = StaticProvider("yahoo", None)
         stooq = StaticProvider("stooq", _quote(price="99"))
-        failover = FailoverQuoteProvider(
-            [delayed, yahoo, stooq], quote_primary=delayed
-        )
+        failover = FailoverQuoteProvider([delayed, yahoo, stooq], quote_primary=delayed)
 
         quote = await failover.get_quote("AAPL")
         assert quote.source == "stooq"

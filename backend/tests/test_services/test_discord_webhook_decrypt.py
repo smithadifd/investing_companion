@@ -31,9 +31,7 @@ from app.services.settings import SettingsService
 async def test_encrypted_discord_webhook_row_is_decrypted_before_use(
     engine, monkeypatch
 ):
-    monkeypatch.setattr(
-        app_settings, "ENCRYPTION_KEY", Fernet.generate_key().decode()
-    )
+    monkeypatch.setattr(app_settings, "ENCRYPTION_KEY", Fernet.generate_key().decode())
     monkeypatch.setattr(app_settings, "DISCORD_WEBHOOK_URL", "")  # no env override
 
     session_local = async_sessionmaker(engine, expire_on_commit=False)
@@ -52,9 +50,7 @@ async def test_encrypted_discord_webhook_row_is_decrypted_before_use(
         async with session_local() as session:
             stored = (
                 await session.execute(
-                    select(UserSetting).where(
-                        UserSetting.key == "DISCORD_WEBHOOK_URL"
-                    )
+                    select(UserSetting).where(UserSetting.key == "DISCORD_WEBHOOK_URL")
                 )
             ).scalar_one()
             assert stored.is_encrypted is True

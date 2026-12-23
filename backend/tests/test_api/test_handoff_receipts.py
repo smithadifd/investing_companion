@@ -13,9 +13,21 @@ def _receipt(summary: str = "Test handoff block") -> HandoffReceiptCreate:
     return HandoffReceiptCreate(
         summary=summary,
         actions=[
-            HandoffActionResult(action="ADD_ALERT", target="KTOS", result="applied", detail="id 1"),
-            HandoffActionResult(action="ADD_TO_WATCHLIST", target="RCAT", result="skipped", detail="amendment"),
-            HandoffActionResult(action="ADD_RATIO", target="USD/JPY", result="flagged", detail="unsupported"),
+            HandoffActionResult(
+                action="ADD_ALERT", target="KTOS", result="applied", detail="id 1"
+            ),
+            HandoffActionResult(
+                action="ADD_TO_WATCHLIST",
+                target="RCAT",
+                result="skipped",
+                detail="amendment",
+            ),
+            HandoffActionResult(
+                action="ADD_RATIO",
+                target="USD/JPY",
+                result="flagged",
+                detail="unsupported",
+            ),
         ],
     )
 
@@ -37,6 +49,7 @@ class TestHandoffService:
         pack = await ContextPackService(db).build(test_user.id)
 
         from app.schemas.context_pack import SCHEMA_VERSION
+
         assert pack.schema_version == SCHEMA_VERSION
         assert len(pack.recent_handoffs) == 1
         assert pack.recent_handoffs[0].summary == "Test handoff block"

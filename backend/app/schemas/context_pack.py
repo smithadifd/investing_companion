@@ -57,9 +57,7 @@ class PackExposure(BaseModel):
 class PackAlert(BaseModel):
     """One active alert with its distance to threshold."""
 
-    id: int = Field(
-        ..., description="The alert's id; stable for the alert's life"
-    )
+    id: int = Field(..., description="The alert's id; stable for the alert's life")
     name: str
     symbol: str
     condition_type: str
@@ -122,7 +120,8 @@ class PackWatchlistItem(BaseModel):
         ),
     )
     percent_to_target: Decimal | None = Field(
-        None, description="Percent move from latest close to the target (negative = target below)"
+        None,
+        description="Percent move from latest close to the target (negative = target below)",
     )
     entry_zones: list[EntryZoneStatus] = Field(
         default_factory=list,

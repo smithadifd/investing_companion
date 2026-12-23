@@ -38,35 +38,36 @@ async def seed_trades():
         # Format: (symbol, trade_type, quantity, price, fees, days_ago, notes)
         test_trades = [
             # AAPL - Complete round trip (profit)
-            ("AAPL", "buy", 50, 175.00, 0, 30, "Initial AAPL position - bullish on iPhone sales"),
+            (
+                "AAPL",
+                "buy",
+                50,
+                175.00,
+                0,
+                30,
+                "Initial AAPL position - bullish on iPhone sales",
+            ),
             ("AAPL", "buy", 25, 170.00, 0, 20, "Adding on dip"),
             ("AAPL", "sell", 75, 185.00, 0, 5, "Taking profits before earnings"),
-
             # MSFT - Partial position (still holding)
             ("MSFT", "buy", 30, 380.00, 4.95, 45, "Long-term hold, cloud growth"),
             ("MSFT", "buy", 20, 375.00, 4.95, 25, "DCA buy"),
-
             # NVDA - Quick trade (profit)
             ("NVDA", "buy", 15, 450.00, 0, 14, "AI momentum play"),
             ("NVDA", "sell", 15, 520.00, 0, 7, "Hit target, taking gains"),
-
             # TSLA - Loss trade
             ("TSLA", "buy", 20, 260.00, 0, 35, "Speculative buy"),
             ("TSLA", "sell", 20, 235.00, 0, 28, "Stop loss hit"),
-
             # GOOGL - Current position
             ("GOOGL", "buy", 25, 140.00, 0, 15, "Undervalued relative to AI potential"),
-
             # AMD - Multiple trades
             ("AMD", "buy", 40, 120.00, 0, 50, "Chip sector play"),
             ("AMD", "sell", 20, 135.00, 0, 40, "Partial profit taking"),
             ("AMD", "buy", 30, 125.00, 0, 20, "Re-entering on pullback"),
             ("AMD", "sell", 50, 145.00, 0, 3, "Full exit at resistance"),
-
             # META - Short trade example
             ("META", "short", 15, 520.00, 0, 12, "Overextended, expecting pullback"),
             ("META", "cover", 15, 505.00, 0, 8, "Covered for small profit"),
-
             # SPY - ETF position
             ("SPY", "buy", 20, 480.00, 0, 60, "Core portfolio holding"),
         ]
@@ -115,9 +116,9 @@ async def seed_trades():
         print("\nDone! Seed data inserted successfully.")
 
         # Print summary
-        print("\n" + "="*50)
+        print("\n" + "=" * 50)
         print("EXPECTED RESULTS SUMMARY")
-        print("="*50)
+        print("=" * 50)
         print("""
 AAPL (Closed Position):
   - Bought: 50 @ $175 + 25 @ $170 = $8,750 + $4,250 = $13,000

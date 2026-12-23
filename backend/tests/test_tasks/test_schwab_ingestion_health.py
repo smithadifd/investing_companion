@@ -220,9 +220,7 @@ class TestTransactionSyncLag:
 # Tier selection
 # ---------------------------------------------------------------------------
 class TestTierSelection:
-    async def test_healthy_token_and_fresh_sync_is_silent(
-        self, db, test_user, discord
-    ):
+    async def test_healthy_token_and_fresh_sync_is_silent(self, db, test_user, discord):
         await _connect(db, test_user, age_days=1)
         await _link(db, test_user, created_days_ago=30)
         await _transactions_run(db, test_user, days_ago=1)
@@ -232,9 +230,7 @@ class TestTierSelection:
         assert result["status"] == "healthy"
         discord.assert_not_awaited()
 
-    async def test_healthy_token_with_no_links_is_silent(
-        self, db, test_user, discord
-    ):
+    async def test_healthy_token_with_no_links_is_silent(self, db, test_user, discord):
         """Connected but nothing linked: nothing syncs, so nothing is behind."""
         await _connect(db, test_user, age_days=1)
 
@@ -272,9 +268,7 @@ class TestTierSelection:
 
         assert result["tier"] == "expired"
 
-    async def test_warning_tier_still_fires_before_expiry(
-        self, db, test_user, discord
-    ):
+    async def test_warning_tier_still_fires_before_expiry(self, db, test_user, discord):
         await _connect(db, test_user, age_days=6)
         result = await check_ingestion_health(db)
         assert result["tier"] == "d1"

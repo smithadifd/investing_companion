@@ -297,9 +297,7 @@ class TestDeepLink:
         description = _sent_payload(client)["embeds"][0]["description"]
         assert f"[{symbol}]({expected_url})" in description
 
-    async def test_trailing_slash_on_frontend_url_does_not_double_up(
-        self, monkeypatch
-    ):
+    async def test_trailing_slash_on_frontend_url_does_not_double_up(self, monkeypatch):
         monkeypatch.setattr(settings, "FRONTEND_URL", "https://ic.example.test/")
         client = _mock_client()
         notifier = _notifier(client)
@@ -426,10 +424,10 @@ class TestDeepLink:
     @pytest.mark.parametrize(
         "hostile,expected_label",
         [
-            ("<", None),          # strips to nothing -> placeholder, no link
-            ("\\", None),         # ditto
+            ("<", None),  # strips to nothing -> placeholder, no link
+            ("\\", None),  # ditto
             ("<>", None),
-            ("A\\", "A"),         # trailing backslash adjacent to our `]`
+            ("A\\", "A"),  # trailing backslash adjacent to our `]`
             ("<b>", "b"),
             ("A<B", "AB"),
         ],
@@ -677,7 +675,9 @@ class TestStaleQuoteProvenance:
             stale=False,
         )
 
-        names = [field["name"] for field in _sent_payload(client)["embeds"][0]["fields"]]
+        names = [
+            field["name"] for field in _sent_payload(client)["embeds"][0]["fields"]
+        ]
         assert "15-min delayed" not in names
         assert "Observed Value" in names
 
@@ -694,7 +694,9 @@ class TestStaleQuoteProvenance:
             threshold_value=Decimal("100"),
             current_value=Decimal("105"),
         )
-        names = [field["name"] for field in _sent_payload(client)["embeds"][0]["fields"]]
+        names = [
+            field["name"] for field in _sent_payload(client)["embeds"][0]["fields"]
+        ]
         assert "Current Value" not in names
         assert "Observed Value" in names
 
@@ -714,9 +716,7 @@ class TestOversizedBatch:
         notifier = _notifier(client)
 
         # 200 alerts with long names blows well past 4096 chars.
-        alerts = [
-            _payload(f"SYM{i:03d}", alert_name="N" * 60) for i in range(200)
-        ]
+        alerts = [_payload(f"SYM{i:03d}", alert_name="N" * 60) for i in range(200)]
 
         ok, err = await notifier.send_alert_batch(alerts)
 
@@ -733,9 +733,7 @@ class TestOversizedBatch:
         client = _mock_client()
         notifier = _notifier(client)
 
-        await notifier.send_alert_batch(
-            [_payload("AAPL", alert_name="X" * 200)]
-        )
+        await notifier.send_alert_batch([_payload("AAPL", alert_name="X" * 200)])
 
         description = _sent_payload(client)["embeds"][0]["description"]
         assert "X" * 60 + "…" in description
@@ -795,9 +793,7 @@ class TestDrainBatchesOneCycle:
             assert row.lease_expires_at is None
 
     @patch("app.services.alert.discord_service")
-    async def test_lone_alert_still_uses_the_rich_single_embed(
-        self, mock_discord, db
-    ):
+    async def test_lone_alert_still_uses_the_rich_single_embed(self, mock_discord, db):
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         mock_discord.send_alert_batch = AsyncMock(return_value=(True, None))
 
@@ -811,9 +807,7 @@ class TestDrainBatchesOneCycle:
         mock_discord.send_alert_batch.assert_not_awaited()
 
     @patch("app.services.alert.discord_service")
-    async def test_failed_batch_leaves_every_member_retryable(
-        self, mock_discord, db
-    ):
+    async def test_failed_batch_leaves_every_member_retryable(self, mock_discord, db):
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         mock_discord.send_alert_batch = AsyncMock(return_value=(False, "boom"))
 
@@ -852,15 +846,12 @@ class TestDrainBatchesOneCycle:
         assert mock_discord.send_alert_batch.await_count == 2
         assert mock_discord.send_alert_notification.await_count == 1
         batched = [
-            len(call.args[0])
-            for call in mock_discord.send_alert_batch.await_args_list
+            len(call.args[0]) for call in mock_discord.send_alert_batch.await_args_list
         ]
         assert batched == [2, 2]
 
     @patch("app.services.alert.discord_service")
-    async def test_batched_group_is_not_reclaimable_mid_send(
-        self, mock_discord, db
-    ):
+    async def test_batched_group_is_not_reclaimable_mid_send(self, mock_discord, db):
         """Every row in the group holds a live lease for the duration of the
         single batched POST, so a concurrent drain finds nothing."""
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))

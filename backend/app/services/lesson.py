@@ -77,9 +77,7 @@ class LessonService:
         result = await self.db.execute(stmt)
         return [self._to_response(les) for les in result.scalars().all()], total
 
-    async def get_lesson(
-        self, lesson_id: int, user_id: UUID
-    ) -> LessonResponse | None:
+    async def get_lesson(self, lesson_id: int, user_id: UUID) -> LessonResponse | None:
         lesson = await self._get(lesson_id, user_id)
         return self._to_response(lesson) if lesson else None
 
@@ -196,15 +194,13 @@ class LessonService:
         for name, sym in (await self.db.execute(stmt)).all():
             themes.setdefault(name, set()).add(sym.upper())
 
-        shared_themes = {
-            name for name, members in themes.items() if members & involved
-        }
-        theme_symbols = set().union(
-            *(themes[name] for name in shared_themes)
-        ) if shared_themes else set()
-        match_keys = {s.lower() for s in involved} | {
-            t.lower() for t in shared_themes
-        }
+        shared_themes = {name for name, members in themes.items() if members & involved}
+        theme_symbols = (
+            set().union(*(themes[name] for name in shared_themes))
+            if shared_themes
+            else set()
+        )
+        match_keys = {s.lower() for s in involved} | {t.lower() for t in shared_themes}
 
         stmt = (
             select(Lesson)

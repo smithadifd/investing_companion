@@ -1,6 +1,5 @@
 """Authentication API endpoints."""
 
-
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,7 +45,11 @@ async def get_registration_status() -> DataResponse[RegistrationStatus]:
     return DataResponse(data=status_data, meta=ResponseMeta.now())
 
 
-@router.post("/register", response_model=DataResponse[UserResponse], status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    response_model=DataResponse[UserResponse],
+    status_code=status.HTTP_201_CREATED,
+)
 async def register(
     user_data: UserCreate,
     _demo_guard: None = Depends(require_not_demo),
@@ -234,8 +237,7 @@ async def get_my_sessions(
     session_list = []
     for session in sessions:
         is_current = (
-            session.ip_address == current_ip and
-            session.user_agent == current_ua
+            session.ip_address == current_ip and session.user_agent == current_ua
         )
         session_info = SessionInfo(
             id=session.id,

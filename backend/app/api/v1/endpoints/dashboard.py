@@ -48,9 +48,7 @@ async def get_exposure(
     """Held exposure grouped by single-catalyst cluster (overlapping)."""
     portfolio = await TradeService(db).get_portfolio(current_user.id)
     value_by_symbol = {
-        p.equity.symbol: p.current_value
-        for p in portfolio.positions
-        if p.quantity != 0
+        p.equity.symbol: p.current_value for p in portfolio.positions if p.quantity != 0
     }
     clusters = build_catalyst_clusters(
         await catalyst_symbol_map(db), value_by_symbol, portfolio.current_value

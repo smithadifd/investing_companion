@@ -165,7 +165,9 @@ class TestOrphanRetirementSourceScoping:
         immediately running retirement against current_seed_keys() must
         retire nothing -- a fresh, in-sync re-seed is a no-op."""
         service = EconomicEventService(db)
-        await service.sync_macro_events(_fomc_specs(2025), source=EventSource.SEED.value)
+        await service.sync_macro_events(
+            _fomc_specs(2025), source=EventSource.SEED.value
+        )
         await service.sync_macro_events(
             seed_statistical_specs(2025), source=EventSource.SEED.value
         )
@@ -191,17 +193,25 @@ class TestGdpCollisionResolvedAtDbLayer:
 
         assert third.recurrence_key != advance.recurrence_key
 
-        res = await service.sync_macro_events([third, advance], source=EventSource.SEED.value)
+        res = await service.sync_macro_events(
+            [third, advance], source=EventSource.SEED.value
+        )
         assert res == {"created": 2, "updated": 0}
 
         rows = (
-            await db.execute(
-                select(EconomicEvent).where(
-                    EconomicEvent.event_type == EventType.GDP.value,
-                    EconomicEvent.event_date.in_([date(2026, 4, 9), date(2026, 4, 30)]),
+            (
+                await db.execute(
+                    select(EconomicEvent).where(
+                        EconomicEvent.event_type == EventType.GDP.value,
+                        EconomicEvent.event_date.in_(
+                            [date(2026, 4, 9), date(2026, 4, 30)]
+                        ),
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
 
         assert len(rows) == 2
         by_date = {r.event_date: r for r in rows}
@@ -223,14 +233,18 @@ class TestGdpCollisionResolvedAtDbLayer:
         assert res2 == {"created": 0, "updated": 2}
 
         rows = (
-            await db.execute(
-                select(EconomicEvent.recurrence_key).where(
-                    EconomicEvent.recurrence_key.in_(
-                        ["gdp_2026_04_third", "gdp_2026_04_advance"]
+            (
+                await db.execute(
+                    select(EconomicEvent.recurrence_key).where(
+                        EconomicEvent.recurrence_key.in_(
+                            ["gdp_2026_04_third", "gdp_2026_04_advance"]
+                        )
                     )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert sorted(rows) == ["gdp_2026_04_advance", "gdp_2026_04_third"]
 
 
@@ -277,7 +291,9 @@ class TestMigrationOrderingSafety:
 
         row = (
             await db.execute(
-                select(EconomicEvent).where(EconomicEvent.event_date == date(2025, 1, 30))
+                select(EconomicEvent).where(
+                    EconomicEvent.event_date == date(2025, 1, 30)
+                )
             )
         ).scalar_one()
         assert row.recurrence_key == "gdp_2025_01_advance"
@@ -290,16 +306,16 @@ class TestMigrationOrderingSafety:
 
         survived = (
             await db.execute(
-                select(EconomicEvent).where(EconomicEvent.event_date == date(2025, 1, 30))
+                select(EconomicEvent).where(
+                    EconomicEvent.event_date == date(2025, 1, 30)
+                )
             )
         ).scalar_one_or_none()
         assert survived is not None
         assert survived.recurrence_key == "gdp_2025_01_advance"
 
     @pytest.mark.asyncio
-    async def test_retire_before_rekey_is_blocked_by_the_pre_migration_guard(
-        self, db
-    ):
+    async def test_retire_before_rekey_is_blocked_by_the_pre_migration_guard(self, db):
         """The UNSAFE order: retirement invoked while the still-old-format
         key is live (migration skipped/not yet applied). Without a guard,
         this would incorrectly treat real GDP history as an orphan and
@@ -348,15 +364,15 @@ class TestMigrationOrderingSafety:
 
         survivor = (
             await db.execute(
-                select(EconomicEvent).where(EconomicEvent.event_date == date(2025, 1, 30))
+                select(EconomicEvent).where(
+                    EconomicEvent.event_date == date(2025, 1, 30)
+                )
             )
         ).scalar_one()
         assert survivor.recurrence_key == "gdp_2025_01"
 
     @pytest.mark.asyncio
-    async def test_guard_does_not_false_positive_block_a_cpi_only_retirement(
-        self, db
-    ):
+    async def test_guard_does_not_false_positive_block_a_cpi_only_retirement(self, db):
         """The guard must not become an overly broad block: a legacy
         old-format GDP row sitting in the DB must NOT stop a retirement pass
         that isn't even scoped to GDP (event_types doesn't include "gdp") --
@@ -381,7 +397,9 @@ class TestMigrationOrderingSafety:
         # didn't raise.
         legacy_still_present = (
             await db.execute(
-                select(EconomicEvent).where(EconomicEvent.event_date == date(2025, 1, 30))
+                select(EconomicEvent).where(
+                    EconomicEvent.event_date == date(2025, 1, 30)
+                )
             )
         ).scalar_one_or_none()
         assert legacy_still_present is not None

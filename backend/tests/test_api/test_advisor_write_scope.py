@@ -65,22 +65,22 @@ def test_allowed_paths_need_advisor_write(method, path):
 @pytest.mark.parametrize(
     "method,path",
     [
-        ("PUT", f"{A}/alerts/abc"),             # non-digit id
-        ("PUT", f"{A}/alerts/"),                # empty id / trailing slash
+        ("PUT", f"{A}/alerts/abc"),  # non-digit id
+        ("PUT", f"{A}/alerts/"),  # empty id / trailing slash
         ("PUT", f"{A}/alerts/1a"),
         ("PUT", f"{A}/alerts/-1"),
         ("PUT", f"{A}/alerts/1.0"),
-        ("PUT", f"{A}/alerts/٣"),          # non-ASCII digit
-        ("PUT", f"{A}/alerts/{{id}}"),          # the template text itself
-        ("PUT", f"{A}/alerts/1/extra"),         # extra segment
-        ("PUT", f"{A}/alerts/1/"),              # trailing slash
-        ("POST", f"{A}/alerts/1/toggle"),       # not in the table
+        ("PUT", f"{A}/alerts/٣"),  # non-ASCII digit
+        ("PUT", f"{A}/alerts/{{id}}"),  # the template text itself
+        ("PUT", f"{A}/alerts/1/extra"),  # extra segment
+        ("PUT", f"{A}/alerts/1/"),  # trailing slash
+        ("POST", f"{A}/alerts/1/toggle"),  # not in the table
         ("POST", f"{A}/alerts/1/check"),
-        ("GET", f"{A}/alerts/1"),               # method not allowed for template
+        ("GET", f"{A}/alerts/1"),  # method not allowed for template
         ("GET", f"{A}/alerts/stats"),
-        ("POST", f"{A}/alerts/1"),              # method mismatch
+        ("POST", f"{A}/alerts/1"),  # method mismatch
         ("PATCH", f"{A}/alerts/1"),
-        ("PUT", f"{A}/alerts"),                 # method mismatch on literal
+        ("PUT", f"{A}/alerts"),  # method mismatch on literal
         ("POST", f"{A}/alertsX"),
         ("POST", f"{A}/alerts/extra"),
         ("PUT", f"{A}/watchlists/3/items"),
@@ -92,7 +92,7 @@ def test_allowed_paths_need_advisor_write(method, path):
         ("POST", f"{A}/watchlists/3/items/9"),
         ("PUT", f"{A}/watchlists/x/items/9"),
         ("PUT", f"{A}/watchlists/3/items/x"),
-        ("PUT", f"{A}/trades/1"),               # trades: create only
+        ("PUT", f"{A}/trades/1"),  # trades: create only
         ("DELETE", f"{A}/trades/1"),
         ("GET", f"{A}/trades"),
         ("POST", f"{A}/accounts"),
@@ -105,7 +105,7 @@ def test_allowed_paths_need_advisor_write(method, path):
         ("GET", f"{A}/settings"),
         ("POST", f"{A}/auth/login"),
         ("POST", f"{A}/auth/logout"),
-        ("GET", f"{A}/equity/search"),          # lowercase is not a symbol
+        ("GET", f"{A}/equity/search"),  # lowercase is not a symbol
         ("GET", f"{A}/equity/aapl"),
         ("GET", f"{A}/equity/.."),
         ("GET", f"{A}/equity/."),
@@ -116,7 +116,7 @@ def test_allowed_paths_need_advisor_write(method, path):
         ("POST", f"{A}/events/refresh/AAPL"),
         ("DELETE", f"{A}/events/equity/AAPL"),
         ("POST", f"{A}/export/context-pack/publish"),
-        ("GET", f"/prefix{A}/alerts"),          # prefix match must not work
+        ("GET", f"/prefix{A}/alerts"),  # prefix match must not work
         ("GET", f"{A}/alerts/../settings"),
         ("GET", "/health"),
     ],
@@ -199,7 +199,9 @@ async def test_advisor_write_token_creates_and_modifies_alert_for_owner(
     assert row.user_id == test_user.id and row.user_id != other.id
 
     updated = await client.put(
-        f"{A}/alerts/{alert_id}", json={"threshold_value": "250"}, headers=_bearer(token)
+        f"{A}/alerts/{alert_id}",
+        json={"threshold_value": "250"},
+        headers=_bearer(token),
     )
     assert updated.status_code == 200, updated.text
 
@@ -211,7 +213,9 @@ async def test_advisor_write_token_creates_and_modifies_alert_for_owner(
     assert deleted.status_code == 204
 
 
-async def test_advisor_write_token_cannot_touch_another_users_alert(client, db, test_user):
+async def test_advisor_write_token_cannot_touch_another_users_alert(
+    client, db, test_user
+):
     equity = await create_test_equity(db, symbol="AAPL")
     other = await create_test_user(db, email="other@example.com")
     theirs = await create_test_alert(db, equity, user_id=other.id)
@@ -269,7 +273,9 @@ async def test_advisor_write_token_still_refused_elsewhere(client, db, test_user
         assert resp.json()["detail"] == API_TOKEN_ROUTE_DENIED_DETAIL
 
 
-async def test_advisor_write_token_blocked_in_demo_mode(client, db, test_user, monkeypatch):
+async def test_advisor_write_token_blocked_in_demo_mode(
+    client, db, test_user, monkeypatch
+):
     monkeypatch.setattr("app.core.demo.is_demo_mode", lambda: True)
     token = await _write_token(db, test_user)
     resp = await client.post(f"{A}/alerts", json=ALERT, headers=_bearer(token))

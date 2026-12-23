@@ -50,8 +50,14 @@ from app.services.context_pack import ContextPackService
 from app.services.data_providers import get_extended_quote_provider
 from app.services.economic_event import EconomicEventService
 from app.services.entry_zones import is_in_zone
-from app.services.needs_attention import build_needs_attention, format_needs_attention_lines
-from app.services.notifications.discord import DiscordNotificationService, discord_service
+from app.services.needs_attention import (
+    build_needs_attention,
+    format_needs_attention_lines,
+)
+from app.services.notifications.discord import (
+    DiscordNotificationService,
+    discord_service,
+)
 from app.services.watchlist import WatchlistService
 
 logger = logging.getLogger(__name__)
@@ -149,7 +155,9 @@ def _float(value) -> float | None:
 # Context collectors - each is independently try/except-wrapped by the caller
 # (_assemble_context) so one failing source degrades only its own section.
 # ---------------------------------------------------------------------------
-async def _collect_watchlist_items(db: AsyncSession, user_id: uuid.UUID | None) -> list[dict]:
+async def _collect_watchlist_items(
+    db: AsyncSession, user_id: uuid.UUID | None
+) -> list[dict]:
     """One dict per watchlist item: symbol, its parsed entry zones, watchlist name.
 
     ``include_quotes=False`` - this agent fetches its own bounded, extended
@@ -203,10 +211,13 @@ async def _fetch_quotes(
             async with semaphore:
                 try:
                     quote = await asyncio.wait_for(
-                        provider.get_extended_quote(symbol), timeout=QUOTE_TIMEOUT_SECONDS
+                        provider.get_extended_quote(symbol),
+                        timeout=QUOTE_TIMEOUT_SECONDS,
                     )
                 except Exception as exc:
-                    logger.warning("strategy_brief: quote fetch failed for %s: %s", symbol, exc)
+                    logger.warning(
+                        "strategy_brief: quote fetch failed for %s: %s", symbol, exc
+                    )
                     return symbol, None
                 return symbol, quote
 
@@ -243,7 +254,11 @@ def _nearest_boundary_distance(
         return "unknown", None
 
     nearest = min(bounds, key=lambda b: abs(price - b))
-    distance = ((nearest - price) / price * 100).quantize(Decimal("0.01")) if price != 0 else None
+    distance = (
+        ((nearest - price) / price * 100).quantize(Decimal("0.01"))
+        if price != 0
+        else None
+    )
 
     if is_in_zone(price, zone):
         return "in_zone", distance if distance is not None else Decimal("0.00")
@@ -252,7 +267,9 @@ def _nearest_boundary_distance(
     return "far", distance
 
 
-def _compute_zone_proximity(watchlist_items: list[dict], quotes: dict[str, dict]) -> list[dict]:
+def _compute_zone_proximity(
+    watchlist_items: list[dict], quotes: dict[str, dict]
+) -> list[dict]:
     """Only the zones worth mentioning: in-zone or within the near-zone threshold."""
     proximity: list[dict] = []
     for item in watchlist_items:
@@ -315,7 +332,9 @@ async def _collect_events(db: AsyncSession) -> list[dict]:
     ]
 
 
-async def _collect_needs_attention(db: AsyncSession, user_id: uuid.UUID | None) -> list[str]:
+async def _collect_needs_attention(
+    db: AsyncSession, user_id: uuid.UUID | None
+) -> list[str]:
     """Pre-formatted needs-attention lines, shared with the dashboard/morning pulse."""
     items = await build_needs_attention(db, user_id)
     return format_needs_attention_lines(items)
@@ -457,7 +476,9 @@ def _build_prompt(context: dict) -> str:
         lines.append("")
 
     if context["zone_proximity"]:
-        lines.append(f"Entry-zone proximity (in zone, or within {NEAR_ZONE_THRESHOLD_PCT}% of a bound):")
+        lines.append(
+            f"Entry-zone proximity (in zone, or within {NEAR_ZONE_THRESHOLD_PCT}% of a bound):"
+        )
         for z in context["zone_proximity"]:
             if z["low"] is not None and z["high"] is not None:
                 bound = f"{z['low']:.2f}-{z['high']:.2f}"
@@ -465,7 +486,9 @@ def _build_prompt(context: dict) -> str:
                 bound = f"{z['low'] if z['low'] is not None else z['high']:.2f}"
             dist = z.get("distance_percent")
             dist_str = f", distance {dist:+.2f}%" if dist is not None else ""
-            lines.append(f"- {z['symbol']} [{z['tier']}] {bound}: {z['status']}{dist_str}")
+            lines.append(
+                f"- {z['symbol']} [{z['tier']}] {bound}: {z['status']}{dist_str}"
+            )
         lines.append("")
 
     if context["alerts"]:
@@ -501,7 +524,9 @@ def _build_prompt(context: dict) -> str:
         lines.append("")
 
     if context["unavailable_sources"]:
-        lines.append(f"(Degraded/unavailable this run: {', '.join(context['unavailable_sources'])})")
+        lines.append(
+            f"(Degraded/unavailable this run: {', '.join(context['unavailable_sources'])})"
+        )
         lines.append("")
 
     data_block = "\n".join(lines).strip()
@@ -546,14 +571,20 @@ def _resolve_model(default_model: str | None) -> str:
     unknown/retired id is skipped (never passed to the API) so this can never
     resolve to an EOL model.
     """
-    candidates = [default_model, app_config.AI_DEFAULT_MODEL, AIModel.CLAUDE_SONNET.value]
+    candidates = [
+        default_model,
+        app_config.AI_DEFAULT_MODEL,
+        AIModel.CLAUDE_SONNET.value,
+    ]
     for candidate in candidates:
         if not candidate:
             continue
         try:
             return AIModel(candidate).value
         except ValueError:
-            logger.warning("strategy_brief: ignoring unknown AI model id: %s", candidate)
+            logger.warning(
+                "strategy_brief: ignoring unknown AI model id: %s", candidate
+            )
     return AIModel.CLAUDE_SONNET.value
 
 
@@ -562,7 +593,9 @@ def _usage_tokens(message) -> int:
     usage = getattr(message, "usage", None)
     if usage is None:
         return 0
-    return int(getattr(usage, "input_tokens", 0) or 0) + int(getattr(usage, "output_tokens", 0) or 0)
+    return int(getattr(usage, "input_tokens", 0) or 0) + int(
+        getattr(usage, "output_tokens", 0) or 0
+    )
 
 
 def _extract_text(message) -> str | None:
@@ -605,7 +638,9 @@ async def _compose_brief(
         ai_settings = await AIService(db, user_id).get_settings()
         default_model = ai_settings.default_model
     except Exception as exc:
-        logger.warning("strategy_brief: could not resolve AI settings, using defaults: %s", exc)
+        logger.warning(
+            "strategy_brief: could not resolve AI settings, using defaults: %s", exc
+        )
         default_model = None
 
     model = _resolve_model(default_model)
@@ -761,7 +796,9 @@ class StrategyBriefAgent(AdvisoryAgent):
 
     async def execute(self, db: AsyncSession, user_id: uuid.UUID | None) -> None:
         if user_id is None:
-            logger.warning("strategy_brief: execute() called without a user_id; aborting")
+            logger.warning(
+                "strategy_brief: execute() called without a user_id; aborting"
+            )
             return
 
         api_key = await AIService(db, user_id).get_api_key()
@@ -774,7 +811,9 @@ class StrategyBriefAgent(AdvisoryAgent):
         signal_date = _today_et()
         context = await _assemble_context(db, user_id, signal_date)
 
-        narrative = await _compose_brief(db, user_id, api_key, context, budget=self._budget)
+        narrative = await _compose_brief(
+            db, user_id, api_key, context, budget=self._budget
+        )
         if narrative is None:
             logger.warning(
                 "strategy_brief: LLM composition failed for user %s on %s; "

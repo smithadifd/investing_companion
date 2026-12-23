@@ -88,9 +88,7 @@ class TestYahooDegradedVsNotFound:
     ):
         """The other branch: a batch of bad tickers (populated info, no price)
         must NOT trip the breaker."""
-        _patch_ticker(
-            monkeypatch, {"symbol": "X", "quoteType": "EQUITY"}
-        )
+        _patch_ticker(monkeypatch, {"symbol": "X", "quoteType": "EQUITY"})
         resilient = ResilientProvider(
             YahooFinanceProvider(),
             max_retries=0,

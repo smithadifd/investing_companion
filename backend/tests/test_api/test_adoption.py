@@ -45,21 +45,33 @@ def _now(minutes_ago: int = 0) -> datetime:
 async def _link(db, user, account_id, account_hash=HASH):
     db.add(
         AccountLink(
-            user_id=user.id, account_hash=account_hash, source="schwab_api",
-            account_id=account_id, status=AccountLinkStatus.ACTIVE,
+            user_id=user.id,
+            account_hash=account_hash,
+            source="schwab_api",
+            account_id=account_id,
+            status=AccountLinkStatus.ACTIVE,
         )
     )
     await db.flush()
 
 
 async def _seed_run(
-    db, user, positions, *, status=ImportStatus.COMPLETE,
-    account_hash=HASH, created_at=None,
+    db,
+    user,
+    positions,
+    *,
+    status=ImportStatus.COMPLETE,
+    account_hash=HASH,
+    created_at=None,
 ):
     """positions: list of (symbol, asset_type, quantity, average_price)."""
     run = BrokerImportRun(
-        user_id=user.id, account_hash=account_hash, source="schwab_api",
-        kind=ImportKind.POSITIONS, status=status, created_at=created_at or _now(),
+        user_id=user.id,
+        account_hash=account_hash,
+        source="schwab_api",
+        kind=ImportKind.POSITIONS,
+        status=status,
+        created_at=created_at or _now(),
     )
     db.add(run)
     await db.flush()
@@ -67,8 +79,12 @@ async def _seed_run(
         for symbol, asset_type, qty, avg in positions:
             db.add(
                 ImportedPosition(
-                    import_run_id=run.id, user_id=user.id, account_hash=account_hash,
-                    source="schwab_api", symbol=symbol, asset_type=asset_type,
+                    import_run_id=run.id,
+                    user_id=user.id,
+                    account_hash=account_hash,
+                    source="schwab_api",
+                    symbol=symbol,
+                    asset_type=asset_type,
                     quantity=Decimal(str(qty)),
                     long_quantity=Decimal(str(qty)) if qty >= 0 else Decimal("0"),
                     short_quantity=Decimal("0") if qty >= 0 else Decimal(str(-qty)),
@@ -80,18 +96,27 @@ async def _seed_run(
     return run
 
 
-async def _trade(authed_client, symbol, qty, price, account_id, *, trade_type="buy", days_ago=5):
+async def _trade(
+    authed_client, symbol, qty, price, account_id, *, trade_type="buy", days_ago=5
+):
     executed = (datetime.now(timezone.utc) - timedelta(days=days_ago)).isoformat()
-    return await authed_client.post("/api/v1/trades", json={
-        "symbol": symbol, "trade_type": trade_type, "quantity": str(qty),
-        "price": str(price), "executed_at": executed, "account_id": account_id,
-    })
+    return await authed_client.post(
+        "/api/v1/trades",
+        json={
+            "symbol": symbol,
+            "trade_type": trade_type,
+            "quantity": str(qty),
+            "price": str(price),
+            "executed_at": executed,
+            "account_id": account_id,
+        },
+    )
 
 
 async def _make_account(authed_client, name="Roth"):
-    return (
-        await authed_client.post("/api/v1/accounts", json={"name": name})
-    ).json()["data"]
+    return (await authed_client.post("/api/v1/accounts", json={"name": name})).json()[
+        "data"
+    ]
 
 
 async def _adopt(authed_client, account_id):
@@ -139,6 +164,7 @@ class TestAdoptGuards:
         await _seed_run(db, test_user, [("AAPL", "EQUITY", 1, 10)])
         await db.commit()
         import app.core.demo as demo
+
         monkeypatch.setattr(demo, "is_demo_mode", lambda: True)
         assert (await _adopt(authed_client, acct["id"])).status_code == 403
 
@@ -170,9 +196,9 @@ class TestAdoptDeltas:
         assert row["status"] == "created"
 
         # The created trade carries the provenance stamps (§2).
-        t = (
-            await authed_client.get(f"/api/v1/trades/{row['trade_id']}")
-        ).json()["data"]
+        t = (await authed_client.get(f"/api/v1/trades/{row['trade_id']}")).json()[
+            "data"
+        ]
         assert t["is_synthetic"] is True
         assert t["source"] == "schwab_api"
         assert t["basis_is_estimated"] is False
@@ -247,9 +273,9 @@ class TestAdoptDeltas:
         assert Decimal(row["quantity"]) == Decimal("2")
         assert Decimal(row["price"]) == Decimal("140")
         assert row["basis_is_estimated"] is True
-        t = (
-            await authed_client.get(f"/api/v1/trades/{row['trade_id']}")
-        ).json()["data"]
+        t = (await authed_client.get(f"/api/v1/trades/{row['trade_id']}")).json()[
+            "data"
+        ]
         assert t["basis_is_estimated"] is True
 
 
@@ -406,7 +432,12 @@ class TestAdoptFailures:
         return sorted((t["equity"]["symbol"], Decimal(t["quantity"])) for t in trades)
 
     async def test_the_middle_stock_fails_and_a_second_try_adopts_it_once(
-        self, authed_client: AsyncClient, db: AsyncSession, test_user, monkeypatch, caplog
+        self,
+        authed_client: AsyncClient,
+        db: AsyncSession,
+        test_user,
+        monkeypatch,
+        caplog,
     ):
         account_id, ids = await self._three_to_adopt(authed_client, db, test_user)
 
@@ -430,7 +461,9 @@ class TestAdoptFailures:
         assert data["adopted"][0]["status"] == "created"
         assert data["skipped"] == data["failed"] == []
         assert await self._stored(authed_client) == [
-            ("AAA", 5), ("BBB", 5), ("CCC", 5),
+            ("AAA", 5),
+            ("BBB", 5),
+            ("CCC", 5),
         ]
 
     async def test_every_stock_fails(
@@ -458,9 +491,7 @@ class TestAdoptFailures:
         async def info_the_database_refuses(self, symbol):
             return {"symbol": symbol, "currency": "longer than the column"}
 
-        monkeypatch.setattr(
-            YahooFinanceProvider, "get_info", info_the_database_refuses
-        )
+        monkeypatch.setattr(YahooFinanceProvider, "get_info", info_the_database_refuses)
 
         data = (await _adopt(authed_client, account_id)).json()["data"]
 
@@ -560,9 +591,13 @@ class TestSyntheticEditAndDetachEndpoints:
         self, authed_client: AsyncClient, db: AsyncSession, test_user
     ):
         tid = await self._adopt_one_buy(authed_client, db, test_user)
-        assert (await authed_client.post(f"/api/v1/trades/{tid}/detach")).status_code == 200
+        assert (
+            await authed_client.post(f"/api/v1/trades/{tid}/detach")
+        ).status_code == 200
         # Second detach on the now-manual trade is a no-op 200.
-        assert (await authed_client.post(f"/api/v1/trades/{tid}/detach")).status_code == 200
+        assert (
+            await authed_client.post(f"/api/v1/trades/{tid}/detach")
+        ).status_code == 200
 
     async def test_detach_unknown_404(self, authed_client: AsyncClient):
         assert (
@@ -574,6 +609,7 @@ class TestSyntheticEditAndDetachEndpoints:
     ):
         tid = await self._adopt_one_buy(authed_client, db, test_user)
         import app.core.demo as demo
+
         monkeypatch.setattr(demo, "is_demo_mode", lambda: True)
         assert (
             await authed_client.post(f"/api/v1/trades/{tid}/detach")

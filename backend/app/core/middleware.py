@@ -48,7 +48,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                 "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
             )
         else:
-            response.headers["Content-Security-Policy"] = settings.CONTENT_SECURITY_POLICY
+            response.headers["Content-Security-Policy"] = (
+                settings.CONTENT_SECURITY_POLICY
+            )
 
         # Prevent caching of sensitive data
         if request.url.path.startswith("/api/v1/auth"):

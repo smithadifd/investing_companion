@@ -24,12 +24,23 @@ async def _round_trip(db: AsyncSession, user, symbol: str):
     equity = await create_test_equity(db, symbol=symbol)
     acct = await create_test_account(db, user, name=f"Acct {symbol}")
     buy = await create_test_trade(
-        db, equity, user, quantity=Decimal("10"), price=Decimal("100"),
-        account_id=acct.id, executed_at=_at(10),
+        db,
+        equity,
+        user,
+        quantity=Decimal("10"),
+        price=Decimal("100"),
+        account_id=acct.id,
+        executed_at=_at(10),
     )
     sell = await create_test_trade(
-        db, equity, user, trade_type=TradeType.SELL, quantity=Decimal("10"),
-        price=Decimal("90"), account_id=acct.id, executed_at=_at(5),
+        db,
+        equity,
+        user,
+        trade_type=TradeType.SELL,
+        quantity=Decimal("10"),
+        price=Decimal("90"),
+        account_id=acct.id,
+        executed_at=_at(5),
     )
     await service._recalculate_pairs(user.id, equity.id)
     pairs = await db.scalar(select(func.count()).select_from(TradePair))

@@ -94,13 +94,17 @@ def plan_earnings_supersede(
     plan = EarningsSupersedePlan()
     plan.blocked_by = [r for r in future_rows if r.source != EventSource.YAHOO.value]
     movable = [
-        r for r in future_rows if r.source == EventSource.YAHOO.value and r.event_date > today
+        r
+        for r in future_rows
+        if r.source == EventSource.YAHOO.value and r.event_date > today
     ]
     if plan.blocked_by:
         plan.manual_mismatch = any(r.event_date != yahoo_date for r in plan.blocked_by)
         plan.delete = movable
         return plan
-    stale = sorted((r for r in movable if r.event_date != yahoo_date), key=lambda r: r.event_date)
+    stale = sorted(
+        (r for r in movable if r.event_date != yahoo_date), key=lambda r: r.event_date
+    )
     if any(r.event_date == yahoo_date for r in future_rows):
         plan.delete = stale
     elif stale:
@@ -167,7 +171,9 @@ class EconomicEventService:
                         )
                 elif filters.watchlist_only:
                     # No watchlist items, show nothing (no macro, no equities)
-                    stmt = stmt.where(EconomicEvent.equity_id == -1)  # Impossible condition
+                    stmt = stmt.where(
+                        EconomicEvent.equity_id == -1
+                    )  # Impossible condition
 
         # Custom events are user-specific
         stmt = stmt.where(
@@ -266,9 +272,7 @@ class EconomicEventService:
 
         return await self._to_response(event)
 
-    async def delete_event(
-        self, event_id: uuid.UUID, user_id: uuid.UUID
-    ) -> bool:
+    async def delete_event(self, event_id: uuid.UUID, user_id: uuid.UUID) -> bool:
         """Delete a custom event."""
         stmt = select(EconomicEvent).where(
             EconomicEvent.id == event_id,
@@ -299,7 +303,7 @@ class EconomicEventService:
         # Only delete system events (source != 'manual'), not user custom events
         stmt = delete(EconomicEvent).where(
             EconomicEvent.equity_id == equity.id,
-            EconomicEvent.source != 'manual',  # Preserve user's custom events
+            EconomicEvent.source != "manual",  # Preserve user's custom events
         )
         result = await self.db.execute(stmt)
         await self.db.commit()
@@ -725,9 +729,7 @@ class EconomicEventService:
     # Statistics
     # -------------------------------------------------------------------------
 
-    async def get_stats(
-        self, user_id: uuid.UUID | None = None
-    ) -> EventStats:
+    async def get_stats(self, user_id: uuid.UUID | None = None) -> EventStats:
         """Get event statistics."""
         today = date.today()
         week_end = today + timedelta(days=7)

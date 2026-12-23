@@ -47,8 +47,12 @@ def get_nav_service(db: AsyncSession = Depends(get_db)) -> NavService:
 async def list_trades(
     equity_id: int | None = Query(None, description="Filter by equity ID"),
     trade_type: TradeType | None = Query(None, description="Filter by trade type"),
-    start_date: datetime | None = Query(None, description="Filter trades after this date"),
-    end_date: datetime | None = Query(None, description="Filter trades before this date"),
+    start_date: datetime | None = Query(
+        None, description="Filter trades after this date"
+    ),
+    end_date: datetime | None = Query(
+        None, description="Filter trades before this date"
+    ),
     account_id: int | None = Query(None, description="Filter by account ID"),
     unassigned: bool = Query(False, description="Only trades with no account"),
     limit: int = Query(100, ge=1, le=500, description="Max results to return"),
@@ -84,7 +88,9 @@ async def list_trades(
     return ListResponse(data=trades, meta=meta)
 
 
-@router.post("", response_model=DataResponse[TradeResponse], status_code=status.HTTP_201_CREATED)
+@router.post(
+    "", response_model=DataResponse[TradeResponse], status_code=status.HTTP_201_CREATED
+)
 async def create_trade(
     data: TradeCreate,
     _demo_guard: None = Depends(require_not_demo),
@@ -177,7 +183,9 @@ async def get_nav(
 
 @router.get("/performance", response_model=DataResponse[PerformanceReport])
 async def get_performance(
-    start_date: datetime | None = Query(None, description="Start of performance period"),
+    start_date: datetime | None = Query(
+        None, description="Start of performance period"
+    ),
     end_date: datetime | None = Query(None, description="End of performance period"),
     current_user: User = Depends(get_current_user),
     service: TradeService = Depends(get_trade_service),

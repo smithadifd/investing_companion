@@ -9,7 +9,9 @@ from app.services.api_token import ApiTokenService, hash_api_token
 from scripts import mint_api_token
 
 
-async def test_mint_prints_token_once_and_stores_only_hash(db, test_user, capsys, caplog):
+async def test_mint_prints_token_once_and_stores_only_hash(
+    db, test_user, capsys, caplog
+):
     caplog.set_level(logging.DEBUG)
 
     code = await mint_api_token.run(
@@ -55,12 +57,27 @@ async def test_mint_by_user_id_with_expiry(db, test_user, capsys):
 
 
 async def test_mint_rejects_unknown_scope_and_unknown_user(db, test_user, capsys):
-    assert await mint_api_token.run(
-        db, ["mint", "--user", test_user.email, "--name", "x", "--scope", "trades:write"]
-    ) == 1
-    assert await mint_api_token.run(
-        db, ["mint", "--user", "nobody@example.com", "--name", "x"]
-    ) == 1
+    assert (
+        await mint_api_token.run(
+            db,
+            [
+                "mint",
+                "--user",
+                test_user.email,
+                "--name",
+                "x",
+                "--scope",
+                "trades:write",
+            ],
+        )
+        == 1
+    )
+    assert (
+        await mint_api_token.run(
+            db, ["mint", "--user", "nobody@example.com", "--name", "x"]
+        )
+        == 1
+    )
     out, _ = capsys.readouterr()
     assert out == ""
     rows = (await db.execute(select(ApiToken))).scalars().all()
@@ -112,7 +129,9 @@ async def test_list_shows_expired_and_revoked_state(db, test_user, capsys):
     expired, _ = await service.create(test_user.id, "old", ["pack:read"])
     expired.expires_at = past  # create() takes any expiry; set it in the past here
     await db.commit()
-    live, _ = await service.create(test_user.id, "live", ["pack:read"], expires_at=future)
+    live, _ = await service.create(
+        test_user.id, "live", ["pack:read"], expires_at=future
+    )
     revoked, _ = await service.create(test_user.id, "gone", ["pack:read"])
     await service.revoke(revoked)
 
@@ -130,8 +149,15 @@ async def test_mint_with_pack_read_and_advisor_write_scopes(db, test_user, capsy
     code = await mint_api_token.run(
         db,
         [
-            "mint", "--user", test_user.email, "--name", "hub",
-            "--scope", "pack:read", "--scope", "advisor:write",
+            "mint",
+            "--user",
+            test_user.email,
+            "--name",
+            "hub",
+            "--scope",
+            "pack:read",
+            "--scope",
+            "advisor:write",
         ],
     )
     capsys.readouterr()

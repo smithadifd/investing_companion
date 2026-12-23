@@ -326,24 +326,6 @@ what stood before the token is gone too. The line about a refused WebSocket hand
 treated the same way. A reverse proxy in front keeps its own log, which this does not
 change.
 
-What stays open:
-
-- **Tokens the redaction does not recognise.** The second half of a token that arrives
-  without its `ict_` start. A token in capitals, which no longer works as a token.
-- **Symbols.** Only the lines that look up or create an equity are redacted. Other lines
-  log a symbol as the caller sent it, often with the text of an error, among them the peer
-  lookup, the news service, and the Yahoo, Finnhub and Schwab quote providers. Error
-  messages of the Yahoo client library can repeat the symbol too.
-- **News.** The news agent's line about a duplicate article holds the article's full
-  public address.
-- **The request line.** The access log writes the method as it was sent. The `httptools`
-  parser, used in production, accepts only a fixed list of methods; `h11` accepts any
-  word, a token included. `h11` also leaves a `#` part in the request target, which is
-  written with the path; only an API token in it is redacted.
-- **Development and debug logs.** With `ENVIRONMENT=development` the database logger
-  writes each statement with its values. The `websockets` library writes the path, query
-  and headers of a handshake at DEBUG, which is off by default.
-
 ### Suspicious Activity
 
 Watch for:

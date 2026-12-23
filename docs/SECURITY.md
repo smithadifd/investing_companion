@@ -319,10 +319,11 @@ docker logs investing_traefik 2>&1 | grep -i "429"
 
 The API's access log names the client, method, path and status of each request. It
 leaves out the query string, which can hold a login code, and shows an API token in a
-path as `ict_[redacted]`. Whatever followed the token is dropped. When an escape is itself
-escaped, or the text does not decode to the end, `ict_[redacted]` replaces the whole path,
-so what stood before the token is gone too. The line about a refused WebSocket handshake
-is treated the same way. A reverse proxy in front keeps its own log, which this does not
+path as `ict_[redacted]`. Whatever followed the token is dropped. When the token's start
+is hidden by an escape that is broken up by another one (`%6%39` for "i"), or the text
+before a token does not decode to the end, `ict_[redacted]` replaces the whole path, so
+what stood before the token is gone too. The line about a refused WebSocket handshake is
+treated the same way. A reverse proxy in front keeps its own log, which this does not
 change.
 
 What stays open:
@@ -338,7 +339,7 @@ What stays open:
 - **The request line.** The access log writes the method as it was sent. The `httptools`
   parser, used in production, accepts only a fixed list of methods; `h11` accepts any
   word, a token included. `h11` also leaves a `#` part in the request target, which is
-  written whole.
+  written with the path; only an API token in it is redacted.
 - **Development and debug logs.** With `ENVIRONMENT=development` the database logger
   writes each statement with its values. The `websockets` library writes the path, query
   and headers of a handshake at DEBUG, which is off by default.

@@ -56,15 +56,30 @@ Generate `SECRET_KEY` with:
 python3 -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-`CORS_ORIGINS` can stay empty with this compose file; the API then allows no other web origin. The pages reach the API on their own address, so the browser needs no permission. Set it only if a page on another address calls the API, including one that calls port `8000` directly: list that page's origin exactly, for example `https://tools.home`, and separate several with commas.
+`CORS_ORIGINS` can stay empty with this compose file; the API then allows no other web origin. The pages call the API on their own address, which your proxy forwards to port `8000` (see [Reverse proxy setup](#reverse-proxy-setup)), so the browser needs no permission. Set it only if a page on another address calls the API, including one that calls port `8000` directly: list that page's origin exactly, for example `https://tools.home`, and separate several with commas.
 
 `NEXT_PUBLIC_API_URL` defaults to `/api/v1` inside the compose file (baked into the frontend build), so the frontend calls the API through a relative path. You do not need to set this unless you change the routing.
 
 ## Reverse proxy setup
 
-The compose file does not include a proxy service. You point your external proxy (Caddy, Nginx, etc.) at the NAS IP on port `3000` for the frontend and at port `8000` for the API, or you proxy everything through port `3000` and let the frontend proxy API requests.
+The compose file does not include a proxy service. Your external proxy (Caddy, Nginx, etc.) needs two routes to the NAS IP under one address: `/api` to port `8000` for the API, and everything else to port `3000` for the frontend.
 
-Because `NEXT_PUBLIC_API_URL` is set to `/api/v1` at build time, API requests from the browser go to the same origin as the frontend — meaning a single proxy entry pointing at `nas-ip:3000` is usually enough. The API on port `8000` only needs to be reachable from inside the Docker network and from the NAS host itself (for `docker exec` commands).
+Because `NEXT_PUBLIC_API_URL` is set to `/api/v1` at build time, API requests from the browser go to the same origin as the frontend. The frontend does not forward them to the API, so a single entry pointing at `nas-ip:3000` is not enough: the pages load, but signing in fails. With Caddy:
+
+```text
+invest.home {
+    tls internal
+
+    handle /api/* {
+        reverse_proxy nas-ip:8000
+    }
+    handle {
+        reverse_proxy nas-ip:3000
+    }
+}
+```
+
+Keep the `/api` prefix when forwarding; the API expects it. `tls internal` makes Caddy sign the certificate itself, for a name that has no public one. The machine that runs the proxy must be able to reach both ports.
 
 Do not expose port `5432` (PostgreSQL) or `6379` (Redis) outside the Docker network. Neither service has a port binding in `docker-compose.local.yml`.
 

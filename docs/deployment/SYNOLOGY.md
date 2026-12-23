@@ -223,11 +223,18 @@ With `docker-compose.yml`, which the commands in this guide use, the pages call 
 CORS_ORIGINS=http://<your-nas-ip>:3000
 ```
 
-With `docker-compose.local.yml`, the pages reach the API on their own address, so leave it empty. Set it only if a page on another address calls the API, port 8000 included, and then list that page's address. Separate several addresses with commas.
+With `docker-compose.local.yml`, the pages call the API at `/api/v1` on their own address, so leave it empty. This needs a reverse proxy that sends `/api` to port 8000 and everything else to port 3000; the frontend does not forward API requests itself. Set `CORS_ORIGINS` only if a page on another address calls the API, port 8000 included, and then list that page's address. Separate several addresses with commas.
 
-After changing, recreate the API container (`restart` would keep the old value):
+After changing, recreate the API container (`restart` would keep the old value). Use the same `-f` options as when you started the app; without any, the command uses `docker-compose.yml`, which has other volumes.
+
+With `docker-compose.yml`:
 ```bash
 docker-compose --env-file .env.production up -d api
+```
+
+With `docker-compose.local.yml`:
+```bash
+docker-compose -f docker-compose.local.yml --env-file .env.production up -d api
 ```
 
 ### Permission Errors

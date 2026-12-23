@@ -104,7 +104,7 @@ echo "-- plan text names the build step --"
 echo "$OUT_1" | grep -q -- "--build" \
     && check "plan text contains --build" 0 \
     || check "plan text contains --build" 1
-echo "$OUT_1" | grep -q "api, celery_worker, celery_beat, no-such-service" \
+echo "$OUT_1" | grep -q "api, celery_worker, celery_beat, frontend" \
     && check "plan text names the four build-only services" 0 \
     || check "plan text names the four build-only services" 1
 echo ""

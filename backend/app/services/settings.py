@@ -183,10 +183,10 @@ class SettingsService:
             return self._multi_fernet.decrypt(encrypted_value.encode()).decode()
         except (InvalidToken, ValueError) as exc:
             prefix = encrypted_value.split(":", 1)[0]
-            version = (
-                prefix
-                if prefix in (_VERSION_PRIMARY, _VERSION_LEGACY)
-                else "unversioned"
+            # The logged word comes from the constants, never from the stored value.
+            version = next(
+                (v for v in (_VERSION_PRIMARY, _VERSION_LEGACY) if v == prefix),
+                "unversioned",
             )
             logger.error(
                 "Failed to decrypt a stored secret (version=%s): %s. This is a "

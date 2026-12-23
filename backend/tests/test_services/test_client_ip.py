@@ -4,8 +4,12 @@ X-Forwarded-For is only honored when the direct peer is a configured trusted
 proxy — otherwise a client could spoof its rate-limit key. DB-free.
 """
 
+import logging
+
+import pytest
 from starlette.requests import Request
 
+from app.core.config import Settings
 from app.core.config import settings as app_settings
 from app.core.dependencies import get_client_ip
 
@@ -79,3 +83,35 @@ def test_malformed_trusted_proxy_entry_is_ignored(monkeypatch):
     monkeypatch.setattr(app_settings, "TRUSTED_PROXIES", ["not-an-ip", "10.0.0.1"])
     req = _req("10.0.0.1", xff="8.8.8.8")
     assert get_client_ip(req) == "8.8.8.8"  # malformed entry skipped, valid one honored
+
+
+@pytest.mark.parametrize(
+    "configured,positions",
+    [
+        pytest.param(["10.0.0.9", "not-an-ip"], [2], id="list"),
+        pytest.param(["10.0.0.9", "", "not-an-ip"], [2, 3], id="list-with-empty-entry"),
+        pytest.param("10.0.0.9, not-an-ip", [2], id="text"),
+        pytest.param("10.0.0.9,,not-an-ip", [2], id="text-with-empty-part"),
+    ],
+)
+def test_malformed_entry_line_names_the_position_not_the_value(
+    monkeypatch, caplog, configured, positions
+):
+    """The number counts the parsed list, where a text value has lost its empty parts."""
+    entries = Settings.parse_trusted_proxies(configured)
+    monkeypatch.setattr(app_settings, "TRUSTED_PROXIES", entries)
+    with caplog.at_level(logging.DEBUG, logger="app.core.dependencies"):
+        assert get_client_ip(_req("192.0.2.50")) == "192.0.2.50"
+    lines = [
+        (r.levelno, r.getMessage())
+        for r in caplog.records
+        if r.name == "app.core.dependencies"
+    ]
+    assert lines == [
+        (
+            logging.WARNING,
+            f"Ignoring malformed TRUSTED_PROXIES entry {n}: not an address or network",
+        )
+        for n in positions
+    ]
+    assert all("not-an-ip" not in message for _, message in lines)

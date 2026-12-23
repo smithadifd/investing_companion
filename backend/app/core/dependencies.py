@@ -80,8 +80,8 @@ async def _principal_from_api_token(
 
     if needed_scope not in (api_token.scopes or []):
         logger.warning(
-            "API token id=%s prefix=%s lacks scope %s for %s %s",
-            api_token.id, api_token.token_prefix, needed_scope,
+            "API token id=%s prefix=%s lacks the scope for %s %s",
+            api_token.id, api_token.token_prefix,
             request.method, redact_tokens(route_path(request.scope)),
         )
         raise HTTPException(
@@ -248,12 +248,17 @@ def _is_trusted_proxy(ip: str | None) -> bool:
         addr = ipaddress.ip_address(ip)
     except ValueError:
         return False
-    for entry in settings.TRUSTED_PROXIES:
+    for position, entry in enumerate(settings.TRUSTED_PROXIES, start=1):
         try:
             if addr in ipaddress.ip_network(entry, strict=False):
                 return True
         except ValueError:
-            logger.warning("Ignoring malformed TRUSTED_PROXIES entry: %r", entry)
+            # The position in the parsed list: empty parts of a comma-separated
+            # value are dropped before this and are not counted.
+            logger.warning(
+                "Ignoring malformed TRUSTED_PROXIES entry %d: not an address or network",
+                position,
+            )
     return False
 
 

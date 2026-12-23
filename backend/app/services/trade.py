@@ -433,14 +433,19 @@ class TradeService:
 
     async def delete_trade(self, trade_id: int, user_id: UUID) -> bool:
         """Delete a trade and recalculate P&L pairs."""
-        stmt = select(Trade).where(Trade.id == trade_id, Trade.user_id == user_id)
-        result = await self.db.execute(stmt)
-        trade = result.scalar_one_or_none()
-
-        if not trade:
+        owned = (Trade.id == trade_id, Trade.user_id == user_id)
+        equity_id = await self.db.scalar(select(Trade.equity_id).where(*owned))
+        if equity_id is None:
             return False
 
-        equity_id = trade.equity_id
+        # Read the trade only once the lock is held: another request may have
+        # deleted it during the wait.
+        await self._lock_pairs(user_id, equity_id)
+        trade = await self.db.scalar(select(Trade).where(*owned))
+        if not trade:
+            # Nothing to write; this ends the transaction and so the lock.
+            await self.db.commit()
+            return False
 
         # Drop the trade's pairs first. The FKs cascade in the database, but the
         # ORM relationships would otherwise null the NOT NULL pair columns before
@@ -563,23 +568,29 @@ class TradeService:
         start_date: datetime | None = None,
         end_date: datetime | None = None,
     ) -> PerformanceReport:
-        """Calculate trading performance metrics."""
+        """Calculate trading performance metrics.
+
+        The period selects by the closing trade's date, both ends included.
+        ``calculated_at`` cannot serve: any later trade in the stock rebuilds
+        all its matches and moves it.
+        """
         conditions = [TradePair.user_id == user_id]
         if start_date:
-            conditions.append(TradePair.calculated_at >= start_date)
+            conditions.append(Trade.executed_at >= start_date)
         if end_date:
-            conditions.append(TradePair.calculated_at <= end_date)
+            conditions.append(Trade.executed_at <= end_date)
 
         # Fetch all trade pairs
         stmt = (
             select(TradePair)
+            .join(Trade, TradePair.close_trade_id == Trade.id)
             .options(
                 selectinload(TradePair.equity),
                 selectinload(TradePair.open_trade),
                 selectinload(TradePair.close_trade),
             )
             .where(and_(*conditions))
-            .order_by(TradePair.calculated_at)
+            .order_by(Trade.executed_at, TradePair.id)
         )
         result = await self.db.execute(stmt)
         pairs = result.scalars().all()
@@ -678,13 +689,30 @@ class TradeService:
             )
         ) > 0
 
+    async def _lock_pairs(self, user_id: UUID, equity_id: int) -> None:
+        """Make writers of one user's matches in one stock take turns.
+
+        Held until the transaction ends. Take it before the first statement
+        that locks a trade or match row of that stock, and read rows after it:
+        what was read before the wait may be out of date.
+        """
+        key = f"trade_pairs:{user_id}:{equity_id}"
+        await self.db.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0)))
+        )
+
     async def _recalculate_pairs(self, user_id: UUID, equity_id: int) -> None:
         """Recalculate all trade pairs for an equity using FIFO method.
 
         FIFO matching is partitioned by account: a sell in one account only
         matches buys in that same account. The unassigned bucket (account_id
         NULL) is its own partition.
+
+        Trade changes must be flushed before the call: the trades are read
+        again from the database, over whatever this session holds.
         """
+        await self._lock_pairs(user_id, equity_id)
+
         # Delete existing pairs for this equity
         stmt = select(TradePair).where(
             TradePair.user_id == user_id,
@@ -703,6 +731,7 @@ class TradeService:
             select(Trade)
             .where(Trade.user_id == user_id, Trade.equity_id == equity_id)
             .order_by(Trade.executed_at, Trade.id)
+            .execution_options(populate_existing=True)
         )
         result = await self.db.execute(stmt)
         trades = result.scalars().all()

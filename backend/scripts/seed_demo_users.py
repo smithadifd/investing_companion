@@ -11,7 +11,8 @@ Creates:
 
 Idempotent — skips creation if demo user already exists. The thesis enrichment
 runs on every seed, so a database seeded before it existed gains the values too;
-it only ever fills empty fields.
+it only ever fills empty fields. Matching the demo user's sales to their buys
+runs on every seed for the same reason; it never changes a trade.
 
 Usage:
     cd backend
@@ -33,6 +34,7 @@ from app.db.models.watchlist import Watchlist, WatchlistItem
 from app.db.models.alert import Alert
 from app.services.auth import AuthService
 from app.services.equity import EquityService
+from app.services.trade import TradeService
 
 DEMO_EMAIL = "demo@example.com"
 DEMO_PASSWORD = "demo1234!"
@@ -218,11 +220,28 @@ async def enrich_demo_theses(db) -> int:
     return written
 
 
+async def match_trades(db, user_id) -> None:
+    """Match the user's sales to their buys, as the app does after each logged trade.
+
+    Realized P&L is summed from these matches, so trades inserted directly
+    count as zero without this step. It re-derives the matches from the stored
+    trades, so running it again gives the same result.
+    """
+    trade_service = TradeService(db)
+    result = await db.execute(
+        select(Trade.equity_id).where(Trade.user_id == user_id).distinct()
+    )
+    for equity_id in result.scalars().all():
+        await trade_service._recalculate_pairs(user_id, equity_id)
+
+
 async def seed_trades(db, user_id: int) -> None:
     """Create synthetic trades for a realistic portfolio."""
     result = await db.execute(select(Trade).where(Trade.user_id == user_id).limit(1))
     if result.scalar_one_or_none():
         print("Trades already exist, skipping")
+        # A database seeded before the matching step existed still needs it.
+        await match_trades(db, user_id)
         return
 
     now = datetime.now(timezone.utc)
@@ -259,6 +278,7 @@ async def seed_trades(db, user_id: int) -> None:
         db.add(trade)
 
     await db.commit()
+    await match_trades(db, user_id)
     print(f"Created {len(trade_data)} trades")
 
 

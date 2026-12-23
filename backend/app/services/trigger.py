@@ -174,7 +174,9 @@ class TriggerService:
         trigger = await self._get(trigger_id)
         if not trigger:
             return False
-        await self.db.delete(trigger)
+        # One statement, not session.delete(): that would delete the loaded links
+        # one by one first, and each would be recorded as a change of the entry.
+        await self.db.execute(delete(Trigger).where(Trigger.id == trigger.id))
         await self.db.commit()
         return True
 
@@ -237,7 +239,11 @@ class TriggerService:
         return result.scalar_one_or_none()
 
     async def _set_alert_links(self, trigger: Trigger, alert_ids: list[int]) -> None:
-        """Replace the trigger's alert links, validating the alerts exist."""
+        """Make ``alert_ids`` the trigger's links, validating the alerts exist.
+
+        Only the difference is written: every link added or removed is recorded
+        as a change.
+        """
         if alert_ids:
             alert_stmt = select(Alert.id).where(Alert.id.in_(alert_ids))
             # Only the caller's own alerts may be linked to their triggers
@@ -248,12 +254,23 @@ class TriggerService:
             missing = set(alert_ids) - found
             if missing:
                 raise ValueError(f"Unknown alert ids: {sorted(missing)}")
-        # Replace links via explicit delete+insert: assigning to the lazy
+        # Write links via explicit delete+insert: assigning to the lazy
         # relationship would trigger a synchronous load (MissingGreenlet)
-        await self.db.execute(
-            delete(TriggerAlertLink).where(TriggerAlertLink.trigger_id == trigger.id)
+        result = await self.db.execute(
+            select(TriggerAlertLink.alert_id).where(
+                TriggerAlertLink.trigger_id == trigger.id
+            )
         )
-        for aid in dict.fromkeys(alert_ids):  # de-dupe, keep order
+        current = set(result.scalars().all())
+        wanted = set(alert_ids)
+        if current - wanted:
+            await self.db.execute(
+                delete(TriggerAlertLink).where(
+                    TriggerAlertLink.trigger_id == trigger.id,
+                    TriggerAlertLink.alert_id.in_(current - wanted),
+                )
+            )
+        for aid in sorted(wanted - current):
             self.db.add(TriggerAlertLink(trigger_id=trigger.id, alert_id=aid))
         await self.db.flush()
 

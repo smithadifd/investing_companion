@@ -124,8 +124,14 @@ API_TOKEN_ROUTE_DENIED_DETAIL = "API tokens cannot access this endpoint"
 
 # Anything token-shaped: the prefix followed by the URL-safe characters a token
 # is made of. Used to scrub client-controlled text before it is logged.
-_TOKEN_SHAPED = re.compile(re.escape(API_TOKEN_PREFIX) + r"[A-Za-z0-9_\-]*")
-_REDACTED = API_TOKEN_PREFIX + "[redacted]"
+# The server decodes a path once, so a token that was percent-encoded more than
+# once arrives still encoded: each prefix character also matches as "%69" or
+# "%2569", and "%" counts as part of the token.
+_PREFIX_ANY_SPELLING = "".join(
+    f"(?:{re.escape(c)}|%(?:25)*(?i:{ord(c):02x}))" for c in API_TOKEN_PREFIX
+)
+_TOKEN_SHAPED = re.compile(_PREFIX_ANY_SPELLING + r"[A-Za-z0-9_%\-]*")
+_REDACTED = "ict_[redacted]"
 
 
 def redact_tokens(text: str) -> str:

@@ -7,9 +7,10 @@ no trade, replay idempotency, a new run with further drift -> a second
 adjustment, zero-crossing/negative -> manual review (no trade), the synthetic
 edit-422 + detach flow, delete of a synthetic trade, the demo guard, user
 scoping, plus the §3 estimated-basis quote fallback and the no-link/never-
-imported 409 guards.
+imported 409 guards. A stock that fails is named and does not stop the others.
 """
 
+import logging
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from types import SimpleNamespace
@@ -24,6 +25,10 @@ from app.db.models.broker_import import (
     ImportKind,
     ImportStatus,
 )
+from app.services import trade as trade_module
+from app.services.adoption import FAILED_REASON
+from app.services.data_providers.yahoo import YahooFinanceProvider
+from app.services.trade import TradeService
 from tests.factories import (
     create_test_account,
     create_test_equity,
@@ -390,6 +395,146 @@ class TestAdoptManualReview:
         assert data["adopted"] == []
         assert len(data["skipped"]) == 1
         assert data["skipped"][0]["reason"] == "ineligible"
+
+
+class TestAdoptFailures:
+    """One stock that fails stores nothing, is named, and stops no other."""
+
+    SYMBOLS = ("AAA", "BBB", "CCC")
+
+    async def _three_to_adopt(self, authed_client, db, test_user, known=SYMBOLS):
+        """An account that lacks 5 shares each of three stocks; the stock ids."""
+        acct = await _make_account(authed_client)
+        ids = {s: (await create_test_equity(db, symbol=s)).id for s in known}
+        await _link(db, test_user, acct["id"])
+        await _seed_run(db, test_user, [(s, "EQUITY", 5, 10) for s in self.SYMBOLS])
+        await db.commit()
+        return acct["id"], ids
+
+    @staticmethod
+    def _matching_fails_for(patch, *equity_ids):
+        real = trade_module._fee_per_share
+
+        def fee_per_share(trade):
+            if trade.equity_id in equity_ids:
+                raise RuntimeError("internal detail")
+            return real(trade)
+
+        patch.setattr(trade_module, "_fee_per_share", fee_per_share)
+
+    @staticmethod
+    def _symbols(rows):
+        return [r["symbol"] for r in rows]
+
+    @staticmethod
+    async def _stored(authed_client):
+        trades = (await authed_client.get("/api/v1/trades")).json()["data"]
+        return sorted((t["equity"]["symbol"], Decimal(t["quantity"])) for t in trades)
+
+    async def test_the_middle_stock_fails_and_a_second_try_adopts_it_once(
+        self,
+        authed_client: AsyncClient,
+        db: AsyncSession,
+        test_user,
+        monkeypatch,
+        caplog,
+    ):
+        account_id, ids = await self._three_to_adopt(authed_client, db, test_user)
+
+        with monkeypatch.context() as patch, caplog.at_level(logging.ERROR):
+            self._matching_fails_for(patch, ids["BBB"])
+            first = await _adopt(authed_client, account_id)
+
+        data = first.json()["data"]
+        assert first.status_code == 207
+        assert self._symbols(data["adopted"]) == ["AAA", "CCC"]
+        assert data["skipped"] == []
+        assert data["failed"] == [{"symbol": "BBB", "reason": FAILED_REASON}]
+        assert "Adoption failed for BBB" in caplog.text
+        assert await self._stored(authed_client) == [("AAA", 5), ("CCC", 5)]
+
+        second = await _adopt(authed_client, account_id)
+
+        data = second.json()["data"]
+        assert second.status_code == 201
+        assert self._symbols(data["adopted"]) == ["BBB"]
+        assert data["adopted"][0]["status"] == "created"
+        assert data["skipped"] == data["failed"] == []
+        assert await self._stored(authed_client) == [
+            ("AAA", 5),
+            ("BBB", 5),
+            ("CCC", 5),
+        ]
+
+    async def test_every_stock_fails(
+        self, authed_client: AsyncClient, db: AsyncSession, test_user, monkeypatch
+    ):
+        account_id, ids = await self._three_to_adopt(authed_client, db, test_user)
+        self._matching_fails_for(monkeypatch, *ids.values())
+
+        resp = await _adopt(authed_client, account_id)
+
+        data = resp.json()["data"]
+        assert resp.status_code == 207
+        assert data["adopted"] == data["skipped"] == []
+        assert self._symbols(data["failed"]) == ["AAA", "BBB", "CCC"]
+        assert await self._stored(authed_client) == []
+
+    async def test_a_database_error_while_creating_the_stock_is_a_failure(
+        self, authed_client: AsyncClient, db: AsyncSession, test_user, monkeypatch
+    ):
+        """The stock lookup answers None for "unknown" and for an error alike."""
+        account_id, _ = await self._three_to_adopt(
+            authed_client, db, test_user, known=("AAA", "CCC")
+        )
+
+        async def info_the_database_refuses(self, symbol):
+            return {"symbol": symbol, "currency": "longer than the column"}
+
+        monkeypatch.setattr(YahooFinanceProvider, "get_info", info_the_database_refuses)
+
+        data = (await _adopt(authed_client, account_id)).json()["data"]
+
+        assert self._symbols(data["adopted"]) == ["AAA", "CCC"]
+        assert data["skipped"] == []
+        assert self._symbols(data["failed"]) == ["BBB"]
+
+    async def test_an_unknown_stock_is_still_skipped(
+        self, authed_client: AsyncClient, db: AsyncSession, test_user, monkeypatch
+    ):
+        account_id, _ = await self._three_to_adopt(
+            authed_client, db, test_user, known=("AAA", "CCC")
+        )
+
+        async def no_info(self, symbol):
+            return None
+
+        monkeypatch.setattr(YahooFinanceProvider, "get_info", no_info)
+
+        resp = await _adopt(authed_client, account_id)
+
+        data = resp.json()["data"]
+        assert resp.status_code == 201
+        assert self._symbols(data["adopted"]) == ["AAA", "CCC"]
+        assert [(s["symbol"], s["reason"]) for s in data["skipped"]] == [
+            ("BBB", "unresolved_equity")
+        ]
+        assert data["failed"] == []
+
+    async def test_a_trade_that_was_not_created_is_not_reported_as_adopted(
+        self, authed_client: AsyncClient, db: AsyncSession, test_user, monkeypatch
+    ):
+        account_id, _ = await self._three_to_adopt(authed_client, db, test_user)
+
+        async def stores_nothing(self, *_args, **_kwargs):
+            return None
+
+        monkeypatch.setattr(TradeService, "create_trade", stores_nothing)
+
+        data = (await _adopt(authed_client, account_id)).json()["data"]
+
+        assert data["adopted"] == []
+        assert self._symbols(data["failed"]) == ["AAA", "BBB", "CCC"]
 
 
 class TestSyntheticEditAndDetachEndpoints:

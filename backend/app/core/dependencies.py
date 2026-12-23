@@ -16,6 +16,7 @@ from app.core.api_token_access import (
     route_path,
 )
 from app.core.config import settings
+from app.db.actor import ACTOR_WEB, set_actor, token_actor
 from app.db.models.api_token import ApiToken
 from app.db.models.user import User
 from app.db.session import get_db
@@ -79,10 +80,9 @@ async def _principal_from_api_token(
 
     if needed_scope not in (api_token.scopes or []):
         logger.warning(
-            "API token id=%s prefix=%s lacks scope %s for %s %s",
+            "API token id=%s prefix=%s lacks the scope for %s %s",
             api_token.id,
             api_token.token_prefix,
-            needed_scope,
             request.method,
             redact_tokens(route_path(request.scope)),
         )
@@ -118,6 +118,9 @@ async def get_current_principal(
     ``app.core.api_token_access.API_TOKEN_ROUTE_ALLOWLIST`` and only with the
     scope that entry requires; anything else is 403. Unknown, revoked or
     expired API tokens are 401.
+
+    For a method other than GET it also tells the database who is writing, for
+    the record of setting changes.
     """
     if not credentials:
         raise HTTPException(
@@ -127,7 +130,12 @@ async def get_current_principal(
         )
 
     if is_api_token(credentials.credentials):
-        return await _principal_from_api_token(request, credentials.credentials, db)
+        principal = await _principal_from_api_token(
+            request, credentials.credentials, db
+        )
+        if request.method != "GET":
+            await set_actor(db, token_actor(principal.api_token.name))
+        return principal
 
     auth_service = AuthService(db)
     user_id = auth_service.decode_access_token(credentials.credentials)
@@ -154,6 +162,8 @@ async def get_current_principal(
             detail="User account is disabled",
         )
 
+    if request.method != "GET":
+        await set_actor(db, ACTOR_WEB)
     return Principal(user=user)
 
 
@@ -245,12 +255,17 @@ def _is_trusted_proxy(ip: str | None) -> bool:
         addr = ipaddress.ip_address(ip)
     except ValueError:
         return False
-    for entry in settings.TRUSTED_PROXIES:
+    for position, entry in enumerate(settings.TRUSTED_PROXIES, start=1):
         try:
             if addr in ipaddress.ip_network(entry, strict=False):
                 return True
         except ValueError:
-            logger.warning("Ignoring malformed TRUSTED_PROXIES entry: %r", entry)
+            # The position in the parsed list: empty parts of a comma-separated
+            # value are dropped before this and are not counted.
+            logger.warning(
+                "Ignoring malformed TRUSTED_PROXIES entry %d: not an address or network",
+                position,
+            )
     return False
 
 

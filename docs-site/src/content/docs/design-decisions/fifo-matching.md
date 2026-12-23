@@ -59,9 +59,11 @@ Post-state:
 
 Matching runs synchronously inside the request that mutated the data. There is no Celery task, no cron, no explicit "recalculate" endpoint. The three call sites are all in `TradeService`:
 
-- `create_trade` calls `_recalculate_pairs(user_id, equity.id)` after committing the new trade.
-- `update_trade` calls it after committing the updated trade, against the trade's current `equity_id`.
+- `create_trade` calls `_rebuild_pairs(user_id, equity.id)` after writing the new trade.
+- `update_trade` calls it after writing the edit, against the trade's current `equity_id`.
 - `delete_trade` captures `equity_id` before deletion and calls it after the row is gone.
+
+Each one stores the trade change and the new matches in a single commit. If matching fails, neither is stored and the caller gets the error.
 
 This means a mutation on one equity never touches pairs for another equity, and the API endpoints that trigger it are `POST /api/v1/trades`, `PUT /api/v1/trades/{trade_id}`, and `DELETE /api/v1/trades/{trade_id}` (all declared in `backend/app/api/v1/endpoints/trade.py`). The read-only `GET /api/v1/trades/pairs` endpoint never triggers recalculation; it just reads whatever the last mutation produced.
 

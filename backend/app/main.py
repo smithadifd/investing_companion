@@ -132,6 +132,7 @@ from app.api.v1.endpoints import (  # noqa: E402
     alert,
     auth,
     cash,
+    change,
     dashboard,
     equity,
     event,
@@ -165,3 +166,4 @@ app.include_router(export.router, prefix="/api/v1/export", tags=["export"])
 app.include_router(trigger.router, prefix="/api/v1/triggers", tags=["triggers"])
 app.include_router(lesson.router, prefix="/api/v1/lessons", tags=["lessons"])
 app.include_router(dashboard.router, prefix="/api/v1/dashboard", tags=["dashboard"])
+app.include_router(change.router, prefix="/api/v1/changes", tags=["changes"])

@@ -137,18 +137,20 @@ class ApiTokenService:
         if row is None:
             return None
         if not hmac.compare_digest(row.token_hash, hash_api_token(token)):
-            logger.warning("API token rejected: hash mismatch prefix=%s", prefix)
+            logger.warning(
+                "API token rejected: hash mismatch prefix=%s", row.token_prefix
+            )
             return None
 
         now = datetime.now(timezone.utc)
         if row.revoked_at is not None:
             logger.warning(
-                "API token rejected: revoked id=%s prefix=%s", row.id, prefix
+                "API token rejected: revoked id=%s prefix=%s", row.id, row.token_prefix
             )
             return None
         if row.expires_at is not None and row.expires_at <= now:
             logger.warning(
-                "API token rejected: expired id=%s prefix=%s", row.id, prefix
+                "API token rejected: expired id=%s prefix=%s", row.id, row.token_prefix
             )
             return None
 

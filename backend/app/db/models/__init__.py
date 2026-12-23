@@ -32,6 +32,7 @@ from app.db.models.news_item import NewsItem
 from app.db.models.price_history import PriceHistory
 from app.db.models.ratio import Ratio
 from app.db.models.session import Session
+from app.db.models.setting_change import SettingChange
 from app.db.models.strategy_signal import StrategySignal
 from app.db.models.trade import Trade, TradePair, TradeType
 from app.db.models.trade_journal_entry import TradeJournalEntry
@@ -69,6 +70,7 @@ __all__ = [
     "PriceHistory",
     "Ratio",
     "Session",
+    "SettingChange",
     "StrategySignal",
     "ThesisOutcome",
     "Trade",

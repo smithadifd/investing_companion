@@ -1,4 +1,4 @@
-"""The HTTP client logs at WARNING and above only, in the API and in Celery.
+"""The HTTP clients log at WARNING and above only, in the API and in Celery.
 
 Each case runs in a process of its own, because the log levels, the root logger
 and Celery's logging belong to the whole process. No request leaves it.
@@ -18,18 +18,24 @@ COMPOSE_LOCAL = BACKEND.parent / "docker-compose.local.yml"
 ADDRESS = "https://service.example/shelf/box-417?part=spanner"
 ADDRESS_PARTS = ("service.example", "shelf", "box-417", "part=", "spanner")
 
-APP_LINE = "an ordinary line of the app"
-HTTPCORE_LINE = "an ordinary line of httpcore"
-HTTPX_WARNING = "a warning of httpx"
-HTTPCORE_WARNING = "a warning of httpcore"
+# Each client and the library under it, which logs on its own.
+CORE = {"httpx": "httpcore", "httpx2": "httpcore2"}
 
-# Arguments: the address, then steps of the form "<step>=<value>", done in order.
+APP_LINE = "an ordinary line of the app"
+CORE_LINE = "an ordinary line of the core"
+CLIENT_WARNING = "a warning of the client"
+CORE_WARNING = "a warning of the core"
+
+# Arguments: the client, its core, the address, then steps of the form
+# "<step>=<value>", done in order.
 _PROCESS = f"""
 import asyncio, importlib, io, json, logging, sys
 
-import httpx
 from celery import Celery
 
+client_name, core_name, address, *steps = sys.argv[1:]
+http_client = importlib.import_module(client_name)
+transport = http_client.MockTransport
 printed = io.StringIO()
 answered = []
 
@@ -52,34 +58,33 @@ def root_logging(level):
 
 def answer(request):
     answered.append(str(request.url))
-    return httpx.Response(204)
+    return http_client.Response(204)
 
 
-async def send_async(address):
-    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+async def send_async():
+    async with http_client.AsyncClient(transport=transport(answer)) as client:
         await client.post(address)
 
 
-address, *steps = sys.argv[1:]
 for step in steps:
     name, _, value = step.partition("=")
     {{"load": load, "celery": celery_logging, "root": root_logging}}[name](value)
 
-with httpx.Client(transport=httpx.MockTransport(answer)) as client:
+with http_client.Client(transport=transport(answer)) as client:
     client.get(address)
-asyncio.run(send_async(address))
+asyncio.run(send_async())
 logging.getLogger("app.example").info({APP_LINE!r})
-logging.getLogger("httpcore.connection").info({HTTPCORE_LINE!r})
-logging.getLogger("httpx").warning({HTTPX_WARNING!r})
-logging.getLogger("httpcore.connection").warning({HTTPCORE_WARNING!r})
+logging.getLogger(core_name + ".connection").info({CORE_LINE!r})
+logging.getLogger(client_name).warning({CLIENT_WARNING!r})
+logging.getLogger(core_name + ".connection").warning({CORE_WARNING!r})
 print(json.dumps({{"answered": answered, "printed": printed.getvalue()}}))
 """
 
 
-def _printed(*steps: str) -> str:
-    """What a process that does ``steps`` and then sends two requests logs."""
+def _printed(client: str, *steps: str) -> str:
+    """What a process logs that does ``steps`` and sends two requests."""
     done = subprocess.run(
-        [sys.executable, "-c", _PROCESS, ADDRESS, *steps],
+        [sys.executable, "-c", _PROCESS, client, CORE[client], ADDRESS, *steps],
         cwd=BACKEND,
         capture_output=True,
         text=True,
@@ -95,15 +100,17 @@ def _address_parts_in(text: str) -> list[str]:
     return [part for part in ADDRESS_PARTS if part in text]
 
 
+@pytest.mark.parametrize("client", list(CORE))
 @pytest.mark.parametrize("logging_step", ["celery=INFO", "root=INFO"])
-def test_without_the_app_the_client_logs_at_info(logging_step):
+def test_without_the_app_the_client_logs_at_info(logging_step, client):
     """The other cases prove something only while this one holds."""
-    text = _printed(logging_step)
+    text = _printed(client, logging_step)
     assert text.count("HTTP Request: ") == 2
     assert _address_parts_in(text) == list(ADDRESS_PARTS)
-    assert HTTPCORE_LINE in text
+    assert CORE_LINE in text
 
 
+@pytest.mark.parametrize("client", list(CORE))
 @pytest.mark.parametrize(
     "steps",
     [
@@ -119,13 +126,13 @@ def test_without_the_app_the_client_logs_at_info(logging_step):
         pytest.param(("root=INFO", "load=app.main"), id="api-logging-first"),
     ],
 )
-def test_the_client_logs_warnings_only(steps):
-    text = _printed(*steps)
+def test_the_client_logs_warnings_only(steps, client):
+    text = _printed(client, *steps)
     assert _address_parts_in(text) == []
-    assert HTTPCORE_LINE not in text
+    assert CORE_LINE not in text
     assert APP_LINE in text
-    assert HTTPX_WARNING in text
-    assert HTTPCORE_WARNING in text
+    assert CLIENT_WARNING in text
+    assert CORE_WARNING in text
 
 
 def _worker_log_level() -> str:
@@ -140,7 +147,9 @@ def _worker_log_level() -> str:
     return levels[0]
 
 
-def test_the_client_logs_warnings_only_at_the_workers_own_level():
-    text = _printed("load=app.tasks.celery_app", f"celery={_worker_log_level()}")
+@pytest.mark.parametrize("client", list(CORE))
+def test_the_client_logs_warnings_only_at_the_workers_own_level(client):
+    level = _worker_log_level()
+    text = _printed(client, "load=app.tasks.celery_app", f"celery={level}")
     assert _address_parts_in(text) == []
-    assert HTTPX_WARNING in text
+    assert CLIENT_WARNING in text

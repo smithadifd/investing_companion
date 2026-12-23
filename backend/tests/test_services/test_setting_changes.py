@@ -460,6 +460,19 @@ async def test_a_moved_bound_is_stored_in_the_plain_form(db: AsyncSession, world
     }
 
 
+@pytest.mark.parametrize("cleared", ["[]", "null", None])
+async def test_cleared_zones_give_a_record(
+    db: AsyncSession, world, cleared: str | None
+):
+    revision = await _revision(db, "watchlist_item", world.item_id)
+
+    await _write_json(db, world.item_id, "entry_zones", cleared)
+
+    created, *changed = await _records(db, "watchlist_item", world.item_id)
+    assert [r.changes for r in changed] == [{"entry_zones": _moved(ZONES, None)}]
+    assert await _revision(db, "watchlist_item", world.item_id) != revision
+
+
 # --- stored data of an unexpected shape ------------------------------------
 
 

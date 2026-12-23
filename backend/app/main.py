@@ -124,7 +124,7 @@ async def root():
 
 
 # Include routers
-from app.api.v1.endpoints import account, ai, alert, auth, cash, dashboard, equity, event, export, lesson, market, news, ratio, schwab, settings, trade, trigger, watchlist  # noqa: E402
+from app.api.v1.endpoints import account, ai, alert, auth, cash, change, dashboard, equity, event, export, lesson, market, news, ratio, schwab, settings, trade, trigger, watchlist  # noqa: E402
 
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["auth"])
 app.include_router(account.router, prefix="/api/v1/accounts", tags=["accounts"])
@@ -144,3 +144,4 @@ app.include_router(export.router, prefix="/api/v1/export", tags=["export"])
 app.include_router(trigger.router, prefix="/api/v1/triggers", tags=["triggers"])
 app.include_router(lesson.router, prefix="/api/v1/lessons", tags=["lessons"])
 app.include_router(dashboard.router, prefix="/api/v1/dashboard", tags=["dashboard"])
+app.include_router(change.router, prefix="/api/v1/changes", tags=["changes"])

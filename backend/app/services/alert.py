@@ -273,6 +273,7 @@ class AlertService:
         prior_condition = alert.condition_type
         prior_threshold = alert.threshold_value
         prior_confirm_checks = alert.confirm_checks
+        was_active = alert.is_active
 
         # Update fields
         if data.name is not None:
@@ -342,11 +343,26 @@ class AlertService:
         if condition_changed or threshold_changed or confirm_checks_changed:
             alert.consecutive_met_count = 0
             alert.was_above_threshold = None
+        if alert.is_active and not was_active:
+            self._start_fresh(alert)
 
         await self.db.commit()
         await self.db.refresh(alert)
 
         return await self._enrich_alert(alert)
+
+    @staticmethod
+    def _start_fresh(alert: Alert) -> None:
+        """Clear what earlier checks remembered, for an alert switched on again.
+
+        No check ran while the alert was off, so its state describes an active
+        period that is over. Kept, it reports a crossing that happened long
+        ago, or holds back a tier for an entry nobody is watching any more.
+        The next check sets a new baseline and sends nothing.
+        """
+        alert.was_above_threshold = None
+        alert.consecutive_met_count = 0
+        alert.zone_state = None
 
     async def delete_alert(self, alert_id: int) -> bool:
         """Delete an alert."""
@@ -371,6 +387,8 @@ class AlertService:
             return None
 
         alert.is_active = not alert.is_active
+        if alert.is_active:
+            self._start_fresh(alert)
         await self.db.commit()
         await self.db.refresh(alert)
 
@@ -1523,7 +1541,15 @@ class AlertService:
     #
     # An entry_zone alert watches the tiered entry zones on its linked
     # watchlist item and fires per tier. Dedup state lives in
-    # alert.zone_state: {tier: {"armed": bool, "last_fired_at": iso|null}}.
+    # alert.zone_state:
+    # {tier: {"armed": bool, "last_fired_at": iso|null, "started_at": iso}}.
+    # started_at is when the tier was first seen. Entries stored before it
+    # existed lack it, and it is never added to them.
+    #
+    # The state belongs to the tier's present bounds and to the alert's present
+    # active period: WatchlistService.update_item drops a tier whose bounds
+    # change, and _start_fresh drops every tier when the alert is switched on
+    # again. A dropped tier is a first sight at the next check.
     #
     # Per-tier state machine (check-time price only - the 5-minute check
     # cadence makes intraday-extreme detection unnecessary, and a zone the
@@ -1561,6 +1587,9 @@ class AlertService:
             state = old_state.get(zone.tier)
             in_now = is_in_zone(price, zone)
             last_fired_at = state.get("last_fired_at") if state else None
+            started_at = (
+                now.isoformat() if state is None else state.get("started_at")
+            )
 
             if state is None:
                 # First sight: baseline. If price is already in the zone,
@@ -1584,6 +1613,8 @@ class AlertService:
                 "armed": armed,
                 "last_fired_at": last_fired_at,
             }
+            if started_at:
+                new_state[zone.tier]["started_at"] = started_at
 
         return new_state, fired
 
@@ -1670,10 +1701,10 @@ class AlertService:
                 return False, None
 
             # Snapshot the PRE-fire per-tier state before it is overwritten by
-            # new_state below. The pre-fire last_fired_at is shared persisted
-            # state that concurrent evaluators read identically, so it yields a
-            # STABLE dedup key (unlike the post-fire timestamp, which each
-            # evaluator computes fresh).
+            # new_state below. The pre-fire last_fired_at and started_at are
+            # shared persisted state that concurrent evaluators read
+            # identically, so they yield a STABLE dedup key (unlike the
+            # post-fire timestamp, which each evaluator computes fresh).
             prev_zone_state = dict(alert.zone_state or {})
 
             new_state, fired = self._evaluate_zone_transitions(
@@ -1724,14 +1755,20 @@ class AlertService:
                             # -> they collide and enqueue once). It stays
                             # distinct across legitimate re-fires because each
                             # fire advances last_fired_at, so the next fire's
-                            # "previous" value differs. ("init" for the first
-                            # fire, when there is no prior timestamp.)
-                            prev_fired_at = (
-                                prev_zone_state.get(zone.tier) or {}
-                            ).get("last_fired_at") or "init"
+                            # "previous" value differs. The first fire has no
+                            # last_fired_at and uses started_at, so a tier that
+                            # starts over never repeats the key of an earlier
+                            # first fire. "init" only for an entry stored before
+                            # started_at existed.
+                            prev_tier = prev_zone_state.get(zone.tier) or {}
+                            prev_mark = (
+                                prev_tier.get("last_fired_at")
+                                or prev_tier.get("started_at")
+                                or "init"
+                            )
                             await self._enqueue_delivery(
                                 alert, history, payload,
-                                f"alert:{alert.id}:zone:{zone.tier}:{prev_fired_at}",
+                                f"alert:{alert.id}:zone:{zone.tier}:{prev_mark}",
                             )
 
                 await self.db.commit()

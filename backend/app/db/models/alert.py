@@ -113,9 +113,13 @@ class Alert(Base, TimestampMixin):
         ForeignKey("watchlist_items.id", ondelete="CASCADE"),
         nullable=True,
     )
-    # Per-tier dedup state: {tier: {"armed": bool, "last_fired_at": iso|null}}.
+    # Per-tier dedup state:
+    # {tier: {"armed": bool, "last_fired_at": iso|null, "started_at": iso}}.
+    # started_at is absent from entries stored before it existed.
     # A tier fires once on entry, disarms, and re-arms only when price exits
     # out the entry side - so a deeper tier firing never re-fires this one.
+    # A tier starts over when its bounds change or the alert is switched on
+    # again.
     zone_state: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
     # Sustained confirmation for crossing alerts: require the condition to
@@ -227,9 +231,11 @@ class AlertDelivery(Base, TimestampMixin):
     (overlapping runs enqueue once). Scalar alerts key on the alert id plus the
     cooldown-window bucket of the trigger time. Entry-zone tiers, which can
     legitimately re-fire within a window, key on the tier plus its PRE-fire
-    ``last_fired_at`` — shared persisted state that concurrent evaluators read
-    identically (so they collide too), yet distinct across legitimate re-fires
-    (each fire advances ``last_fired_at``).
+    ``last_fired_at``, or its ``started_at`` before the first fire — shared
+    persisted state that concurrent evaluators read identically (so they collide
+    too), yet distinct across legitimate re-fires (each fire advances
+    ``last_fired_at``) and across a tier that starts over (a new
+    ``started_at``). A tier stored without ``started_at`` uses ``init``.
     """
 
     __tablename__ = "alert_deliveries"

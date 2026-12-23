@@ -1,5 +1,7 @@
 """Trade service - business logic for trade operations and P&L calculation."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
@@ -41,7 +43,7 @@ class SyntheticAdoptionConflictError(Exception):
     to an account that already holds a synthetic trade for the same equity and
     import run - ``account_id`` is deliberately NOT in §2's edit-blocked set, so
     the reassign is permitted, but the index still forbids a duplicate. Caught
-    at the commit boundary and surfaced as a 409 instead of an uncaught 500.
+    when the edit is written and surfaced as a 409 instead of an uncaught 500.
     """
 
 
@@ -261,12 +263,14 @@ class TradeService:
 
         The provenance keyword args are the ONLY new work §2 adoption adds on
         top of the ordinary manual-trade path (``TradeService.create_trade`` is
-        the shared commit path - insert -> commit -> recalculate). They default
+        the shared path - insert -> match -> one commit). They default
         to a plain manual trade, so the public create endpoint is unchanged and
         never exposes syntheticness to the request body. Adoption passes
         ``is_synthetic=True`` + the run/basis provenance; a violation of the
         partial unique index (a concurrent re-adopt against the same run) raises
-        IntegrityError from the commit for the caller to treat as idempotent.
+        IntegrityError from the insert for the caller to treat as idempotent.
+
+        On any error neither the trade nor its matches are stored.
         """
         # Resolve equity
         equity = None
@@ -303,45 +307,66 @@ class TradeService:
             source_import_run_id=source_import_run_id,
         )
 
-        self.db.add(trade)
-        await self.db.commit()
-        await self.db.refresh(trade)
+        async with self._one_commit(user_id, equity.id):
+            self.db.add(trade)
+            await self.db.flush()
 
-        # Recalculate P&L pairs for this equity
-        await self._recalculate_pairs(user_id, equity.id)
+            # Recalculate P&L pairs for this equity
+            await self._rebuild_pairs(user_id, equity.id)
 
-        # Reload with equity + account
-        stmt = (
-            select(Trade)
-            .options(selectinload(Trade.equity), selectinload(Trade.account))
-            .where(Trade.id == trade.id)
-        )
-        result = await self.db.execute(stmt)
-        trade = result.scalar_one()
-
-        response = self._trade_to_response(trade)
-        # A closing trade that brings the position to exactly zero is a
-        # "position closed" event - the lesson-capture prompt keys off this.
-        # Scoped to the trade's own account: zeroing the Roth position is a
-        # close even if a taxable position in the same ticker remains open.
-        if trade.is_closing:
-            positions = await self._calculate_positions(
-                user_id, equity_id=equity.id, with_quotes=False, by_account=True
+            # Reload with equity + account
+            stmt = (
+                select(Trade)
+                .options(selectinload(Trade.equity), selectinload(Trade.account))
+                .where(Trade.id == trade.id)
             )
-            response.position_closed = any(
-                p.account_id == trade.account_id and p.quantity == 0
-                for p in positions
-            )
+            result = await self.db.execute(stmt)
+            trade = result.scalar_one()
+
+            response = self._trade_to_response(trade)
+            # A closing trade that brings the position to exactly zero is a
+            # "position closed" event - the lesson-capture prompt keys off this.
+            # Scoped to the trade's own account: zeroing the Roth position is a
+            # close even if a taxable position in the same ticker remains open.
+            if trade.is_closing:
+                positions = await self._calculate_positions(
+                    user_id, equity_id=equity.id, with_quotes=False, by_account=True
+                )
+                response.position_closed = any(
+                    p.account_id == trade.account_id and p.quantity == 0
+                    for p in positions
+                )
         return response
 
     async def update_trade(
         self, trade_id: int, user_id: UUID, data: TradeUpdate
     ) -> TradeResponse | None:
-        """Update a trade and recalculate P&L pairs."""
+        """Update a trade and recalculate P&L pairs.
+
+        On any error neither the edit nor the new matches are stored.
+        """
+        equity_id = await self.db.scalar(
+            select(Trade.equity_id).where(
+                Trade.id == trade_id, Trade.user_id == user_id
+            )
+        )
+        if equity_id is None:
+            return None
+
+        async with self._one_commit(user_id, equity_id):
+            return await self._apply_update(trade_id, user_id, data)
+
+    async def _apply_update(
+        self, trade_id: int, user_id: UUID, data: TradeUpdate
+    ) -> TradeResponse | None:
+        """The body of :meth:`update_trade`, inside its one commit."""
+        # Read over whatever this session holds: another request may have
+        # changed or deleted the trade during the wait for the lock.
         stmt = (
             select(Trade)
             .options(selectinload(Trade.equity), selectinload(Trade.account))
             .where(Trade.id == trade_id, Trade.user_id == user_id)
+            .execution_options(populate_existing=True)
         )
         result = await self.db.execute(stmt)
         trade = result.scalar_one_or_none()
@@ -405,23 +430,21 @@ class TradeService:
         )
 
         try:
-            await self.db.commit()
+            await self.db.flush()
         except IntegrityError as e:
             # The only mutation that can violate a constraint here is reassigning
             # a synthetic trade's account onto the partial unique adoption index
-            # (account_id isn't in §2's blocked edit set). Roll back and surface
-            # a clean 409 rather than letting an uncaught IntegrityError 500.
-            await self.db.rollback()
+            # (account_id isn't in §2's blocked edit set). Surface a clean 409
+            # rather than letting an uncaught IntegrityError 500.
             raise SyntheticAdoptionConflictError(
                 "Reassigning this synthetic (adoption) trade to that account "
                 "collides with an existing adoption trade for the same equity "
                 "and import run. Detach the trade first, or choose another "
                 "account."
             ) from e
-        await self.db.refresh(trade)
 
         # Recalculate P&L pairs for this equity (partitioned by account)
-        await self._recalculate_pairs(user_id, trade.equity_id)
+        await self._rebuild_pairs(user_id, trade.equity_id)
 
         # Reload with account context for the response
         result = await self.db.execute(
@@ -432,37 +455,39 @@ class TradeService:
         return self._trade_to_response(result.scalar_one())
 
     async def delete_trade(self, trade_id: int, user_id: UUID) -> bool:
-        """Delete a trade and recalculate P&L pairs."""
+        """Delete a trade and recalculate P&L pairs.
+
+        On any error the trade and its matches stay as they were.
+        """
         owned = (Trade.id == trade_id, Trade.user_id == user_id)
         equity_id = await self.db.scalar(select(Trade.equity_id).where(*owned))
         if equity_id is None:
             return False
 
-        # Read the trade only once the lock is held: another request may have
-        # deleted it during the wait.
-        await self._lock_pairs(user_id, equity_id)
-        trade = await self.db.scalar(select(Trade).where(*owned))
-        if not trade:
-            # Nothing to write; this ends the transaction and so the lock.
-            await self.db.commit()
-            return False
+        async with self._one_commit(user_id, equity_id):
+            # Read the trade only once the lock is held: another request may
+            # have deleted it during the wait.
+            trade = await self.db.scalar(select(Trade).where(*owned))
+            if not trade:
+                return False
 
-        # Drop the trade's pairs first. The FKs cascade in the database, but the
-        # ORM relationships would otherwise null the NOT NULL pair columns before
-        # the DELETE reaches it, so a paired trade could never be deleted.
-        await self.db.execute(
-            delete(TradePair).where(
-                or_(
-                    TradePair.open_trade_id == trade.id,
-                    TradePair.close_trade_id == trade.id,
+            # Drop the trade's pairs first. The FKs cascade in the database, but
+            # the ORM relationships would otherwise null the NOT NULL pair columns
+            # before the DELETE reaches it, so a paired trade could never be
+            # deleted.
+            await self.db.execute(
+                delete(TradePair).where(
+                    or_(
+                        TradePair.open_trade_id == trade.id,
+                        TradePair.close_trade_id == trade.id,
+                    )
                 )
             )
-        )
-        await self.db.delete(trade)
-        await self.db.commit()
+            await self.db.delete(trade)
+            await self.db.flush()
 
-        # Recalculate P&L pairs for this equity
-        await self._recalculate_pairs(user_id, equity_id)
+            # Recalculate P&L pairs for this equity
+            await self._rebuild_pairs(user_id, equity_id)
 
         return True
 
@@ -701,7 +726,32 @@ class TradeService:
             select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0)))
         )
 
+    @asynccontextmanager
+    async def _one_commit(self, user_id: UUID, equity_id: int) -> AsyncIterator[None]:
+        """Store a trade change and the matches that follow from it, or neither.
+
+        Takes the lock of this user and stock before the first write, commits
+        when the block ends and rolls back on any error. A rollback expires
+        every object the session has loaded.
+
+        Build the answer inside the block: after the commit, an error would
+        reach the caller although the trade is stored, and a second try would
+        store it twice.
+        """
+        try:
+            await self._lock_pairs(user_id, equity_id)
+            yield
+            await self.db.commit()
+        except Exception:
+            await self.db.rollback()
+            raise
+
     async def _recalculate_pairs(self, user_id: UUID, equity_id: int) -> None:
+        """Rebuild the matches of trades that are already stored, and commit."""
+        async with self._one_commit(user_id, equity_id):
+            await self._rebuild_pairs(user_id, equity_id)
+
+    async def _rebuild_pairs(self, user_id: UUID, equity_id: int) -> None:
         """Recalculate all trade pairs for an equity using FIFO method.
 
         FIFO matching is partitioned by account: a sell in one account only
@@ -709,10 +759,9 @@ class TradeService:
         NULL) is its own partition.
 
         Trade changes must be flushed before the call: the trades are read
-        again from the database, over whatever this session holds.
+        again from the database, over whatever this session holds. Runs inside
+        :meth:`_one_commit`, which holds the lock and commits.
         """
-        await self._lock_pairs(user_id, equity_id)
-
         # Delete existing pairs for this equity
         stmt = select(TradePair).where(
             TradePair.user_id == user_id,
@@ -852,8 +901,6 @@ class TradeService:
                             open_id, open_qty - matched, open_price, open_date,
                             open_fee_ps,
                         )
-
-        await self.db.commit()
 
     async def _get_open_lots(
         self,

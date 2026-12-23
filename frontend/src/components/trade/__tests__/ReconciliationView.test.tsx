@@ -2,7 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@/test/utils';
 import userEvent from '@testing-library/user-event';
 import { ReconciliationView } from '../ReconciliationView';
-import type { Account, AccountReconciliation } from '@/lib/api/types';
+import type {
+  Account,
+  AccountReconciliation,
+  AdoptedTrade,
+  AdoptionResult,
+} from '@/lib/api/types';
 
 const mockUseReconciliation = vi.fn();
 const mockTriggerImport = vi.fn();
@@ -95,6 +100,34 @@ const populated: AccountReconciliation = {
   ],
 };
 
+function adopted(symbol: string): AdoptedTrade {
+  return {
+    symbol,
+    equity_id: 1,
+    trade_type: 'buy',
+    quantity: '5',
+    price: '10',
+    basis_is_estimated: false,
+    status: 'created',
+    trade_id: 1,
+  };
+}
+
+function adoption(ok: string[], failed: string[]): AdoptionResult {
+  return {
+    account_id: 1,
+    source_import_run_id: 3,
+    adopted: ok.map(adopted),
+    skipped: [],
+    failed: failed.map((symbol) => ({ symbol, reason: 'It failed.' })),
+  };
+}
+
+async function clickAdopt() {
+  await userEvent.click(screen.getByRole('button', { name: /adopt \(1\)/i }));
+  await userEvent.click(screen.getByRole('button', { name: 'Adopt' }));
+}
+
 describe('ReconciliationView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -148,6 +181,66 @@ describe('ReconciliationView', () => {
     expect(
       screen.getByText(/Adopt Schwab positions\?/i)
     ).toBeInTheDocument();
+  });
+
+  describe('after adopting', () => {
+    beforeEach(() => {
+      mockUseReconciliation.mockReturnValue({
+        data: populated,
+        isLoading: false,
+        error: null,
+      });
+    });
+
+    it('reports a clean run as a success', async () => {
+      mockAdopt.mockResolvedValueOnce(adoption(['AAA', 'CCC'], []));
+      render(<ReconciliationView accounts={accounts} />);
+      await clickAdopt();
+
+      const line = await screen.findByText('Adopted 2 positions');
+      expect(line.className).toContain('emerald');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.queryByText(/could not adopt/i)).not.toBeInTheDocument();
+    });
+
+    it('names the stock that failed among adopted ones, not as a success', async () => {
+      mockAdopt.mockResolvedValueOnce(adoption(['AAA', 'CCC'], ['BBB']));
+      render(<ReconciliationView accounts={accounts} />);
+      await clickAdopt();
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(
+        'Could not adopt BBB. Trying again is safe and creates no duplicates.'
+      );
+      expect(alert).toHaveTextContent('Adopted 2 positions');
+      expect(alert.className).not.toContain('emerald');
+    });
+
+    it('names every stock when all failed', async () => {
+      mockAdopt.mockResolvedValueOnce(adoption([], ['AAA', 'BBB', 'CCC']));
+      render(<ReconciliationView accounts={accounts} />);
+      await clickAdopt();
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(
+        'Could not adopt AAA, BBB, CCC. ' +
+          'Trying again is safe and creates no duplicates.'
+      );
+      expect(alert).toHaveTextContent('Adopted 0 positions');
+      expect(alert.className).not.toContain('emerald');
+    });
+
+    it('drops the last success when the next try ends in an error', async () => {
+      mockAdopt.mockResolvedValueOnce(adoption(['AAA'], []));
+      mockAdopt.mockRejectedValueOnce(new ApiError('Server error', 'X', 500));
+      render(<ReconciliationView accounts={accounts} />);
+      await clickAdopt();
+      await screen.findByText('Adopted 1 position');
+      await clickAdopt();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Server error');
+      expect(screen.queryByText('Adopted 1 position')).not.toBeInTheDocument();
+    });
   });
 
   it('disables Adopt when nothing is adoptable', () => {

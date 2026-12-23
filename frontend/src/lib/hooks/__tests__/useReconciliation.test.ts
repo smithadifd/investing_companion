@@ -195,6 +195,7 @@ describe('useAdoptReconciliation', () => {
       source_import_run_id: 3,
       adopted: [],
       skipped: [],
+      failed: [],
     });
 
     const { result } = renderHook(() => useAdoptReconciliation(), {

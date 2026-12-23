@@ -862,11 +862,18 @@ export interface SkippedPosition {
   detail: string | null;
 }
 
+// Adoption stopped on an unexpected error; adopting again is safe.
+export interface FailedPosition {
+  symbol: string;
+  reason: string;
+}
+
 export interface AdoptionResult {
   account_id: number;
   source_import_run_id: number;
   adopted: AdoptedTrade[];
   skipped: SkippedPosition[];
+  failed: FailedPosition[];
 }
 
 // One BrokerImportRun as returned by an import trigger or CSV upload.

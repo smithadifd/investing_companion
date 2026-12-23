@@ -319,8 +319,15 @@ docker logs investing_traefik 2>&1 | grep -i "429"
 
 The API's access log names the client, method, path and status of each request. It
 leaves out the query string, which can hold a login code, and shows an API token in a
-path as `ict_[redacted]`. A reverse proxy in front keeps its own log, which this does
-not change.
+path as `ict_[redacted]`, without whatever followed it. The line about a refused WebSocket
+handshake is treated the same way. A reverse proxy in front keeps its own log, which this
+does not change.
+
+Not covered: the second half of a token that arrives without its `ict_` start; the news
+agent's line about a duplicate article, which holds the article's full public address;
+error messages of the Yahoo client library, which can repeat the symbol it was asked for;
+and, under uvicorn's `h11` parser (not used in production), a `#` part of a request
+target, which is written whole.
 
 ### Suspicious Activity
 

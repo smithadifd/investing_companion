@@ -571,13 +571,11 @@ async def test_token_embedded_in_path_never_logged(client, db, test_user, caplog
         assert secret not in message
 
 
-def test_redact_tokens_scrubs_every_token_shaped_substring():
+def test_redact_tokens_drops_everything_from_the_first_token_on():
     from app.core.api_token_access import redact_tokens
 
     token, _ = generate_api_token()
-    scrubbed = redact_tokens(f"/a/{token}/b/{token}x-y")
-    assert token.split("_", 2)[2] not in scrubbed
-    assert scrubbed.startswith("/a/ict_") and "/b/ict_" in scrubbed
+    assert redact_tokens(f"/a/{token}/b/{token}x-y") == "/a/ict_[redacted]"
     assert redact_tokens("/api/v1/watchlists/7") == "/api/v1/watchlists/7"
 
 

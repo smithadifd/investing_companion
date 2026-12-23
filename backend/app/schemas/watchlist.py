@@ -93,7 +93,9 @@ class WatchlistItemBase(BaseModel):
     notes: str | None = Field(None, max_length=5000)
     target_price: Decimal | None = Field(None, ge=0)
     thesis: str | None = Field(None, max_length=10000)
-    track_calendar: bool | None = Field(None, description="Track events for this equity on calendar")
+    track_calendar: bool | None = Field(
+        None, description="Track events for this equity on calendar"
+    )
     # Explicit null (or []) clears on update; omitted leaves unchanged
     entry_zones: list[EntryZone] | None = None
     # Single-catalyst cluster tags (e.g. "uranium restart"). Explicit null (or
@@ -103,9 +105,7 @@ class WatchlistItemBase(BaseModel):
 
     @field_validator("entry_zones")
     @classmethod
-    def validate_entry_zones(
-        cls, v: list[EntryZone] | None
-    ) -> list[EntryZone] | None:
+    def validate_entry_zones(cls, v: list[EntryZone] | None) -> list[EntryZone] | None:
         return _validate_zone_list(v)
 
     @field_validator("catalyst_tags")
@@ -119,7 +119,9 @@ class WatchlistItemCreate(WatchlistItemBase):
     """Schema for adding an equity to a watchlist."""
 
     equity_id: int | None = Field(None, description="ID of existing equity in database")
-    symbol: str | None = Field(None, description="Symbol to look up if equity_id not provided")
+    symbol: str | None = Field(
+        None, description="Symbol to look up if equity_id not provided"
+    )
 
 
 class WatchlistItemUpdate(WatchlistItemBase):
@@ -252,9 +254,7 @@ class WatchlistImportItem(BaseModel):
 
     @field_validator("entry_zones")
     @classmethod
-    def validate_entry_zones(
-        cls, v: list[EntryZone] | None
-    ) -> list[EntryZone] | None:
+    def validate_entry_zones(cls, v: list[EntryZone] | None) -> list[EntryZone] | None:
         return _validate_zone_list(v)
 
     @field_validator("catalyst_tags")

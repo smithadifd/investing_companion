@@ -108,9 +108,7 @@ LEFT_OUT_COLUMNS: dict[str, set[str]] = {
     "trigger_alert": set(),
 }
 
-LOCK_TABLES_SQL = (
-    f"LOCK TABLE {', '.join(TABLES.values())} IN ACCESS EXCLUSIVE MODE"
-)
+LOCK_TABLES_SQL = f"LOCK TABLE {', '.join(TABLES.values())} IN ACCESS EXCLUSIVE MODE"
 
 # Returns {} when nothing covered differs, else one entry per changed column.
 # A missing side (created, deleted, baseline) counts as "every setting none".
@@ -356,14 +354,20 @@ def _when_changed(object_type: str) -> str:
     )
 
 
-def _trigger(object_type: str, name: str, event: str, when: str = "") -> tuple[str, str, str]:
+def _trigger(
+    object_type: str, name: str, event: str, when: str = ""
+) -> tuple[str, str, str]:
     """(trigger name, table, CREATE statement)."""
     table = TABLES[object_type]
     trigger = f"{table}_{name}"
     condition = f" WHEN ({when})" if when else ""
-    return trigger, table, (
-        f"CREATE TRIGGER {trigger} {event} ON {table} FOR EACH ROW{condition} "
-        f"EXECUTE FUNCTION record_setting_change('{object_type}')"
+    return (
+        trigger,
+        table,
+        (
+            f"CREATE TRIGGER {trigger} {event} ON {table} FOR EACH ROW{condition} "
+            f"EXECUTE FUNCTION record_setting_change('{object_type}')"
+        ),
     )
 
 
@@ -403,7 +407,9 @@ def _present_values(object_type: str, row: str) -> str:
         for column, kind in COVERED_FIELDS[object_type].items()
         if kind == "note"
     )
-    return f"setting_change_diff('{object_type}', NULL, to_jsonb({row})) - ARRAY[{notes}]"
+    return (
+        f"setting_change_diff('{object_type}', NULL, to_jsonb({row})) - ARRAY[{notes}]"
+    )
 
 
 # One row per existing object, so that every object has a last record.

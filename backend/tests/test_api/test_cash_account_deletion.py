@@ -82,9 +82,7 @@ class TestAccountDeletionWithCashHistory:
         # It must tell the user what to actually do about it.
         assert "delete" in detail or "remove" in detail
 
-    async def test_the_service_raises_a_typed_error(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_the_service_raises_a_typed_error(self, db: AsyncSession, test_user):
         account = await create_test_account(db, test_user, name="Roth")
         await _cash(db, test_user, account)
         await db.commit()
@@ -100,9 +98,13 @@ class TestAccountDeletionWithCashHistory:
         row = await _cash(db, test_user, account)
         await db.commit()
 
-        assert (await authed_client.delete(f"{ACCOUNTS_URL}/{account.id}")).status_code == 409
+        assert (
+            await authed_client.delete(f"{ACCOUNTS_URL}/{account.id}")
+        ).status_code == 409
         assert (await authed_client.delete(f"/api/v1/cash/{row.id}")).status_code == 204
-        assert (await authed_client.delete(f"{ACCOUNTS_URL}/{account.id}")).status_code == 204
+        assert (
+            await authed_client.delete(f"{ACCOUNTS_URL}/{account.id}")
+        ).status_code == 204
 
 
 class TestAccountDeletionWithoutCashHistory:
@@ -113,7 +115,9 @@ class TestAccountDeletionWithoutCashHistory:
     ):
         account = await create_test_account(db, test_user, name="Roth")
         await db.commit()
-        assert (await authed_client.delete(f"{ACCOUNTS_URL}/{account.id}")).status_code == 204
+        assert (
+            await authed_client.delete(f"{ACCOUNTS_URL}/{account.id}")
+        ).status_code == 204
 
     async def test_its_trades_survive_as_unassigned(
         self, authed_client: AsyncClient, db: AsyncSession, test_user
@@ -121,12 +125,19 @@ class TestAccountDeletionWithoutCashHistory:
         account = await create_test_account(db, test_user, name="Roth")
         equity = await create_test_equity(db, symbol="SURV")
         trade = await create_test_trade(
-            db, equity, test_user, quantity=Decimal("10"), price=Decimal("100"),
-            executed_at=_ago(5), account_id=account.id,
+            db,
+            equity,
+            test_user,
+            quantity=Decimal("10"),
+            price=Decimal("100"),
+            executed_at=_ago(5),
+            account_id=account.id,
         )
         await db.commit()
 
-        assert (await authed_client.delete(f"{ACCOUNTS_URL}/{account.id}")).status_code == 204
+        assert (
+            await authed_client.delete(f"{ACCOUNTS_URL}/{account.id}")
+        ).status_code == 204
         await db.refresh(trade)
         surviving = await db.scalar(select(Trade).where(Trade.id == trade.id))
         assert surviving is not None
@@ -179,6 +190,8 @@ class TestTheDatabaseIsTheBackstop:
         await db.commit()
 
         assert await AccountService(db).delete_account(account.id, test_user.id) is True
+
+
 class TestConcurrentInsertDuringDeletion:
     """The check and the delete are two statements.
 

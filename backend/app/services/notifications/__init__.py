@@ -1,6 +1,9 @@
 """Notification services package."""
 
-from app.services.notifications.discord import DiscordNotificationService, discord_service
+from app.services.notifications.discord import (
+    DiscordNotificationService,
+    discord_service,
+)
 
 __all__ = [
     "DiscordNotificationService",

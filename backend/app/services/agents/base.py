@@ -13,7 +13,11 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.agents.guards import AgentFlag, AgentGuardResult, check_agent_preconditions
+from app.services.agents.guards import (
+    AgentFlag,
+    AgentGuardResult,
+    check_agent_preconditions,
+)
 
 
 class AdvisoryAgent(abc.ABC):

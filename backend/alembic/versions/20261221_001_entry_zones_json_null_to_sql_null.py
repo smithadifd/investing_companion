@@ -13,13 +13,14 @@ Revises: 20260930_001
 Create Date: 2026-12-21
 
 """
+
 from collections.abc import Sequence
 
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = '20261221_001'
-down_revision: str | None = '20260930_001'
+revision: str = "20261221_001"
+down_revision: str | None = "20260930_001"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -7,7 +7,11 @@ from math import isnan, sqrt
 import pytest
 
 from app.schemas.equity import OHLCVData
-from app.services.technical import TechnicalAnalysisService, TechnicalIndicators, to_float
+from app.services.technical import (
+    TechnicalAnalysisService,
+    TechnicalIndicators,
+    to_float,
+)
 
 
 def _history(closes: list[Decimal | str | float], volume: int = 100) -> list[OHLCVData]:
@@ -54,7 +58,11 @@ class TestTechnicalIndicators:
     def test_ema_seeds_with_sma_then_smooths(self):
         # Seed = (1 + 3 + 5) / 3 = 3; multiplier = 2/(3+1) = 1/2.
         assert TechnicalIndicators.ema([1, 3, 5, 9, 9], 3) == [
-            None, None, 3, 6, 7.5,
+            None,
+            None,
+            3,
+            6,
+            7.5,
         ]
 
     def test_ema_short_series(self):
@@ -133,9 +141,18 @@ class TestTechnicalAnalysisService:
         ]
         assert result["closes"] == [10.0, 11.0, 12.0]
         for key in (
-            "sma_20", "sma_50", "sma_200", "ema_12", "ema_26", "rsi",
-            "macd", "macd_signal", "macd_histogram", "bb_upper",
-            "bb_middle", "bb_lower",
+            "sma_20",
+            "sma_50",
+            "sma_200",
+            "ema_12",
+            "ema_26",
+            "rsi",
+            "macd",
+            "macd_signal",
+            "macd_histogram",
+            "bb_upper",
+            "bb_middle",
+            "bb_lower",
         ):
             assert result[key] == [None] * 3, key
 

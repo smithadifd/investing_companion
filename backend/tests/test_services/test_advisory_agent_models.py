@@ -91,7 +91,11 @@ async def test_trade_journal_entry_relationship_resolves(db):
         window_start=datetime(2026, 7, 6, tzinfo=timezone.utc),
         window_end=datetime(2026, 7, 12, tzinfo=timezone.utc),
         summary="You sold winners 3x faster than losers this week.",
-        metrics={"win_rate": 0.6, "avg_hold_winners_days": 1.2, "avg_hold_losers_days": 4.1},
+        metrics={
+            "win_rate": 0.6,
+            "avg_hold_winners_days": 1.2,
+            "avg_hold_losers_days": 4.1,
+        },
     )
     db.add(entry)
     await db.flush()
@@ -159,7 +163,9 @@ async def test_strategy_signal_is_unique_per_user_per_day(db):
     await db.flush()
 
     db.add(
-        StrategySignal(user_id=user.id, signal_date=signal_date, content="Regenerated brief.")
+        StrategySignal(
+            user_id=user.id, signal_date=signal_date, content="Regenerated brief."
+        )
     )
     with pytest.raises(IntegrityError):
         await db.flush()
@@ -170,9 +176,15 @@ async def test_strategy_signal_allows_same_date_for_different_users(db):
     user_b = await create_test_user(db, email="strategy-b@example.com")
     signal_date = date(2026, 7, 18)
 
-    db.add(StrategySignal(user_id=user_a.id, signal_date=signal_date, content="A's brief."))
-    db.add(StrategySignal(user_id=user_b.id, signal_date=signal_date, content="B's brief."))
+    db.add(
+        StrategySignal(user_id=user_a.id, signal_date=signal_date, content="A's brief.")
+    )
+    db.add(
+        StrategySignal(user_id=user_b.id, signal_date=signal_date, content="B's brief.")
+    )
     await db.flush()
 
-    result = await db.execute(select(StrategySignal).where(StrategySignal.signal_date == signal_date))
+    result = await db.execute(
+        select(StrategySignal).where(StrategySignal.signal_date == signal_date)
+    )
     assert len(result.scalars().all()) == 2

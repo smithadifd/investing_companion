@@ -15,7 +15,9 @@ MARCH_SALE = datetime(2026, 3, 10, 15, 0, tzinfo=timezone.utc)
 SECOND = timedelta(seconds=1)
 
 
-async def _closed(db, user, symbol, *, closed_at, pnl, calculated_at=None, pair_id=None):
+async def _closed(
+    db, user, symbol, *, closed_at, pnl, calculated_at=None, pair_id=None
+):
     """One buy and one sale, with their match stored as given."""
     equity = await create_test_equity(db, symbol=symbol)
     buy = await create_test_trade(
@@ -25,9 +27,13 @@ async def _closed(db, user, symbol, *, closed_at, pnl, calculated_at=None, pair_
         db, equity, user, trade_type=TradeType.SELL, executed_at=closed_at
     )
     pair = TradePair(
-        user_id=user.id, equity_id=equity.id, open_trade_id=buy.id,
-        close_trade_id=sale.id, quantity_matched=Decimal("10"),
-        realized_pnl=Decimal(pnl), holding_period_days=10,
+        user_id=user.id,
+        equity_id=equity.id,
+        open_trade_id=buy.id,
+        close_trade_id=sale.id,
+        quantity_matched=Decimal("10"),
+        realized_pnl=Decimal(pnl),
+        holding_period_days=10,
     )
     if calculated_at is not None:
         pair.calculated_at = calculated_at
@@ -66,11 +72,19 @@ async def test_streak_follows_the_sales_not_the_last_rebuild(
 ):
     rebuilt = datetime(2026, 5, 1, tzinfo=timezone.utc)
     await _closed(
-        db, test_user, "STRJAN", closed_at=JANUARY_SALE, pnl="100",
+        db,
+        test_user,
+        "STRJAN",
+        closed_at=JANUARY_SALE,
+        pnl="100",
         calculated_at=rebuilt,
     )
     await _closed(
-        db, test_user, "STRMAR", closed_at=MARCH_SALE, pnl="-30",
+        db,
+        test_user,
+        "STRMAR",
+        closed_at=MARCH_SALE,
+        pnl="-30",
         calculated_at=rebuilt - timedelta(days=30),
     )
 

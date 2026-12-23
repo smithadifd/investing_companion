@@ -567,7 +567,5 @@ class SchwabProvider:
             ) from None
 
         if not isinstance(payload, list):
-            raise SchwabAPIError(
-                "Schwab get_transactions returned an unexpected shape"
-            )
+            raise SchwabAPIError("Schwab get_transactions returned an unexpected shape")
         return redact_account_fields(payload)

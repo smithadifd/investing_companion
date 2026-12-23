@@ -66,10 +66,22 @@ class FakeFinnhubProvider:
         return self.market_news_items
 
 
-def _raw(headline="Headline", url="https://example.com/a", source="Reuters", ts=None, summary=None):
+def _raw(
+    headline="Headline",
+    url="https://example.com/a",
+    source="Reuters",
+    ts=None,
+    summary=None,
+):
     if ts is None:
         ts = int(datetime.now(timezone.utc).timestamp())
-    return {"headline": headline, "url": url, "source": source, "datetime": ts, "summary": summary}
+    return {
+        "headline": headline,
+        "url": url,
+        "source": source,
+        "datetime": ts,
+        "summary": summary,
+    }
 
 
 def _fake_anthropic_client(text: str, in_tok: int = 50, out_tok: int = 80):
@@ -88,7 +100,9 @@ def _mock_ai_service(monkeypatch, api_key="sk-live", default_model="claude-sonne
         "get_settings",
         AsyncMock(
             return_value=AISettingsResponse(
-                has_api_key=bool(api_key), default_model=default_model, custom_instructions=None
+                has_api_key=bool(api_key),
+                default_model=default_model,
+                custom_instructions=None,
             )
         ),
     )
@@ -300,7 +314,8 @@ async def test_execute_noop_when_finnhub_unconfigured(db):
 
 async def test_execute_caps_symbols_at_configured_max(db):
     equities = [
-        await create_test_equity(db, symbol=f"SYM{i}") for i in range(MAX_SYMBOLS_PER_RUN + 5)
+        await create_test_equity(db, symbol=f"SYM{i}")
+        for i in range(MAX_SYMBOLS_PER_RUN + 5)
     ]
     wl = await create_test_watchlist(db, name="Big Watchlist")
     for eq in equities:
@@ -324,9 +339,13 @@ async def test_execute_persists_parsed_items_and_scores_them(db, monkeypatch):
     provider = FakeFinnhubProvider(
         configured=True,
         company_news={
-            "UUUU": [_raw(headline="DOE reserve program", url="https://example.com/uuuu-1")]
+            "UUUU": [
+                _raw(headline="DOE reserve program", url="https://example.com/uuuu-1")
+            ]
         },
-        market_news=[_raw(headline="Fed holds rates", url="https://example.com/market-1")],
+        market_news=[
+            _raw(headline="Fed holds rates", url="https://example.com/market-1")
+        ],
     )
     agent = NewsCatalystAgent(provider=provider)
     agent._throttle = AsyncMock()
@@ -359,14 +378,20 @@ async def test_execute_persists_parsed_items_and_scores_them(db, monkeypatch):
 # ---------------------------------------------------------------------------
 # _score() - LLM scoring behavior
 # ---------------------------------------------------------------------------
-async def test_score_success_sets_relevance_and_summary_and_records_budget(db, monkeypatch):
+async def test_score_success_sets_relevance_and_summary_and_records_budget(
+    db, monkeypatch
+):
     items = await _make_items(db, 2)
     uid = uuid.uuid4()
     _mock_ai_service(monkeypatch)
 
     response_text = json.dumps(
         [
-            {"index": 0, "relevance": 0.92, "summary": "DOE announced new uranium reserve program."},
+            {
+                "index": 0,
+                "relevance": 0.92,
+                "summary": "DOE announced new uranium reserve program.",
+            },
             {"index": 1, "relevance": 0.1, "summary": "Minor mention."},
         ]
     )
@@ -377,7 +402,9 @@ async def test_score_success_sets_relevance_and_summary_and_records_budget(db, m
     async def fake_reserve(user_id, tokens):
         from app.services.ai_budget import ReservationToken
 
-        return ReservationToken(id="fake", who=str(user_id), day="2026-01-01", reserved=tokens)
+        return ReservationToken(
+            id="fake", who=str(user_id), day="2026-01-01", reserved=tokens
+        )
 
     async def fake_settle(user_id, reservation, actual):
         settled.append((user_id, actual))
@@ -583,7 +610,10 @@ def test_build_scoring_prompt_wraps_each_item_in_untrusted_tags():
         )
     ]
     prompt = NewsCatalystAgent._build_scoring_prompt(items)
-    assert "<UNTRUSTED-ARTICLE>DOE reserve program — More detail</UNTRUSTED-ARTICLE>" in prompt
+    assert (
+        "<UNTRUSTED-ARTICLE>DOE reserve program — More detail</UNTRUSTED-ARTICLE>"
+        in prompt
+    )
 
 
 def test_build_scoring_prompt_defangs_embedded_delimiter_in_headline():
@@ -635,7 +665,9 @@ async def test_execute_rescoring_picks_up_a_previously_unscored_row(db, monkeypa
     agent._throttle = AsyncMock()
 
     _mock_ai_service(monkeypatch)
-    response_text = json.dumps([{"index": 0, "relevance": 0.8, "summary": "Retried catalyst"}])
+    response_text = json.dumps(
+        [{"index": 0, "relevance": 0.8, "summary": "Retried catalyst"}]
+    )
     client = _fake_anthropic_client(response_text)
 
     with patch("anthropic.Anthropic", return_value=client):
@@ -660,7 +692,8 @@ async def test_select_scoring_candidates_excludes_already_scored_and_stale_rows(
         headline="Too old to retry",
         url="https://example.com/too-old",
         source="AP",
-        published_at=datetime.now(timezone.utc) - timedelta(days=SCORE_LOOKBACK_DAYS + 1),
+        published_at=datetime.now(timezone.utc)
+        - timedelta(days=SCORE_LOOKBACK_DAYS + 1),
         relevance=None,
     )
     eligible = NewsItem(
@@ -712,7 +745,9 @@ async def test_fetch_deadline_not_exceeded_fetches_everything(monkeypatch):
     """Sanity check: a deadline that isn't exceeded doesn't change behavior."""
     monkeypatch.setattr(news_catalyst_module, "FETCH_DEADLINE_SECONDS", 200)
 
-    provider = FakeFinnhubProvider(configured=True, company_news={"SYM0": [], "SYM1": []})
+    provider = FakeFinnhubProvider(
+        configured=True, company_news={"SYM0": [], "SYM1": []}
+    )
     agent = NewsCatalystAgent(provider=provider)
     agent._throttle = AsyncMock()
 

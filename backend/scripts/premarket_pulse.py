@@ -144,8 +144,12 @@ async def main() -> int:
             events = []
 
     # Pick the session label from the index ETFs (the headline instruments).
-    sessions = [data[s]["session"] for s, _ in INDICES if data.get(s) and data[s].get("session")]
-    session = next((x for x in ("pre", "post", "regular", "closed") if x in sessions), "closed")
+    sessions = [
+        data[s]["session"] for s, _ in INDICES if data.get(s) and data[s].get("session")
+    ]
+    session = next(
+        (x for x in ("pre", "post", "regular", "closed") if x in sessions), "closed"
+    )
 
     now_iso = datetime.now().astimezone().isoformat(timespec="seconds")
     out = [f"### SOURCE: markets (fetched {now_iso})", SESSION_NOTE[session]]
@@ -158,7 +162,11 @@ async def main() -> int:
         SECTORS,
         key=lambda t: (
             data.get(t[0]) is None,
-            -(float(data[t[0]]["change_percent"]) if data.get(t[0]) and data[t[0]].get("change_percent") is not None else 0.0),
+            -(
+                float(data[t[0]]["change_percent"])
+                if data.get(t[0]) and data[t[0]].get("change_percent") is not None
+                else 0.0
+            ),
         ),
     )
     out.append("Sectors (best → worst):")
@@ -170,7 +178,9 @@ async def main() -> int:
     for sym, label in MACRO:
         q = data.get(sym)
         if sym == "^TNX" and q and q.get("price") is not None:
-            out.append(f"- {label}: {float(q['price']):.2f}% ({_fmt_pct(q.get('change_percent'))})")
+            out.append(
+                f"- {label}: {float(q['price']):.2f}% ({_fmt_pct(q.get('change_percent'))})"
+            )
         elif sym == "BTC-USD":
             out.append(_line(label, q, prefix="$"))
         else:

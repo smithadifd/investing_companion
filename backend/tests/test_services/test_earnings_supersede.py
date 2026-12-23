@@ -55,7 +55,9 @@ def test_plan_never_touches_manual_and_flags_mismatch():
     yahoo = _row(D1)
     plan = plan_earnings_supersede([manual, yahoo], D2)
     assert plan.blocked_by == [manual] and plan.manual_mismatch
-    assert plan.move is None and plan.delete == [yahoo]  # manual kept, Yahoo duplicate dropped
+    assert plan.move is None and plan.delete == [
+        yahoo
+    ]  # manual kept, Yahoo duplicate dropped
 
 
 def test_plan_manual_agreeing_is_blocked_without_mismatch():
@@ -114,7 +116,9 @@ async def _refresh(db, equity, yahoo_date, confirmed=True):
 async def _earnings(db, equity):
     res = await db.execute(
         select(EconomicEvent)
-        .where(EconomicEvent.equity_id == equity.id, EconomicEvent.event_type == "earnings")
+        .where(
+            EconomicEvent.equity_id == equity.id, EconomicEvent.event_type == "earnings"
+        )
         .order_by(EconomicEvent.event_date)
     )
     return list(res.scalars().all())
@@ -193,7 +197,9 @@ def test_plan_yahoo_today_with_stale_future_deletes_not_moves():
 def test_plan_manual_today_blocks_and_is_kept():
     manual = _row(TODAY, "manual")
     plan = plan_earnings_supersede([manual], TODAY, TODAY)
-    assert plan.blocked_by == [manual] and plan.delete == [] and not plan.manual_mismatch
+    assert (
+        plan.blocked_by == [manual] and plan.delete == [] and not plan.manual_mismatch
+    )
 
 
 def test_plan_today_row_never_moved_when_yahoo_rolls_forward():

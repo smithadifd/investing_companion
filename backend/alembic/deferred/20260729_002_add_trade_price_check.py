@@ -57,13 +57,14 @@ Revises: 20260729_001   (STALE BY DESIGN - re-point at the head at promotion)
 Create Date: 2026-07-29
 
 """
+
 from collections.abc import Sequence
 
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = '20260729_002'
-down_revision: str | None = '20260729_001'
+revision: str = "20260729_002"
+down_revision: str | None = "20260729_001"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -79,10 +80,10 @@ CONSTRAINT_EXPRESSION = "price > 0"
 def upgrade() -> None:
     op.create_check_constraint(
         CONSTRAINT_NAME,
-        'trades',
+        "trades",
         CONSTRAINT_EXPRESSION,
     )
 
 
 def downgrade() -> None:
-    op.drop_constraint(CONSTRAINT_NAME, 'trades', type_='check')
+    op.drop_constraint(CONSTRAINT_NAME, "trades", type_="check")

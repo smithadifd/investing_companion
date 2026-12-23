@@ -34,7 +34,9 @@ async def _realized(db: AsyncSession, user_id) -> tuple[Decimal, dict[str, Decim
 
 async def _trade_rows(db: AsyncSession, user_id) -> list[tuple]:
     stmt = (
-        select(Trade.id, Trade.trade_type, Trade.quantity, Trade.price, Trade.executed_at)
+        select(
+            Trade.id, Trade.trade_type, Trade.quantity, Trade.price, Trade.executed_at
+        )
         .where(Trade.user_id == user_id)
         .order_by(Trade.id)
     )

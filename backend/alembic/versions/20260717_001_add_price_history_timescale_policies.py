@@ -41,13 +41,14 @@ Revises: 20260715_002
 Create Date: 2026-07-17
 
 """
+
 from collections.abc import Sequence
 
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = '20260717_001'
-down_revision: str | None = '20260715_002'
+revision: str = "20260717_001"
+down_revision: str | None = "20260715_002"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -124,12 +125,8 @@ def downgrade() -> None:
     )
     op.execute(f"DROP MATERIALIZED VIEW IF EXISTS {CAGG_NAME};")
 
-    op.execute(
-        "SELECT remove_retention_policy('price_history', if_exists => true);"
-    )
-    op.execute(
-        "SELECT remove_compression_policy('price_history', if_exists => true);"
-    )
+    op.execute("SELECT remove_retention_policy('price_history', if_exists => true);")
+    op.execute("SELECT remove_compression_policy('price_history', if_exists => true);")
 
     # Decompress everything so compression can be turned off cleanly.
     op.execute(

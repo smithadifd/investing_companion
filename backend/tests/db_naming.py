@@ -132,13 +132,17 @@ def derive_db_name(conftest_file: str) -> str:
     xdist is adopted later, fold ``os.environ.get("PYTEST_XDIST_WORKER")``
     into the hash input alongside the checkout root.
     """
-    digest = hashlib.sha256(str(checkout_root(conftest_file)).encode("utf-8")).hexdigest()
+    digest = hashlib.sha256(
+        str(checkout_root(conftest_file)).encode("utf-8")
+    ).hexdigest()
     name = f"{_DERIVED_PREFIX}{digest[:_HASH_LEN]}"
     validate_test_db_name(name)
     return name
 
 
-def resolve_test_database_url(conftest_file: str, base_database_url: str) -> tuple[URL, bool]:
+def resolve_test_database_url(
+    conftest_file: str, base_database_url: str
+) -> tuple[URL, bool]:
     """Resolve the URL + database this suite's engine should use.
 
     Returns ``(url, is_override)``:

@@ -145,9 +145,7 @@ class ReconciliationService:
             user_id, with_quotes=False, by_account=True
         )
         ic_by_symbol = {
-            p.equity.symbol: p
-            for p in ic_positions
-            if p.account_id == account_id
+            p.equity.symbol: p for p in ic_positions if p.account_id == account_id
         }
 
         positions = []
@@ -170,9 +168,8 @@ class ReconciliationService:
             schwab_quantity = _finite(sp.quantity) if sp is not None else None
             ic_quantity = _finite(ip.quantity) if ip is not None else None
             quantity_delta = (
-                (schwab_quantity if schwab_quantity is not None else Decimal("0"))
-                - (ic_quantity if ic_quantity is not None else Decimal("0"))
-            )
+                schwab_quantity if schwab_quantity is not None else Decimal("0")
+            ) - (ic_quantity if ic_quantity is not None else Decimal("0"))
 
             schwab_basis = _finite(sp.average_price) if sp is not None else None
             ic_basis: Decimal | None = None
@@ -273,9 +270,7 @@ class ReconciliationService:
         broker_rows = await self._imported_transactions(
             user_id, account_hash, window_start, window_end
         )
-        ic_trades = await self._ic_trades(
-            user_id, account_id, window_start, window_end
-        )
+        ic_trades = await self._ic_trades(user_id, account_id, window_start, window_end)
 
         rows = self._match(broker_rows, ic_trades)
 
@@ -517,9 +512,7 @@ class ReconciliationService:
                     break
 
             if partner is None:
-                rows.append(
-                    self._broker_row(txn, side, status="broker_only")
-                )
+                rows.append(self._broker_row(txn, side, status="broker_only"))
             else:
                 matched_trade_ids.add(partner.id)
                 row = self._broker_row(txn, side, status="matched")
@@ -567,9 +560,7 @@ class ReconciliationService:
             broker_source=txn.source,
             broker_type=txn.transaction_type,
             broker_side=side,
-            broker_quantity=(
-                abs(txn.quantity) if txn.quantity is not None else None
-            ),
+            broker_quantity=(abs(txn.quantity) if txn.quantity is not None else None),
             broker_price=_finite(txn.price),
             broker_net_amount=_finite(txn.net_amount),
             broker_occurred_at=txn.occurred_at,

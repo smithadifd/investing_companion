@@ -37,28 +37,29 @@ Revises: 20260830_002
 Create Date: 2026-08-30
 
 """
+
 from collections.abc import Sequence
 
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = '20260830_003'
-down_revision: str | None = '20260830_002'
+revision: str = "20260830_003"
+down_revision: str | None = "20260830_002"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-_FK = 'cash_transactions_account_id_fkey'
+_FK = "cash_transactions_account_id_fkey"
 
 
 def upgrade() -> None:
-    op.drop_constraint(_FK, 'cash_transactions', type_='foreignkey')
+    op.drop_constraint(_FK, "cash_transactions", type_="foreignkey")
     op.create_foreign_key(
         _FK,
-        'cash_transactions',
-        'accounts',
-        ['account_id'],
-        ['id'],
-        ondelete='RESTRICT',
+        "cash_transactions",
+        "accounts",
+        ["account_id"],
+        ["id"],
+        ondelete="RESTRICT",
     )
 
 
@@ -68,12 +69,12 @@ def downgrade() -> None:
     Honest but not recommended: going back re-arms the silent-destruction path
     this revision exists to close.
     """
-    op.drop_constraint(_FK, 'cash_transactions', type_='foreignkey')
+    op.drop_constraint(_FK, "cash_transactions", type_="foreignkey")
     op.create_foreign_key(
         _FK,
-        'cash_transactions',
-        'accounts',
-        ['account_id'],
-        ['id'],
-        ondelete='CASCADE',
+        "cash_transactions",
+        "accounts",
+        ["account_id"],
+        ["id"],
+        ondelete="CASCADE",
     )

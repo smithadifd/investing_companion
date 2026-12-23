@@ -28,11 +28,15 @@ def _write_docs(directory: Path, schema_version: str, actions_version: str) -> N
 def test_parsers():
     assert parse_handoff_schema_stamp("# Handoff Loop Schema (v2.10)\n") == "2.10"
     assert parse_handoff_schema_stamp("# No stamp here\n") is None
-    assert parse_advisor_actions_stamp("**`advisor_actions_version`: 3.4** - x") == "3.4"
+    assert (
+        parse_advisor_actions_stamp("**`advisor_actions_version`: 3.4** - x") == "3.4"
+    )
     assert parse_advisor_actions_stamp("advisor_actions_version: 3.4") is None
 
 
-async def test_jwt_user_gets_both_docs_with_matching_stamps(authed_client, tmp_path, monkeypatch):
+async def test_jwt_user_gets_both_docs_with_matching_stamps(
+    authed_client, tmp_path, monkeypatch
+):
     _write_docs(tmp_path, SCHEMA_VERSION, ADVISOR_ACTIONS_VERSION)
     monkeypatch.setattr(settings, "CONTRACT_DOCS_DIR", str(tmp_path))
 
@@ -59,9 +63,18 @@ async def test_default_dir_serves_the_repo_docs_verbatim(authed_client):
     # default path cannot pass by agreement: backend/tests/test_api -> repo root.
     docs = Path(__file__).resolve().parents[3] / "docs" / "api"
     for key, name, parse, expected in (
-        ("handoff_schema", "handoff-schema.md", parse_handoff_schema_stamp, SCHEMA_VERSION),
-        ("advisor_actions", "advisor-actions.md", parse_advisor_actions_stamp,
-         ADVISOR_ACTIONS_VERSION),
+        (
+            "handoff_schema",
+            "handoff-schema.md",
+            parse_handoff_schema_stamp,
+            SCHEMA_VERSION,
+        ),
+        (
+            "advisor_actions",
+            "advisor-actions.md",
+            parse_advisor_actions_stamp,
+            ADVISOR_ACTIONS_VERSION,
+        ),
     ):
         text = (docs / name).read_text(encoding="utf-8")
         assert body[key]["content"] == text
@@ -97,7 +110,9 @@ async def test_token_without_pack_read_is_403(client, db, test_user):
     assert (await client.get(URL, headers=_bearer(token))).status_code == 403
 
 
-async def test_stamp_mismatch_is_served_and_flagged(authed_client, tmp_path, monkeypatch):
+async def test_stamp_mismatch_is_served_and_flagged(
+    authed_client, tmp_path, monkeypatch
+):
     _write_docs(tmp_path, "0.1", "0.2")
     monkeypatch.setattr(settings, "CONTRACT_DOCS_DIR", str(tmp_path))
 
@@ -110,7 +125,9 @@ async def test_stamp_mismatch_is_served_and_flagged(authed_client, tmp_path, mon
     assert body["advisor_actions"]["stamp_matches"] is False
 
 
-async def test_unparseable_stamp_is_null_and_flagged(authed_client, tmp_path, monkeypatch):
+async def test_unparseable_stamp_is_null_and_flagged(
+    authed_client, tmp_path, monkeypatch
+):
     _write_docs(tmp_path, SCHEMA_VERSION, ADVISOR_ACTIONS_VERSION)
     (tmp_path / "advisor-actions.md").write_text("no stamp\n", encoding="utf-8")
     monkeypatch.setattr(settings, "CONTRACT_DOCS_DIR", str(tmp_path))
@@ -131,7 +148,9 @@ async def test_missing_doc_is_503_with_message(authed_client, tmp_path, monkeypa
     assert "advisor-actions.md" in resp.json()["detail"]
 
 
-async def test_undecodable_doc_is_503_without_leaking_path(authed_client, tmp_path, monkeypatch):
+async def test_undecodable_doc_is_503_without_leaking_path(
+    authed_client, tmp_path, monkeypatch
+):
     _write_docs(tmp_path, SCHEMA_VERSION, ADVISOR_ACTIONS_VERSION)
     (tmp_path / "advisor-actions.md").write_bytes(b"\xff\xfe\x80 not utf-8\n")
     monkeypatch.setattr(settings, "CONTRACT_DOCS_DIR", str(tmp_path))

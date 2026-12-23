@@ -79,7 +79,9 @@ async def test_returns_each_list_holding_the_symbol(
     core = await create_test_watchlist(db, name="Core", user_id=user.id)
     swing = await create_test_watchlist(db, name="Swing", user_id=user.id)
     await create_test_watchlist_item(
-        db, core, equity,
+        db,
+        core,
+        equity,
         thesis="Margins recover as input costs fall.",
         target_price=Decimal("60"),
         notes="Watch the Q3 guide.",
@@ -140,7 +142,9 @@ def test_route_is_not_on_the_api_token_allow_list():
 
 
 async def test_api_token_is_refused(client: AsyncClient, db: AsyncSession, test_user):
-    token = (await _mint(db, test_user, scopes=(SCOPE_PACK_READ, SCOPE_ADVISOR_WRITE)))[1]
+    token = (await _mint(db, test_user, scopes=(SCOPE_PACK_READ, SCOPE_ADVISOR_WRITE)))[
+        1
+    ]
 
     resp = await client.get(f"{URL}/AAPL", headers=_bearer(token))
 

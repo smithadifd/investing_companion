@@ -22,9 +22,7 @@ async def _delivery_count(db: AsyncSession, alert_id: int) -> int:
     delivered via the transactional outbox, so process_alert enqueues one row
     per fire instead of calling discord_service inline."""
     return await db.scalar(
-        select(func.count(AlertDelivery.id)).where(
-            AlertDelivery.alert_id == alert_id
-        )
+        select(func.count(AlertDelivery.id)).where(AlertDelivery.alert_id == alert_id)
     )
 
 
@@ -32,7 +30,10 @@ async def _delivery_count(db: AsyncSession, alert_id: int) -> int:
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _mock_quote(price: float, high: float | None = None, low: float | None = None) -> QuoteResponse:
+
+def _mock_quote(
+    price: float, high: float | None = None, low: float | None = None
+) -> QuoteResponse:
     """Build a QuoteResponse for mocking the quote provider."""
     return QuoteResponse(
         symbol="TEST",
@@ -53,12 +54,15 @@ def _mock_quote(price: float, high: float | None = None, low: float | None = Non
 # _evaluate_condition — condition logic (percent types query price_history)
 # ---------------------------------------------------------------------------
 
+
 class TestEvaluateConditionAbove:
     """Tests for the 'above' condition type."""
 
     async def test_above_triggered(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="ABOVE1")
-        alert = await create_test_alert(db, equity, condition_type="above", threshold_value=100.0)
+        alert = await create_test_alert(
+            db, equity, condition_type="above", threshold_value=100.0
+        )
         service = AlertService(db)
 
         triggered, desc = await service._evaluate_condition(alert, Decimal("105"))
@@ -67,7 +71,9 @@ class TestEvaluateConditionAbove:
 
     async def test_above_not_triggered(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="ABOVE2")
-        alert = await create_test_alert(db, equity, condition_type="above", threshold_value=100.0)
+        alert = await create_test_alert(
+            db, equity, condition_type="above", threshold_value=100.0
+        )
         service = AlertService(db)
 
         triggered, _ = await service._evaluate_condition(alert, Decimal("99"))
@@ -75,7 +81,9 @@ class TestEvaluateConditionAbove:
 
     async def test_above_equal_not_triggered(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="ABOVE3")
-        alert = await create_test_alert(db, equity, condition_type="above", threshold_value=100.0)
+        alert = await create_test_alert(
+            db, equity, condition_type="above", threshold_value=100.0
+        )
         service = AlertService(db)
 
         triggered, _ = await service._evaluate_condition(alert, Decimal("100"))
@@ -83,7 +91,9 @@ class TestEvaluateConditionAbove:
 
     async def test_above_intraday_high_triggers(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="ABOVE4")
-        alert = await create_test_alert(db, equity, condition_type="above", threshold_value=100.0)
+        alert = await create_test_alert(
+            db, equity, condition_type="above", threshold_value=100.0
+        )
         service = AlertService(db)
 
         # Current below threshold, but intraday high breached it
@@ -99,7 +109,9 @@ class TestEvaluateConditionBelow:
 
     async def test_below_triggered(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="BELOW1")
-        alert = await create_test_alert(db, equity, condition_type="below", threshold_value=100.0)
+        alert = await create_test_alert(
+            db, equity, condition_type="below", threshold_value=100.0
+        )
         service = AlertService(db)
 
         triggered, _ = await service._evaluate_condition(alert, Decimal("95"))
@@ -107,7 +119,9 @@ class TestEvaluateConditionBelow:
 
     async def test_below_not_triggered(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="BELOW2")
-        alert = await create_test_alert(db, equity, condition_type="below", threshold_value=100.0)
+        alert = await create_test_alert(
+            db, equity, condition_type="below", threshold_value=100.0
+        )
         service = AlertService(db)
 
         triggered, _ = await service._evaluate_condition(alert, Decimal("105"))
@@ -115,7 +129,9 @@ class TestEvaluateConditionBelow:
 
     async def test_below_intraday_low_triggers(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="BELOW3")
-        alert = await create_test_alert(db, equity, condition_type="below", threshold_value=100.0)
+        alert = await create_test_alert(
+            db, equity, condition_type="below", threshold_value=100.0
+        )
         service = AlertService(db)
 
         triggered, desc = await service._evaluate_condition(
@@ -128,10 +144,13 @@ class TestEvaluateConditionBelow:
 class TestEvaluateConditionCrossesAbove:
     """Tests for the 'crosses_above' condition type."""
 
-    async def test_crosses_above_first_check_establishes_baseline(self, db: AsyncSession):
+    async def test_crosses_above_first_check_establishes_baseline(
+        self, db: AsyncSession
+    ):
         equity = await create_test_equity(db, symbol="XA1")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_above",
             threshold_value=100.0,
             was_above_threshold=None,
@@ -145,7 +164,8 @@ class TestEvaluateConditionCrossesAbove:
     async def test_crosses_above_triggered(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="XA2")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_above",
             threshold_value=100.0,
             was_above_threshold=False,  # was below
@@ -156,10 +176,13 @@ class TestEvaluateConditionCrossesAbove:
         assert triggered is True
         assert "Crossed above" in desc
 
-    async def test_crosses_above_not_triggered_when_already_above(self, db: AsyncSession):
+    async def test_crosses_above_not_triggered_when_already_above(
+        self, db: AsyncSession
+    ):
         equity = await create_test_equity(db, symbol="XA3")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_above",
             threshold_value=100.0,
             was_above_threshold=True,  # already above
@@ -172,7 +195,8 @@ class TestEvaluateConditionCrossesAbove:
     async def test_crosses_above_not_triggered_still_below(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="XA4")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_above",
             threshold_value=100.0,
             was_above_threshold=False,
@@ -185,7 +209,8 @@ class TestEvaluateConditionCrossesAbove:
     async def test_crosses_above_intraday_high(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="XA5")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_above",
             threshold_value=100.0,
             was_above_threshold=False,
@@ -203,10 +228,13 @@ class TestEvaluateConditionCrossesAbove:
 class TestEvaluateConditionCrossesBelow:
     """Tests for the 'crosses_below' condition type."""
 
-    async def test_crosses_below_first_check_establishes_baseline(self, db: AsyncSession):
+    async def test_crosses_below_first_check_establishes_baseline(
+        self, db: AsyncSession
+    ):
         equity = await create_test_equity(db, symbol="XB1")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_below",
             threshold_value=100.0,
             was_above_threshold=None,
@@ -220,7 +248,8 @@ class TestEvaluateConditionCrossesBelow:
     async def test_crosses_below_triggered(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="XB2")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_below",
             threshold_value=100.0,
             was_above_threshold=True,  # was above
@@ -231,10 +260,13 @@ class TestEvaluateConditionCrossesBelow:
         assert triggered is True
         assert "Crossed below" in desc
 
-    async def test_crosses_below_not_triggered_when_already_below(self, db: AsyncSession):
+    async def test_crosses_below_not_triggered_when_already_below(
+        self, db: AsyncSession
+    ):
         equity = await create_test_equity(db, symbol="XB3")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_below",
             threshold_value=100.0,
             was_above_threshold=False,
@@ -247,7 +279,8 @@ class TestEvaluateConditionCrossesBelow:
     async def test_crosses_below_intraday_low(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="XB4")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_below",
             threshold_value=100.0,
             was_above_threshold=True,
@@ -269,10 +302,14 @@ class TestEvaluateConditionPercent:
     ):
         """Insert a price_history row for testing."""
         from app.db.models.price_history import PriceHistory
+
         ph = PriceHistory(
             equity_id=equity_id,
             timestamp=timestamp,
-            open=close, high=close, low=close, close=close,
+            open=close,
+            high=close,
+            low=close,
+            close=close,
         )
         db.add(ph)
         await db.flush()
@@ -284,7 +321,8 @@ class TestEvaluateConditionPercent:
         await self._insert_price_history(db, equity.id, ref_time, 100.0)
 
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="percent_up",
             threshold_value=5.0,
             comparison_period="1d",
@@ -301,7 +339,8 @@ class TestEvaluateConditionPercent:
         await self._insert_price_history(db, equity.id, ref_time, 100.0)
 
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="percent_up",
             threshold_value=5.0,
             comparison_period="1d",
@@ -319,7 +358,8 @@ class TestEvaluateConditionPercent:
         """
         equity = await create_test_equity(db, symbol="PU3")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="percent_up",
             threshold_value=5.0,
             comparison_period="1d",
@@ -339,7 +379,8 @@ class TestEvaluateConditionPercent:
         await self._insert_price_history(db, equity.id, ref_time, 100.0)
 
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="percent_down",
             threshold_value=5.0,
             comparison_period="1d",
@@ -356,7 +397,8 @@ class TestEvaluateConditionPercent:
         await self._insert_price_history(db, equity.id, ref_time, 100.0)
 
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="percent_down",
             threshold_value=5.0,
             comparison_period="1d",
@@ -373,7 +415,8 @@ class TestEvaluateConditionPercent:
         await self._insert_price_history(db, equity.id, ref_time, 100.0)
 
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="percent_down",
             threshold_value=10.0,
             comparison_period="1w",
@@ -408,11 +451,15 @@ class TestEvaluateConditionPercentFromHigh:
         high: float | None = None,
     ):
         from app.db.models.price_history import PriceHistory
+
         bar_high = high if high is not None else close
         ph = PriceHistory(
             equity_id=equity_id,
             timestamp=timestamp,
-            open=close, high=bar_high, low=close, close=close,
+            open=close,
+            high=bar_high,
+            low=close,
+            close=close,
         )
         db.add(ph)
         await db.flush()
@@ -423,7 +470,8 @@ class TestEvaluateConditionPercentFromHigh:
         await self._insert_price_history(db, equity.id, high_time, 95.0, high=100.0)
 
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="percent_from_high",
             threshold_value=10.0,
             comparison_period="1y",
@@ -441,7 +489,8 @@ class TestEvaluateConditionPercentFromHigh:
         await self._insert_price_history(db, equity.id, high_time, 95.0, high=100.0)
 
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="percent_from_high",
             threshold_value=10.0,
             comparison_period="1y",
@@ -459,7 +508,8 @@ class TestEvaluateConditionPercentFromHigh:
         await self._insert_price_history(db, equity.id, high_time, 95.0, high=100.0)
 
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="percent_from_high",
             threshold_value=5.0,
             comparison_period="1y",
@@ -475,11 +525,16 @@ class TestEvaluateConditionPercentFromHigh:
         equity = await create_test_equity(db, symbol="PFH4")
         now = datetime.now(timezone.utc)
         # Old spike outside the 1y window, recent high inside it
-        await self._insert_price_history(db, equity.id, now - timedelta(days=400), 195.0, high=200.0)
-        await self._insert_price_history(db, equity.id, now - timedelta(days=30), 95.0, high=100.0)
+        await self._insert_price_history(
+            db, equity.id, now - timedelta(days=400), 195.0, high=200.0
+        )
+        await self._insert_price_history(
+            db, equity.id, now - timedelta(days=30), 95.0, high=100.0
+        )
 
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="percent_from_high",
             threshold_value=10.0,
             comparison_period="1y",
@@ -492,19 +547,22 @@ class TestEvaluateConditionPercentFromHigh:
         assert "100" in desc
         assert "Down 12.00%" in desc
 
-    @pytest.mark.parametrize(
-        ("period", "old_days"), [("3m", 100), ("6m", 190)]
-    )
+    @pytest.mark.parametrize(("period", "old_days"), [("3m", 100), ("6m", 190)])
     async def test_extended_lookback_window_excludes_old_highs(
         self, db: AsyncSession, period: str, old_days: int
     ):
         equity = await create_test_equity(db, symbol=f"PFH{period.upper()}")
         now = datetime.now(timezone.utc)
-        await self._insert_price_history(db, equity.id, now - timedelta(days=old_days), 195.0, high=200.0)
-        await self._insert_price_history(db, equity.id, now - timedelta(days=30), 95.0, high=100.0)
+        await self._insert_price_history(
+            db, equity.id, now - timedelta(days=old_days), 195.0, high=200.0
+        )
+        await self._insert_price_history(
+            db, equity.id, now - timedelta(days=30), 95.0, high=100.0
+        )
 
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="percent_from_high",
             threshold_value=10.0,
             comparison_period=period,
@@ -520,7 +578,8 @@ class TestEvaluateConditionPercentFromHigh:
         """No stored or fetchable history => skip, don't trigger."""
         equity = await create_test_equity(db, symbol="PFH5")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="percent_from_high",
             threshold_value=10.0,
             comparison_period="1y",
@@ -539,6 +598,7 @@ class TestEvaluateConditionPercentFromHigh:
 # _get_historical_reference_value — ratio branch forex-leg residual (#49)
 # ---------------------------------------------------------------------------
 
+
 class TestHistoricalReferenceRatioForexLeg:
     """Regression test for the ratio-branch forex-leg residual (issue #49).
 
@@ -556,10 +616,14 @@ class TestHistoricalReferenceRatioForexLeg:
         self, db: AsyncSession, equity_id: int, timestamp: datetime, close: float
     ):
         from app.db.models.price_history import PriceHistory
+
         ph = PriceHistory(
             equity_id=equity_id,
             timestamp=timestamp,
-            open=close, high=close, low=close, close=close,
+            open=close,
+            high=close,
+            low=close,
+            close=close,
         )
         db.add(ph)
         await db.flush()
@@ -685,6 +749,7 @@ class TestHistoricalReferenceRatioForexLeg:
 # _check_cooldown — pure logic
 # ---------------------------------------------------------------------------
 
+
 class TestCheckCooldown:
     """Tests for cooldown enforcement."""
 
@@ -722,6 +787,7 @@ class TestCheckCooldown:
 # check_alert — integration of condition + cooldown + quote-provider mock
 # ---------------------------------------------------------------------------
 
+
 class TestCheckAlert:
     """Integration tests for check_alert with mocked Yahoo data."""
 
@@ -733,7 +799,9 @@ class TestCheckAlert:
         )
 
         mock_yahoo = MockYahoo.return_value
-        mock_yahoo.get_quote = AsyncMock(return_value=_mock_quote(105.0, high=106.0, low=100.0))
+        mock_yahoo.get_quote = AsyncMock(
+            return_value=_mock_quote(105.0, high=106.0, low=100.0)
+        )
 
         service = AlertService(db)
         service.provider = mock_yahoo
@@ -744,7 +812,9 @@ class TestCheckAlert:
         assert result.current_value == Decimal("105")
 
     @patch("app.services.alert.YahooFinanceProvider")
-    async def test_check_alert_returns_false_when_fetch_fails(self, MockYahoo, db: AsyncSession):
+    async def test_check_alert_returns_false_when_fetch_fails(
+        self, MockYahoo, db: AsyncSession
+    ):
         equity = await create_test_equity(db, symbol="CA2")
         alert = await create_test_alert(
             db, equity, condition_type="above", threshold_value=100.0
@@ -765,7 +835,8 @@ class TestCheckAlert:
         equity = await create_test_equity(db, symbol="CA3")
         recent = datetime.now(timezone.utc) - timedelta(minutes=10)
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="above",
             threshold_value=100.0,
             cooldown_minutes=60,
@@ -787,6 +858,7 @@ class TestCheckAlert:
 # process_alert — full cycle with mocked Discord
 # ---------------------------------------------------------------------------
 
+
 class TestProcessAlert:
     """Full processing cycle: check + trigger + notify (Discord mocked)."""
 
@@ -801,7 +873,9 @@ class TestProcessAlert:
         )
 
         mock_yahoo = MockYahoo.return_value
-        mock_yahoo.get_quote = AsyncMock(return_value=_mock_quote(105.0, high=106.0, low=100.0))
+        mock_yahoo.get_quote = AsyncMock(
+            return_value=_mock_quote(105.0, high=106.0, low=100.0)
+        )
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
 
         service = AlertService(db)
@@ -844,10 +918,13 @@ class TestProcessAlert:
 # Sustained confirmation (confirm_checks) on crossing alerts
 # ---------------------------------------------------------------------------
 
+
 class TestSustainedConfirmation:
     """confirm_checks=N: the condition must hold for N consecutive checks."""
 
-    def _service_with_price(self, db, price: float, low: float | None = None) -> AlertService:
+    def _service_with_price(
+        self, db, price: float, low: float | None = None
+    ) -> AlertService:
         service = AlertService(db)
         mock_yahoo = AsyncMock()
         mock_yahoo.get_quote = AsyncMock(
@@ -857,11 +934,14 @@ class TestSustainedConfirmation:
         return service
 
     @patch("app.services.alert.discord_service")
-    async def test_fires_on_nth_consecutive_check_only(self, mock_discord, db: AsyncSession):
+    async def test_fires_on_nth_consecutive_check_only(
+        self, mock_discord, db: AsyncSession
+    ):
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity = await create_test_equity(db, symbol="SUS1")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_below",
             threshold_value=100.0,
             confirm_checks=3,
@@ -890,7 +970,8 @@ class TestSustainedConfirmation:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity = await create_test_equity(db, symbol="SUS2")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_below",
             threshold_value=100.0,
             confirm_checks=2,
@@ -920,7 +1001,8 @@ class TestSustainedConfirmation:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity = await create_test_equity(db, symbol="SUS3")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_below",
             threshold_value=100.0,
             confirm_checks=2,
@@ -936,11 +1018,14 @@ class TestSustainedConfirmation:
         mock_discord.send_alert_notification.assert_not_called()
 
     @patch("app.services.alert.discord_service")
-    async def test_fetch_failure_preserves_counter(self, mock_discord, db: AsyncSession):
+    async def test_fetch_failure_preserves_counter(
+        self, mock_discord, db: AsyncSession
+    ):
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity = await create_test_equity(db, symbol="SUS4")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_below",
             threshold_value=100.0,
             confirm_checks=3,
@@ -965,7 +1050,8 @@ class TestSustainedConfirmation:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity = await create_test_equity(db, symbol="SUS5")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_above",
             threshold_value=100.0,
             confirm_checks=2,
@@ -982,7 +1068,8 @@ class TestSustainedConfirmation:
     async def test_evaluate_describes_progress(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="SUS6")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_below",
             threshold_value=100.0,
             confirm_checks=3,
@@ -1016,7 +1103,8 @@ class TestSustainedCrud:
 
         equity = await create_test_equity(db, symbol="SUS7")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_below",
             threshold_value=100.0,
             confirm_checks=3,
@@ -1035,7 +1123,8 @@ class TestSustainedCrud:
 
         equity = await create_test_equity(db, symbol="SUS8")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_below",
             threshold_value=100.0,
             confirm_checks=3,
@@ -1051,7 +1140,9 @@ class TestSustainedCrud:
         assert updated.confirm_checks == 3  # untouched when absent
         assert alert.consecutive_met_count == 0
 
-    async def test_update_rejects_non_crossing_with_confirm_checks(self, db: AsyncSession):
+    async def test_update_rejects_non_crossing_with_confirm_checks(
+        self, db: AsyncSession
+    ):
         import pytest
         from pydantic import ValidationError
         from app.schemas.alert import AlertUpdate
@@ -1064,7 +1155,8 @@ class TestSustainedCrud:
 
         equity = await create_test_equity(db, symbol="SUS9")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="crosses_below",
             threshold_value=100.0,
             confirm_checks=3,

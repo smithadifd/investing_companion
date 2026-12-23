@@ -32,16 +32,22 @@ class TestAccountLinkModel:
         acct = await create_test_account(db, test_user, name="Roth")
         db.add(
             AccountLink(
-                user_id=test_user.id, account_hash="HASH1", source="schwab_api",
-                account_id=acct.id, status=AccountLinkStatus.ACTIVE,
+                user_id=test_user.id,
+                account_hash="HASH1",
+                source="schwab_api",
+                account_id=acct.id,
+                status=AccountLinkStatus.ACTIVE,
             )
         )
         await db.flush()
         # Same (user, source, hash) again -> unique violation.
         db.add(
             AccountLink(
-                user_id=test_user.id, account_hash="HASH1", source="schwab_api",
-                account_id=None, status=AccountLinkStatus.ORPHANED,
+                user_id=test_user.id,
+                account_hash="HASH1",
+                source="schwab_api",
+                account_id=None,
+                status=AccountLinkStatus.ORPHANED,
             )
         )
         with pytest.raises(IntegrityError):
@@ -53,37 +59,47 @@ class TestAccountLinkModel:
         acct = await create_test_account(db, test_user, name="Roth")
         db.add(
             AccountLink(
-                user_id=test_user.id, account_hash="HA", source="schwab_api",
-                account_id=acct.id, status=AccountLinkStatus.ACTIVE,
+                user_id=test_user.id,
+                account_hash="HA",
+                source="schwab_api",
+                account_id=acct.id,
+                status=AccountLinkStatus.ACTIVE,
             )
         )
         await db.flush()
         # A second ACTIVE link on the same account -> partial-index violation.
         db.add(
             AccountLink(
-                user_id=test_user.id, account_hash="HB", source="schwab_api",
-                account_id=acct.id, status=AccountLinkStatus.ACTIVE,
+                user_id=test_user.id,
+                account_hash="HB",
+                source="schwab_api",
+                account_id=acct.id,
+                status=AccountLinkStatus.ACTIVE,
             )
         )
         with pytest.raises(IntegrityError):
             await db.flush()
 
-    async def test_orphaned_links_do_not_contend(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_orphaned_links_do_not_contend(self, db: AsyncSession, test_user):
         """An orphaned link + an active link on the same account is allowed -
         the partial index only covers status='active'."""
         acct = await create_test_account(db, test_user, name="Roth")
         db.add(
             AccountLink(
-                user_id=test_user.id, account_hash="HOLD", source="schwab_api",
-                account_id=acct.id, status=AccountLinkStatus.ORPHANED,
+                user_id=test_user.id,
+                account_hash="HOLD",
+                source="schwab_api",
+                account_id=acct.id,
+                status=AccountLinkStatus.ORPHANED,
             )
         )
         db.add(
             AccountLink(
-                user_id=test_user.id, account_hash="HNEW", source="schwab_api",
-                account_id=acct.id, status=AccountLinkStatus.ACTIVE,
+                user_id=test_user.id,
+                account_hash="HNEW",
+                source="schwab_api",
+                account_id=acct.id,
+                status=AccountLinkStatus.ACTIVE,
             )
         )
         await db.flush()  # no error
@@ -121,9 +137,7 @@ class TestAccountLinkService:
         assert exc.value.trade_count == 1
 
         # With confirm, it goes through.
-        link = await service.link_account(
-            test_user.id, acct.id, "HASHT", confirm=True
-        )
+        link = await service.link_account(test_user.id, acct.id, "HASHT", confirm=True)
         assert link.status == "active"
 
     async def test_rotation_orphans_old_active_in_one_txn(
@@ -152,9 +166,7 @@ class TestAccountLinkService:
         by_hash = {r.account_hash: r.status for r in links}
         assert by_hash == {"HOLD1": "orphaned", "HNEW2": "active"}
 
-    async def test_relinking_same_hash_is_idempotent(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_relinking_same_hash_is_idempotent(self, db: AsyncSession, test_user):
         service = AccountLinkService(db)
         acct = await create_test_account(db, test_user, name="Roth")
         await db.commit()
@@ -205,10 +217,17 @@ class TestAccountLinkEndpoints:
         acct = (
             await authed_client.post("/api/v1/accounts", json={"name": "HasTrades"})
         ).json()["data"]
-        await authed_client.post("/api/v1/trades", json={
-            "symbol": "EGATE", "trade_type": "buy", "quantity": "3", "price": "10",
-            "executed_at": "2026-06-01T00:00:00Z", "account_id": acct["id"],
-        })
+        await authed_client.post(
+            "/api/v1/trades",
+            json={
+                "symbol": "EGATE",
+                "trade_type": "buy",
+                "quantity": "3",
+                "price": "10",
+                "executed_at": "2026-06-01T00:00:00Z",
+                "account_id": acct["id"],
+            },
+        )
 
         blocked = await authed_client.post(
             f"/api/v1/accounts/{acct['id']}/links", json={"account_hash": "GH"}
@@ -241,8 +260,11 @@ class TestAccountLinkEndpoints:
         other_acct = await create_test_account(db, other, name="Theirs")
         db.add(
             AccountLink(
-                user_id=other.id, account_hash="THEIRS", source="schwab_api",
-                account_id=other_acct.id, status=AccountLinkStatus.ACTIVE,
+                user_id=other.id,
+                account_hash="THEIRS",
+                source="schwab_api",
+                account_id=other_acct.id,
+                status=AccountLinkStatus.ACTIVE,
             )
         )
         await db.commit()

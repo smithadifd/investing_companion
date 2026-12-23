@@ -53,7 +53,10 @@ async def build_needs_attention(
             )
 
     for t in await cp.watchlist_targets(user_id):
-        if t.percent_to_target is not None and abs(t.percent_to_target) <= TARGET_NEAR_THRESHOLD_PCT:
+        if (
+            t.percent_to_target is not None
+            and abs(t.percent_to_target) <= TARGET_NEAR_THRESHOLD_PCT
+        ):
             items.append(
                 NeedsAttentionItem(
                     kind=NeedsAttentionKind.TARGET_NEAR,

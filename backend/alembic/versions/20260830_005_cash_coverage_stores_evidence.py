@@ -40,29 +40,30 @@ Revises: 20260830_004
 Create Date: 2026-08-30
 
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = '20260830_005'
-down_revision: str | None = '20260830_004'
+revision: str = "20260830_005"
+down_revision: str | None = "20260830_004"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
     op.add_column(
-        'cash_ledger_coverage',
+        "cash_ledger_coverage",
         sa.Column(
-            'has_history_gap',
+            "has_history_gap",
             sa.Boolean(),
             nullable=False,
-            server_default=sa.text('true'),
+            server_default=sa.text("true"),
         ),
     )
-    op.drop_column('cash_ledger_coverage', 'is_true_origin')
+    op.drop_column("cash_ledger_coverage", "is_true_origin")
 
 
 def downgrade() -> None:
@@ -73,12 +74,12 @@ def downgrade() -> None:
     old column was never entitled to make from this side of the change.
     """
     op.add_column(
-        'cash_ledger_coverage',
+        "cash_ledger_coverage",
         sa.Column(
-            'is_true_origin',
+            "is_true_origin",
             sa.Boolean(),
             nullable=False,
-            server_default=sa.text('false'),
+            server_default=sa.text("false"),
         ),
     )
-    op.drop_column('cash_ledger_coverage', 'has_history_gap')
+    op.drop_column("cash_ledger_coverage", "has_history_gap")

@@ -137,9 +137,7 @@ class CashBackfillService:
                         ImportedTransaction.user_id == user_id,
                         ImportedTransaction.account_hash == link.account_hash,
                     )
-                    .order_by(
-                        ImportedTransaction.occurred_at, ImportedTransaction.id
-                    )
+                    .order_by(ImportedTransaction.occurred_at, ImportedTransaction.id)
                 )
             )
             .scalars()

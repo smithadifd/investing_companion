@@ -38,11 +38,16 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.news_item import NewsItem
-from app.services.agents.news_catalyst import MAX_ARTICLES_SCORED_PER_RUN, NewsCatalystAgent
+from app.services.agents.news_catalyst import (
+    MAX_ARTICLES_SCORED_PER_RUN,
+    NewsCatalystAgent,
+)
 
 
 class TestSelectScoringCandidatesTiebreak:
-    async def test_tied_published_at_resolves_id_descending_stably(self, db: AsyncSession):
+    async def test_tied_published_at_resolves_id_descending_stably(
+        self, db: AsyncSession
+    ):
         """Two unscored news rows share one ``published_at``; the query must
         return them id-descending - not whichever order the DB happens to
         return for the tie - and the same way on every repeated call.
@@ -103,7 +108,9 @@ class TestSelectScoringCandidatesCapBoundary:
     their order?
     """
 
-    async def test_cap_boundary_selects_id_descending_prefix_stably(self, db: AsyncSession):
+    async def test_cap_boundary_selects_id_descending_prefix_stably(
+        self, db: AsyncSession
+    ):
         """More unscored rows share one ``published_at`` than the cap admits:
         the query must return exactly the id-descending PREFIX of the tie
         set (the highest-id rows), excluding the lowest-id rows entirely -
@@ -138,7 +145,9 @@ class TestSelectScoringCandidatesCapBoundary:
 
         expected_selected = sorted(all_ids, reverse=True)[:MAX_ARTICLES_SCORED_PER_RUN]
         expected_excluded = set(all_ids) - set(expected_selected)
-        assert len(expected_excluded) == 3, "test setup: exactly 3 rows must fall outside the cap"
+        assert len(expected_excluded) == 3, (
+            "test setup: exactly 3 rows must fall outside the cap"
+        )
 
         agent = NewsCatalystAgent()
 

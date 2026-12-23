@@ -86,8 +86,11 @@ class RatioService:
     """Service for ratio-related operations."""
 
     def __init__(
-        self, db: AsyncSession, user_id: uuid.UUID | None = None,
-        *, provider: MarketDataProvider | None = None
+        self,
+        db: AsyncSession,
+        user_id: uuid.UUID | None = None,
+        *,
+        provider: MarketDataProvider | None = None,
     ) -> None:
         self.db = db
         self.user_id = user_id
@@ -309,7 +312,11 @@ class RatioService:
         change_1d = None
         change_percent_1d = None
 
-        if num_quote.previous_close and den_quote.previous_close and den_quote.previous_close != 0:
+        if (
+            num_quote.previous_close
+            and den_quote.previous_close
+            and den_quote.previous_close != 0
+        ):
             prev_ratio = num_quote.previous_close / den_quote.previous_close
             change_1d = current_value - prev_ratio
             if prev_ratio != 0:

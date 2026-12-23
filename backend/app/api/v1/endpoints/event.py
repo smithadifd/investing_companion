@@ -6,7 +6,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_current_user, get_current_user_optional, require_not_demo
+from app.core.dependencies import (
+    get_current_user,
+    get_current_user_optional,
+    require_not_demo,
+)
 from app.db.models.user import User
 from app.db.session import get_db
 from app.schemas.common import DataResponse, ResponseMeta
@@ -45,8 +49,12 @@ async def list_events(
     ),
     equity_symbol: str | None = Query(None, description="Filter by equity symbol"),
     watchlist_id: int | None = Query(None, description="Filter by watchlist"),
-    watchlist_only: bool = Query(False, description="Only show watchlist equity events"),
-    importance: EventImportance | None = Query(None, description="Filter by importance"),
+    watchlist_only: bool = Query(
+        False, description="Only show watchlist equity events"
+    ),
+    importance: EventImportance | None = Query(
+        None, description="Filter by importance"
+    ),
     include_past: bool = Query(False, description="Include past events"),
     limit: int = Query(100, ge=1, le=500, description="Max results"),
     offset: int = Query(0, ge=0, description="Pagination offset"),
@@ -177,9 +185,7 @@ async def get_event_stats(
 
     Returns counts for earnings, macro events, and next FOMC date.
     """
-    stats = await service.get_stats(
-        user_id=current_user.id if current_user else None
-    )
+    stats = await service.get_stats(user_id=current_user.id if current_user else None)
     return DataResponse(data=stats, meta=ResponseMeta.now())
 
 
@@ -207,7 +213,11 @@ async def get_event(
     return DataResponse(data=event, meta=ResponseMeta.now())
 
 
-@router.post("", response_model=DataResponse[EconomicEventResponse], status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=DataResponse[EconomicEventResponse],
+    status_code=status.HTTP_201_CREATED,
+)
 async def create_event(
     data: EconomicEventCreate,
     _demo_guard: None = Depends(require_not_demo),
@@ -297,7 +307,9 @@ async def delete_equity_events(
 # -----------------------------------------------------------------------------
 
 
-@router.post("/refresh/{symbol}", response_model=DataResponse[list[EconomicEventResponse]])
+@router.post(
+    "/refresh/{symbol}", response_model=DataResponse[list[EconomicEventResponse]]
+)
 async def refresh_equity_events(
     symbol: str,
     _demo_guard: None = Depends(require_not_demo),

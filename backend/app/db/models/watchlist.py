@@ -53,9 +53,7 @@ class Watchlist(Base, TimestampMixin):
     )
     user: Mapped[Optional["User"]] = relationship(back_populates="watchlists")
 
-    __table_args__ = (
-        Index("idx_watchlists_name", "name"),
-    )
+    __table_args__ = (Index("idx_watchlists_name", "name"),)
 
     def __repr__(self) -> str:
         return f"<Watchlist(id={self.id}, name={self.name})>"

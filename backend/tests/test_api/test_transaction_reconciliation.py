@@ -162,23 +162,41 @@ class TestTransactionMatching:
 
         # 1. Broker + IC agree -> matched.
         await _imported_txn(
-            db, test_user, run, symbol="AAPL", quantity=Decimal("10"),
-            occurred_at=_ago(5), external_id="m1",
+            db,
+            test_user,
+            run,
+            symbol="AAPL",
+            quantity=Decimal("10"),
+            occurred_at=_ago(5),
+            external_id="m1",
         )
         await create_test_trade(
-            db, aapl, test_user, quantity=Decimal("10"),
-            trade_type=TradeType.BUY, executed_at=_ago(5),
+            db,
+            aapl,
+            test_user,
+            quantity=Decimal("10"),
+            trade_type=TradeType.BUY,
+            executed_at=_ago(5),
             account_id=account.id,
         )
         # 2. Broker only -> the fill never written down.
         await _imported_txn(
-            db, test_user, run, symbol="MSFT", quantity=Decimal("4"),
-            occurred_at=_ago(4), external_id="m2",
+            db,
+            test_user,
+            run,
+            symbol="MSFT",
+            quantity=Decimal("4"),
+            occurred_at=_ago(4),
+            external_id="m2",
         )
         # 3. IC only -> a trade the broker doesn't report.
         await create_test_trade(
-            db, msft, test_user, quantity=Decimal("99"),
-            trade_type=TradeType.BUY, executed_at=_ago(20),
+            db,
+            msft,
+            test_user,
+            quantity=Decimal("99"),
+            trade_type=TradeType.BUY,
+            executed_at=_ago(20),
             account_id=account.id,
         )
 
@@ -208,16 +226,30 @@ class TestTransactionMatching:
         aapl = await create_test_equity(db, symbol="AAPL")
 
         await _imported_txn(
-            db, test_user, run, symbol="AAPL", quantity=Decimal("10"),
-            occurred_at=_ago(5), external_id="d1",
+            db,
+            test_user,
+            run,
+            symbol="AAPL",
+            quantity=Decimal("10"),
+            occurred_at=_ago(5),
+            external_id="d1",
         )
         await _imported_txn(
-            db, test_user, run, symbol="AAPL", quantity=Decimal("10"),
-            occurred_at=_ago(5), external_id="d2",
+            db,
+            test_user,
+            run,
+            symbol="AAPL",
+            quantity=Decimal("10"),
+            occurred_at=_ago(5),
+            external_id="d2",
         )
         await create_test_trade(
-            db, aapl, test_user, quantity=Decimal("10"),
-            trade_type=TradeType.BUY, executed_at=_ago(5),
+            db,
+            aapl,
+            test_user,
+            quantity=Decimal("10"),
+            trade_type=TradeType.BUY,
+            executed_at=_ago(5),
             account_id=account.id,
         )
 
@@ -234,12 +266,21 @@ class TestTransactionMatching:
         aapl = await create_test_equity(db, symbol="AAPL")
 
         await _imported_txn(
-            db, test_user, run, symbol="AAPL", quantity=Decimal("10"),
-            occurred_at=_ago(5), external_id="t1",
+            db,
+            test_user,
+            run,
+            symbol="AAPL",
+            quantity=Decimal("10"),
+            occurred_at=_ago(5),
+            external_id="t1",
         )
         await create_test_trade(
-            db, aapl, test_user, quantity=Decimal("10"),
-            trade_type=TradeType.BUY, executed_at=_ago(30),
+            db,
+            aapl,
+            test_user,
+            quantity=Decimal("10"),
+            trade_type=TradeType.BUY,
+            executed_at=_ago(30),
             account_id=account.id,
         )
 
@@ -258,12 +299,22 @@ class TestTransactionMatching:
 
         # Negative amount + CLOSING == a sell of a long position.
         await _imported_txn(
-            db, test_user, run, symbol="AAPL", quantity=Decimal("-7"),
-            position_effect="CLOSING", occurred_at=_ago(2), external_id="s1",
+            db,
+            test_user,
+            run,
+            symbol="AAPL",
+            quantity=Decimal("-7"),
+            position_effect="CLOSING",
+            occurred_at=_ago(2),
+            external_id="s1",
         )
         await create_test_trade(
-            db, aapl, test_user, quantity=Decimal("7"),
-            trade_type=TradeType.SELL, executed_at=_ago(2),
+            db,
+            aapl,
+            test_user,
+            quantity=Decimal("7"),
+            trade_type=TradeType.SELL,
+            executed_at=_ago(2),
             account_id=account.id,
         )
 
@@ -282,12 +333,24 @@ class TestTransactionMatching:
         run = await _txn_run(db, test_user)
 
         await _imported_txn(
-            db, test_user, run, symbol="AAPL", quantity=Decimal("-5"),
-            position_effect="OPENING", occurred_at=_ago(2), external_id="sh1",
+            db,
+            test_user,
+            run,
+            symbol="AAPL",
+            quantity=Decimal("-5"),
+            position_effect="OPENING",
+            occurred_at=_ago(2),
+            external_id="sh1",
         )
         await _imported_txn(
-            db, test_user, run, symbol="AAPL", quantity=Decimal("5"),
-            position_effect="CLOSING", occurred_at=_ago(1), external_id="cv1",
+            db,
+            test_user,
+            run,
+            symbol="AAPL",
+            quantity=Decimal("5"),
+            position_effect="CLOSING",
+            occurred_at=_ago(1),
+            external_id="cv1",
         )
 
         data = (await authed_client.get(URL.format(account.id))).json()["data"]
@@ -302,9 +365,16 @@ class TestTransactionMatching:
         run = await _txn_run(db, test_user)
 
         await _imported_txn(
-            db, test_user, run, symbol=None, quantity=None,
-            price=None, position_effect=None, transaction_type="ACH_RECEIPT",
-            occurred_at=_ago(1), external_id="cash1",
+            db,
+            test_user,
+            run,
+            symbol=None,
+            quantity=None,
+            price=None,
+            position_effect=None,
+            transaction_type="ACH_RECEIPT",
+            occurred_at=_ago(1),
+            external_id="cash1",
         )
 
         data = (await authed_client.get(URL.format(account.id))).json()["data"]
@@ -327,12 +397,21 @@ class TestTransactionMatching:
         aapl = await create_test_equity(db, symbol="AAPL")
 
         await _imported_txn(
-            db, test_user, run, symbol="AAPL", quantity=Decimal("10"),
-            occurred_at=_ago(3), external_id="syn1",
+            db,
+            test_user,
+            run,
+            symbol="AAPL",
+            quantity=Decimal("10"),
+            occurred_at=_ago(3),
+            external_id="syn1",
         )
         synthetic = await create_test_trade(
-            db, aapl, test_user, quantity=Decimal("10"),
-            trade_type=TradeType.BUY, executed_at=_ago(3),
+            db,
+            aapl,
+            test_user,
+            quantity=Decimal("10"),
+            trade_type=TradeType.BUY,
+            executed_at=_ago(3),
             account_id=account.id,
         )
         synthetic.is_synthetic = True
@@ -353,12 +432,21 @@ class TestTransactionMatching:
         aapl = await create_test_equity(db, symbol="AAPL")
 
         await _imported_txn(
-            db, test_user, run, symbol="AAPL", quantity=Decimal("10"),
-            occurred_at=_ago(3), external_id="acct1",
+            db,
+            test_user,
+            run,
+            symbol="AAPL",
+            quantity=Decimal("10"),
+            occurred_at=_ago(3),
+            external_id="acct1",
         )
         await create_test_trade(
-            db, aapl, test_user, quantity=Decimal("10"),
-            trade_type=TradeType.BUY, executed_at=_ago(3),
+            db,
+            aapl,
+            test_user,
+            quantity=Decimal("10"),
+            trade_type=TradeType.BUY,
+            executed_at=_ago(3),
             account_id=taxable.id,
         )
 
@@ -374,16 +462,21 @@ class TestTransactionMatching:
         run = await _txn_run(db, test_user)
 
         await _imported_txn(
-            db, test_user, run, symbol="AAPL", quantity=Decimal("1"),
-            occurred_at=_ago(200), external_id="old1",
+            db,
+            test_user,
+            run,
+            symbol="AAPL",
+            quantity=Decimal("1"),
+            occurred_at=_ago(200),
+            external_id="old1",
         )
 
         narrow = (await authed_client.get(URL.format(account.id))).json()["data"]
         assert narrow["transactions"] == []
 
-        wide = (
-            await authed_client.get(URL.format(account.id) + "?days=365")
-        ).json()["data"]
+        wide = (await authed_client.get(URL.format(account.id) + "?days=365")).json()[
+            "data"
+        ]
         assert len(wide["transactions"]) == 1
 
 
@@ -463,23 +556,24 @@ class TestTransactionReconciliationCrossUserIsolation:
 
         a_run = await _txn_run(db, a)
         await _imported_txn(
-            db, a, a_run, symbol="AAPL", quantity=Decimal("10"),
-            occurred_at=_ago(3), external_id="a-secret-1",
+            db,
+            a,
+            a_run,
+            symbol="AAPL",
+            quantity=Decimal("10"),
+            occurred_at=_ago(3),
+            external_id="a-secret-1",
         )
 
         hb = await _headers(db, b)
-        data = (
-            await client.get(URL.format(b_account.id), headers=hb)
-        ).json()["data"]
+        data = (await client.get(URL.format(b_account.id), headers=hb)).json()["data"]
         assert data["transactions"] == []
         assert data["never_imported"] is True, (
             "B must not even see that A's hash has been imported"
         )
 
         ha = await _headers(db, a)
-        a_data = (
-            await client.get(URL.format(a_account.id), headers=ha)
-        ).json()["data"]
+        a_data = (await client.get(URL.format(a_account.id), headers=ha)).json()["data"]
         assert [t["external_transaction_id"] for t in a_data["transactions"]] == [
             "a-secret-1"
         ]
@@ -495,19 +589,27 @@ class TestTransactionReconciliationCrossUserIsolation:
 
         aapl = await create_test_equity(db, symbol="AAPL")
         await create_test_trade(
-            db, aapl, a, quantity=Decimal("42"), trade_type=TradeType.BUY,
-            executed_at=_ago(3), account_id=a_account.id,
+            db,
+            aapl,
+            a,
+            quantity=Decimal("42"),
+            trade_type=TradeType.BUY,
+            executed_at=_ago(3),
+            account_id=a_account.id,
         )
         b_run = await _txn_run(db, b)
         await _imported_txn(
-            db, b, b_run, symbol="AAPL", quantity=Decimal("42"),
-            occurred_at=_ago(3), external_id="b-1",
+            db,
+            b,
+            b_run,
+            symbol="AAPL",
+            quantity=Decimal("42"),
+            occurred_at=_ago(3),
+            external_id="b-1",
         )
 
         hb = await _headers(db, b)
-        data = (
-            await client.get(URL.format(b_account.id), headers=hb)
-        ).json()["data"]
+        data = (await client.get(URL.format(b_account.id), headers=hb)).json()["data"]
         # A's trade must NOT have matched B's broker row.
         assert data["matched_count"] == 0
         assert data["broker_only_count"] == 1
@@ -530,20 +632,28 @@ class TestTransactionReconciliationCrossUserIsolation:
         await _link(db, a, a_account.id)
         a_run = await _txn_run(db, a)
         await _imported_txn(
-            db, a, a_run, symbol="AAPL", quantity=Decimal("10"),
-            occurred_at=_ago(3), external_id="scope-1",
+            db,
+            a,
+            a_run,
+            symbol="AAPL",
+            quantity=Decimal("10"),
+            occurred_at=_ago(3),
+            external_id="scope-1",
         )
 
         aapl = await create_test_equity(db, symbol="AAPL")
         await create_test_trade(
-            db, aapl, b, quantity=Decimal("10"), trade_type=TradeType.BUY,
-            executed_at=_ago(3), account_id=a_account.id,  # B's trade, A's account
+            db,
+            aapl,
+            b,
+            quantity=Decimal("10"),
+            trade_type=TradeType.BUY,
+            executed_at=_ago(3),
+            account_id=a_account.id,  # B's trade, A's account
         )
 
         ha = await _headers(db, a)
-        data = (
-            await client.get(URL.format(a_account.id), headers=ha)
-        ).json()["data"]
+        data = (await client.get(URL.format(a_account.id), headers=ha)).json()["data"]
         # B's trade must not satisfy A's broker row.
         assert data["matched_count"] == 0
         assert data["broker_only_count"] == 1
@@ -579,8 +689,13 @@ class TestNonFillTypesStayOutOfTheMatchPool:
         aapl = await create_test_equity(db, symbol="AAPL")
 
         await create_test_trade(
-            db, aapl, test_user, quantity=Decimal("100"), price=Decimal("1.20"),
-            trade_type=TradeType.DIVIDEND, executed_at=_ago(3),
+            db,
+            aapl,
+            test_user,
+            quantity=Decimal("100"),
+            price=Decimal("1.20"),
+            trade_type=TradeType.DIVIDEND,
+            executed_at=_ago(3),
             account_id=account.id,
         )
 
@@ -601,13 +716,25 @@ class TestNonFillTypesStayOutOfTheMatchPool:
         aapl = await create_test_equity(db, symbol="AAPL")
 
         await _imported_txn(
-            db, test_user, run, symbol=None, quantity=None, price=None,
-            position_effect=None, transaction_type="DIVIDEND_OR_INTEREST",
-            occurred_at=_ago(3), external_id="div-broker-1",
+            db,
+            test_user,
+            run,
+            symbol=None,
+            quantity=None,
+            price=None,
+            position_effect=None,
+            transaction_type="DIVIDEND_OR_INTEREST",
+            occurred_at=_ago(3),
+            external_id="div-broker-1",
         )
         await create_test_trade(
-            db, aapl, test_user, quantity=Decimal("100"), price=Decimal("1.20"),
-            trade_type=TradeType.DIVIDEND, executed_at=_ago(3),
+            db,
+            aapl,
+            test_user,
+            quantity=Decimal("100"),
+            price=Decimal("1.20"),
+            trade_type=TradeType.DIVIDEND,
+            executed_at=_ago(3),
             account_id=account.id,
         )
 
@@ -635,8 +762,13 @@ class TestNonFillTypesStayOutOfTheMatchPool:
         aapl = await create_test_equity(db, symbol="AAPL")
 
         await create_test_trade(
-            db, aapl, test_user, quantity=Decimal("4"), price=Decimal("0"),
-            trade_type=TradeType.SPLIT, executed_at=_ago(3),
+            db,
+            aapl,
+            test_user,
+            quantity=Decimal("4"),
+            price=Decimal("0"),
+            trade_type=TradeType.SPLIT,
+            executed_at=_ago(3),
             account_id=account.id if carries_account else None,
         )
 
@@ -659,8 +791,13 @@ class TestNonFillTypesStayOutOfTheMatchPool:
         aapl = await create_test_equity(db, symbol="AAPL")
 
         await create_test_trade(
-            db, aapl, test_user, quantity=Decimal("500"), price=Decimal("1"),
-            trade_type=TradeType.DEPOSIT, executed_at=_ago(3),
+            db,
+            aapl,
+            test_user,
+            quantity=Decimal("500"),
+            price=Decimal("1"),
+            trade_type=TradeType.DEPOSIT,
+            executed_at=_ago(3),
             account_id=account.id,
         )
 
@@ -678,8 +815,13 @@ class TestNonFillTypesStayOutOfTheMatchPool:
         aapl = await create_test_equity(db, symbol="AAPL")
 
         await create_test_trade(
-            db, aapl, test_user, quantity=Decimal("10"), price=Decimal("100"),
-            trade_type=TradeType.BUY, executed_at=_ago(3),
+            db,
+            aapl,
+            test_user,
+            quantity=Decimal("10"),
+            price=Decimal("100"),
+            trade_type=TradeType.BUY,
+            executed_at=_ago(3),
             account_id=account.id,
         )
 

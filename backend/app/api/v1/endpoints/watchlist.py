@@ -1,6 +1,5 @@
 """Watchlist API endpoints."""
 
-
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 

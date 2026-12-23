@@ -67,7 +67,9 @@ async def _cash(db, user, account, kind, amount, days_ago):
 
 async def _trade(db, equity, user, ttype, qty, price, days_ago, account_id, fees="0"):
     return await create_test_trade(
-        db, equity, user,
+        db,
+        equity,
+        user,
         trade_type=ttype,
         quantity=Decimal(str(qty)),
         price=Decimal(str(price)),
@@ -150,8 +152,12 @@ class TestNavArithmetic:
         equity = await create_test_equity(db, symbol="NAVF")
         service = NavService(db)
         await _cash(db, test_user, acct, TradeType.DEPOSIT, "10000", 60)
-        await _trade(db, equity, test_user, TradeType.BUY, 10, 100, 50, acct.id, fees="10")
-        await _trade(db, equity, test_user, TradeType.SELL, 10, 130, 40, acct.id, fees="5")
+        await _trade(
+            db, equity, test_user, TradeType.BUY, 10, 100, 50, acct.id, fees="10"
+        )
+        await _trade(
+            db, equity, test_user, TradeType.SELL, 10, 130, 40, acct.id, fees="5"
+        )
         await db.commit()
         await service.trades._recalculate_pairs(test_user.id, equity.id)
 
@@ -167,7 +173,9 @@ class TestNavArithmetic:
 
     async def test_scope_is_one_account(self, db: AsyncSession, test_user):
         roth = await create_test_account(db, test_user, name="Roth")
-        taxable = await create_test_account(db, test_user, name="Taxable", display_order=1)
+        taxable = await create_test_account(
+            db, test_user, name="Taxable", display_order=1
+        )
         equity = await create_test_equity(db, symbol="NAVS")
         await _cash(db, test_user, roth, TradeType.DEPOSIT, "5000", 60)
         await _cash(db, test_user, taxable, TradeType.DEPOSIT, "9000", 60)
@@ -188,7 +196,9 @@ class TestNavArithmetic:
         self, db: AsyncSession, test_user
     ):
         roth = await create_test_account(db, test_user, name="Roth")
-        taxable = await create_test_account(db, test_user, name="Taxable", display_order=1)
+        taxable = await create_test_account(
+            db, test_user, name="Taxable", display_order=1
+        )
         equity = await create_test_equity(db, symbol="NAVT")
         await _cash(db, test_user, roth, TradeType.DEPOSIT, "5000", 60)
         await _cash(db, test_user, taxable, TradeType.DEPOSIT, "9000", 60)
@@ -252,9 +262,7 @@ class TestNavHonesty:
         assert nav.coverage.opening_balance_is_known is False
         assert any("opening" in reason for reason in nav.estimate_reasons)
 
-    async def test_an_inconsistent_ledger_is_flagged(
-        self, db: AsyncSession, test_user
-    ):
+    async def test_an_inconsistent_ledger_is_flagged(self, db: AsyncSession, test_user):
         """More closed than was ever opened: the walk knows it disagrees with
         net quantity, so the basis behind unrealized P&L is untrustworthy."""
         acct = await create_test_account(db, test_user, name="Roth")

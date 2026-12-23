@@ -32,6 +32,7 @@ Revises: 20260718_002
 Create Date: 2026-07-23
 
 """
+
 from collections.abc import Sequence
 
 from alembic import op
@@ -39,8 +40,8 @@ from alembic import op
 from app.db.migrations_sql import GDP_REKEY_DOWNGRADE_SQL, GDP_REKEY_UPGRADE_SQL
 
 # revision identifiers, used by Alembic.
-revision: str = '20260723_001'
-down_revision: str | None = '20260718_002'
+revision: str = "20260723_001"
+down_revision: str | None = "20260718_002"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

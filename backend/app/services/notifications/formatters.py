@@ -68,9 +68,11 @@ def _get_et_now() -> datetime:
 # Morning Pulse
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class MorningData:
     """Data container for morning pulse notification."""
+
     # Futures: symbol -> {price, change_percent}
     futures: dict[str, dict] = field(default_factory=dict)
     # VIX: {price, change}
@@ -206,17 +208,13 @@ def format_morning_pulse(data: MorningData) -> str:
                     if abs(m["change_percent"]) < 0.1:
                         parts.append(f"{m['name']} flat ({_fmt_price(m['price'])})")
                     else:
-                        parts.append(
-                            f"{m['name']} {_fmt_pct(m['change_percent'])}"
-                        )
+                        parts.append(f"{m['name']} {_fmt_pct(m['change_percent'])}")
                 c = _color(energy[0]["change_percent"]) if energy else "🟡"
                 lines.append(f"{c} {' | '.join(parts)}")
 
             # International line
             if intl:
-                parts = [
-                    f"{m['name']} {_fmt_pct(m['change_percent'])}" for m in intl
-                ]
+                parts = [f"{m['name']} {_fmt_pct(m['change_percent'])}" for m in intl]
                 lines.append(f"🌏 {' | '.join(parts)}")
 
             sections.append("\n".join(lines))
@@ -331,9 +329,11 @@ def format_morning_pulse(data: MorningData) -> str:
 # End of Day Wrap
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class ThemeData:
     """Performance data for a single watchlist theme."""
+
     name: str = ""
     emoji: str = "📊"
     # All positions with quotes: [{symbol, change_percent}, ...]
@@ -343,6 +343,7 @@ class ThemeData:
 @dataclass
 class AlertTrigger:
     """A single alert trigger event."""
+
     name: str = ""
     triggered_value: float = 0.0
     # The alert's notes carry the pre-committed action ("trim VOO", "run the
@@ -353,6 +354,7 @@ class AlertTrigger:
 @dataclass
 class EODData:
     """Data container for end-of-day wrap notification."""
+
     # Market close: {symbol: {price, change_percent}}
     market: dict[str, dict] = field(default_factory=dict)
     # Themes (non-default watchlists)
@@ -398,11 +400,10 @@ def _theme_narrative(positions: list[dict]) -> str:
         return "Weak day"
     else:
         # Show top movers
-        notable = sorted(positions, key=lambda p: abs(p["change_percent"]), reverse=True)
-        parts = [
-            f"{p['symbol']} {_fmt_pct(p['change_percent'])}"
-            for p in notable[:3]
-        ]
+        notable = sorted(
+            positions, key=lambda p: abs(p["change_percent"]), reverse=True
+        )
+        parts = [f"{p['symbol']} {_fmt_pct(p['change_percent'])}" for p in notable[:3]]
         return ", ".join(parts)
 
 
@@ -472,9 +473,7 @@ def format_eod_wrap(data: EODData) -> str:
                     f"{benchmark['symbol']} {_fmt_pct(benchmark['change_percent'])}"
                 )
                 narrative = _theme_narrative(theme.positions)
-                lines.append(
-                    f"{theme.emoji} {theme.name}: {headline} | {narrative}"
-                )
+                lines.append(f"{theme.emoji} {theme.name}: {headline} | {narrative}")
             if len(lines) > 1:
                 sections.append("\n".join(lines))
     except Exception as e:
@@ -602,7 +601,9 @@ def format_eod_wrap(data: EODData) -> str:
             f"🔔 {triggered_count} triggered today | {data.active_alerts} active"
         )
         for trigger in data.alerts_triggered[:5]:
-            line = f"• {trigger.name}: Triggered at {_fmt_price(trigger.triggered_value)}"
+            line = (
+                f"• {trigger.name}: Triggered at {_fmt_price(trigger.triggered_value)}"
+            )
             if trigger.notes:
                 note = trigger.notes.strip().splitlines()[0]
                 if len(note) > 110:

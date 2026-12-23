@@ -125,9 +125,7 @@ class TestImportTriggerGates:
         r = await client.post("/api/v1/accounts/1/import", json={})
         assert r.status_code in (401, 403)
 
-    async def test_unknown_account_404(
-        self, authed_client: AsyncClient, spy_pulls
-    ):
+    async def test_unknown_account_404(self, authed_client: AsyncClient, spy_pulls):
         calls = spy_pulls()
         r = await authed_client.post("/api/v1/accounts/999999/import", json={})
         assert r.status_code == 404
@@ -138,9 +136,7 @@ class TestImportTriggerGates:
     ):
         calls = spy_pulls()
         account = await create_test_account(db, test_user, name="Unlinked")
-        r = await authed_client.post(
-            f"/api/v1/accounts/{account.id}/import", json={}
-        )
+        r = await authed_client.post(f"/api/v1/accounts/{account.id}/import", json={})
         assert r.status_code == 409
         assert "link" in r.json()["detail"].lower()
         # No link means no hash means no pull was ever attempted.
@@ -158,9 +154,7 @@ class TestImportTriggerGates:
         monkeypatch.setattr("app.core.demo.settings.DEMO_MODE", True)
         account = await create_test_account(db, test_user, name="Demo")
         await _link(db, test_user, account.id, A_HASH)
-        r = await authed_client.post(
-            f"/api/v1/accounts/{account.id}/import", json={}
-        )
+        r = await authed_client.post(f"/api/v1/accounts/{account.id}/import", json={})
         assert r.status_code == 403
         assert calls == []
 
@@ -173,9 +167,7 @@ class TestImportTriggerBehavior:
         account = await create_test_account(db, test_user, name="Roth")
         await _link(db, test_user, account.id, A_HASH)
 
-        r = await authed_client.post(
-            f"/api/v1/accounts/{account.id}/import", json={}
-        )
+        r = await authed_client.post(f"/api/v1/accounts/{account.id}/import", json={})
         assert r.status_code == 201, r.text
         data = r.json()["data"]
         assert data["account_id"] == account.id
@@ -232,9 +224,7 @@ class TestImportTriggerBehavior:
         account = await create_test_account(db, test_user, name="Roth")
         await _link(db, test_user, account.id, A_HASH)
 
-        r = await authed_client.post(
-            f"/api/v1/accounts/{account.id}/import", json={}
-        )
+        r = await authed_client.post(f"/api/v1/accounts/{account.id}/import", json={})
         assert r.status_code == 409
         assert "reconnect" in r.json()["detail"].lower()
 
@@ -245,9 +235,7 @@ class TestImportTriggerBehavior:
         account = await create_test_account(db, test_user, name="Roth")
         await _link(db, test_user, account.id, A_HASH)
 
-        r = await authed_client.post(
-            f"/api/v1/accounts/{account.id}/import", json={}
-        )
+        r = await authed_client.post(f"/api/v1/accounts/{account.id}/import", json={})
         assert r.status_code == 502
 
     async def test_auth_failure_maps_to_502(
@@ -257,9 +245,7 @@ class TestImportTriggerBehavior:
         account = await create_test_account(db, test_user, name="Roth")
         await _link(db, test_user, account.id, A_HASH)
 
-        r = await authed_client.post(
-            f"/api/v1/accounts/{account.id}/import", json={}
-        )
+        r = await authed_client.post(f"/api/v1/accounts/{account.id}/import", json={})
         assert r.status_code == 502
 
     async def test_positions_success_survives_a_transactions_failure(
@@ -272,19 +258,21 @@ class TestImportTriggerBehavior:
         account = await create_test_account(db, test_user, name="Roth")
         await _link(db, test_user, account.id, A_HASH)
 
-        r = await authed_client.post(
-            f"/api/v1/accounts/{account.id}/import", json={}
-        )
+        r = await authed_client.post(f"/api/v1/accounts/{account.id}/import", json={})
         assert r.status_code == 502
 
         kept = (
-            await db.execute(
-                select(BrokerImportRun).where(
-                    BrokerImportRun.user_id == test_user.id,
-                    BrokerImportRun.kind == ImportKind.POSITIONS,
+            (
+                await db.execute(
+                    select(BrokerImportRun).where(
+                        BrokerImportRun.user_id == test_user.id,
+                        BrokerImportRun.kind == ImportKind.POSITIONS,
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert len(kept) == 1
         assert kept[0].status == ImportStatus.COMPLETE
 
@@ -355,10 +343,14 @@ class TestImportTriggerCrossUserIsolation:
         )
 
         b_runs = (
-            await db.execute(
-                select(BrokerImportRun).where(BrokerImportRun.user_id == b.id)
+            (
+                await db.execute(
+                    select(BrokerImportRun).where(BrokerImportRun.user_id == b.id)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert b_runs == []
 
     async def test_b_cannot_import_using_a_link_by_sharing_the_hash(
@@ -384,10 +376,14 @@ class TestImportTriggerCrossUserIsolation:
         assert calls[0]["user_id"] == b.id
 
         a_runs = (
-            await db.execute(
-                select(BrokerImportRun).where(BrokerImportRun.user_id == a.id)
+            (
+                await db.execute(
+                    select(BrokerImportRun).where(BrokerImportRun.user_id == a.id)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert a_runs == [], "B's import must not have written anything as A"
 
 

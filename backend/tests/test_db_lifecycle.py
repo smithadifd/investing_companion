@@ -29,7 +29,9 @@ _SCRATCH_URL = make_url(settings.DATABASE_URL).set(database=_SCRATCH_DB_NAME)
 
 class TestAdvisoryLockKey:
     def test_deterministic_for_same_name(self):
-        assert _advisory_lock_key(_SCRATCH_DB_NAME) == _advisory_lock_key(_SCRATCH_DB_NAME)
+        assert _advisory_lock_key(_SCRATCH_DB_NAME) == _advisory_lock_key(
+            _SCRATCH_DB_NAME
+        )
 
     def test_differs_for_different_names(self):
         assert _advisory_lock_key("a_test_1") != _advisory_lock_key("a_test_2")

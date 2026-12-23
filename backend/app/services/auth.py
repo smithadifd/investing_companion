@@ -60,7 +60,9 @@ class AuthService:
             "iat": datetime.now(timezone.utc),
             "type": "access",
         }
-        token = jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+        token = jwt.encode(
+            payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM
+        )
         return token, expires_at
 
     def _create_refresh_token(self) -> str:
@@ -247,9 +249,7 @@ class AuthService:
 
     async def cleanup_expired_sessions(self) -> int:
         """Remove expired sessions from the database."""
-        stmt = delete(Session).where(
-            Session.expires_at < datetime.now(timezone.utc)
-        )
+        stmt = delete(Session).where(Session.expires_at < datetime.now(timezone.utc))
         result = await self.db.execute(stmt)
         await self.db.commit()
         return result.rowcount

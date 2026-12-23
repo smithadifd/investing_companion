@@ -178,7 +178,9 @@ class TestResolveTestDatabaseUrl:
         assert url == make_url(override)
         assert url.database == "investing_companion_test"
 
-    def test_override_with_credentials_and_query_params_parses_cleanly(self, monkeypatch):
+    def test_override_with_credentials_and_query_params_parses_cleanly(
+        self, monkeypatch
+    ):
         override = (
             "postgresql+asyncpg://test_user:test_pass@localhost:5432/"
             "investing_companion_test?sslmode=disable"
@@ -194,7 +196,9 @@ class TestResolveTestDatabaseUrl:
     def test_override_without_test_marker_is_rejected(self, monkeypatch):
         # Fail-closed: an override must still name a database containing
         # "_test", or we refuse before any connection/DDL is attempted.
-        monkeypatch.setenv(ENV_OVERRIDE, "postgresql+asyncpg://u:p@localhost:5432/production")
+        monkeypatch.setenv(
+            ENV_OVERRIDE, "postgresql+asyncpg://u:p@localhost:5432/production"
+        )
         with pytest.raises(UnsafeTestDatabaseName):
             resolve_test_database_url(_HERE, self.BASE_URL)
 

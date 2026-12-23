@@ -25,15 +25,15 @@ class TestNormalizeSymbol:
     @pytest.mark.parametrize(
         "symbol",
         [
-            "AAPL",        # plain equity
-            "GOOGL",       # 5-letter equity
-            "SRUUF",       # OTC 5-letter
-            "BZ=F",        # futures
-            "^VIX",        # index
-            "BTC-USD",     # crypto
-            "JPY=X",       # already Yahoo forex format
-            "USDJPY=X",    # already Yahoo forex format
-            "BRK-B",       # share class
+            "AAPL",  # plain equity
+            "GOOGL",  # 5-letter equity
+            "SRUUF",  # OTC 5-letter
+            "BZ=F",  # futures
+            "^VIX",  # index
+            "BTC-USD",  # crypto
+            "JPY=X",  # already Yahoo forex format
+            "USDJPY=X",  # already Yahoo forex format
+            "BRK-B",  # share class
         ],
     )
     def test_non_forex_passes_through(self, symbol: str):

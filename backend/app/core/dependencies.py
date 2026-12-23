@@ -81,8 +81,10 @@ async def _principal_from_api_token(
     if needed_scope not in (api_token.scopes or []):
         logger.warning(
             "API token id=%s prefix=%s lacks the scope for %s %s",
-            api_token.id, api_token.token_prefix,
-            request.method, redact_tokens(route_path(request.scope)),
+            api_token.id,
+            api_token.token_prefix,
+            request.method,
+            redact_tokens(route_path(request.scope)),
         )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -95,8 +97,11 @@ async def _principal_from_api_token(
 
     logger.info(
         "API token authenticated id=%s prefix=%s user_id=%s route=%s %s",
-        api_token.id, api_token.token_prefix, user.id,
-        request.method, redact_tokens(route_path(request.scope)),
+        api_token.id,
+        api_token.token_prefix,
+        user.id,
+        request.method,
+        redact_tokens(route_path(request.scope)),
     )
     return Principal(user=user, api_token=api_token)
 
@@ -125,7 +130,9 @@ async def get_current_principal(
         )
 
     if is_api_token(credentials.credentials):
-        principal = await _principal_from_api_token(request, credentials.credentials, db)
+        principal = await _principal_from_api_token(
+            request, credentials.credentials, db
+        )
         if request.method != "GET":
             await set_actor(db, token_actor(principal.api_token.name))
         return principal

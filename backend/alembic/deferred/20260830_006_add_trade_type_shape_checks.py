@@ -74,51 +74,52 @@ Revises: 20260830_005   (head at authoring time - re-point when promoting)
 Create Date: 2026-08-30
 
 """
+
 from collections.abc import Sequence
 
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = '20260830_006'
-down_revision: str | None = '20260830_005'
+revision: str = "20260830_006"
+down_revision: str | None = "20260830_005"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
     op.create_check_constraint(
-        'ck_trades_split_price_zero',
-        'trades',
+        "ck_trades_split_price_zero",
+        "trades",
         "trade_type <> 'split' OR price = 0",
     )
     op.create_check_constraint(
-        'ck_trades_split_no_account',
-        'trades',
+        "ck_trades_split_no_account",
+        "trades",
         "trade_type <> 'split' OR account_id IS NULL",
     )
     op.create_check_constraint(
-        'ck_trades_dividend_has_account',
-        'trades',
+        "ck_trades_dividend_has_account",
+        "trades",
         "trade_type <> 'dividend' OR account_id IS NOT NULL",
     )
     op.create_check_constraint(
-        'ck_trades_no_cash_types',
-        'trades',
+        "ck_trades_no_cash_types",
+        "trades",
         "trade_type NOT IN ('deposit', 'withdrawal')",
     )
     op.create_check_constraint(
-        'ck_trades_split_no_fees',
-        'trades',
+        "ck_trades_split_no_fees",
+        "trades",
         "trade_type <> 'split' OR fees = 0",
     )
 
 
 def downgrade() -> None:
     for name in (
-        'ck_trades_split_no_fees',
-        'ck_trades_no_cash_types',
-        'ck_trades_dividend_has_account',
-        'ck_trades_split_no_account',
-        'ck_trades_split_price_zero',
+        "ck_trades_split_no_fees",
+        "ck_trades_no_cash_types",
+        "ck_trades_dividend_has_account",
+        "ck_trades_split_no_account",
+        "ck_trades_split_price_zero",
     ):
-        op.drop_constraint(name, 'trades', type_='check')
+        op.drop_constraint(name, "trades", type_="check")

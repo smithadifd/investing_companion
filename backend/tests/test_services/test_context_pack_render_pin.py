@@ -22,7 +22,9 @@ from app.services.context_pack import render_markdown
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 REPO_ROOT = BACKEND_DIR.parent
-STORED_1_7_RENDERING = BACKEND_DIR / "tests" / "fixtures" / "context_pack_v1_7_render.txt"
+STORED_1_7_RENDERING = (
+    BACKEND_DIR / "tests" / "fixtures" / "context_pack_v1_7_render.txt"
+)
 SAMPLE_PACK = REPO_ROOT / "docs" / "api" / "fixtures" / "context-pack-1.8.sample.json"
 
 
@@ -366,7 +368,9 @@ class TestSamplePack:
 
 if __name__ == "__main__":
     if sys.argv[1:] != ["--write-sample"]:
-        sys.exit("usage: python -m tests.test_services.test_context_pack_render_pin --write-sample")
+        sys.exit(
+            "usage: python -m tests.test_services.test_context_pack_render_pin --write-sample"
+        )
     SAMPLE_PACK.parent.mkdir(parents=True, exist_ok=True)
     SAMPLE_PACK.write_text(sample_pack_json(), encoding="utf-8")
     print(f"wrote {SAMPLE_PACK}")

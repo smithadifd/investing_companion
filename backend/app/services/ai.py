@@ -24,7 +24,11 @@ from app.schemas.ai import (
     WatchlistContext,
     WatchlistHolding,
 )
-from app.services.ai_budget import ReservationToken, estimate_request_tokens, token_budget
+from app.services.ai_budget import (
+    ReservationToken,
+    estimate_request_tokens,
+    token_budget,
+)
 from app.services.cache import cache_service
 from app.services.equity import EquityService
 from app.services.ratio import RatioService
@@ -100,9 +104,7 @@ class AIService:
             model_setting.value if model_setting else settings.AI_DEFAULT_MODEL
         )
 
-        instructions_setting = await self._get_setting_row(
-            SETTING_CUSTOM_INSTRUCTIONS
-        )
+        instructions_setting = await self._get_setting_row(SETTING_CUSTOM_INSTRUCTIONS)
         custom_instructions = (
             instructions_setting.value if instructions_setting else None
         )
@@ -319,7 +321,9 @@ Guidelines:
 - Remind users that this is analysis, not financial advice"""
 
         if custom_instructions:
-            base_prompt += f"\n\nAdditional instructions from user:\n{custom_instructions}"
+            base_prompt += (
+                f"\n\nAdditional instructions from user:\n{custom_instructions}"
+            )
 
         return base_prompt
 
@@ -331,28 +335,33 @@ Guidelines:
             return "N/A"
         return f"{prefix}{value:{fmt}}{suffix}"
 
-    def _build_equity_prompt(
-        self, user_prompt: str, context: EquityContext
-    ) -> str:
+    def _build_equity_prompt(self, user_prompt: str, context: EquityContext) -> str:
         """Build the full prompt for equity analysis."""
         # Format values with proper null handling
         price_str = self._format_value(context.price, ".2f", "$")
         change_str = self._format_value(context.change_percent, ".2f", "", "%")
         low_52_str = self._format_value(context.week_52_low, ".2f", "$")
         high_52_str = self._format_value(context.week_52_high, ".2f", "$")
-        market_cap_str = self._format_value(context.market_cap, ",", "$") if context.market_cap else "N/A"
+        market_cap_str = (
+            self._format_value(context.market_cap, ",", "$")
+            if context.market_cap
+            else "N/A"
+        )
         pe_str = self._format_value(context.pe_ratio, ".2f")
         forward_pe_str = self._format_value(context.forward_pe, ".2f")
         eps_str = self._format_value(context.eps_ttm, ".2f", "$")
         beta_str = self._format_value(context.beta, ".2f")
         div_yield_str = self._format_value(
-            context.dividend_yield * 100 if context.dividend_yield else None, ".2f", "", "%"
+            context.dividend_yield * 100 if context.dividend_yield else None,
+            ".2f",
+            "",
+            "%",
         )
 
         context_str = f"""
 Analyzing: {context.symbol} - {context.name}
-Sector: {context.sector or 'N/A'}
-Industry: {context.industry or 'N/A'}
+Sector: {context.sector or "N/A"}
+Industry: {context.industry or "N/A"}
 
 Current Data:
 - Price: {price_str}
@@ -378,9 +387,7 @@ User's question: {user_prompt}
 
 Please provide a thoughtful analysis addressing the user's question."""
 
-    def _build_ratio_prompt(
-        self, user_prompt: str, context: RatioContext
-    ) -> str:
+    def _build_ratio_prompt(self, user_prompt: str, context: RatioContext) -> str:
         """Build the full prompt for ratio analysis."""
         # Format values with proper null handling
         current_val_str = self._format_value(context.current_value, ".4f")
@@ -390,7 +397,7 @@ Please provide a thoughtful analysis addressing the user's question."""
         context_str = f"""
 Ratio: {context.name}
 Formula: {context.numerator_symbol} / {context.denominator_symbol}
-Description: {context.description or 'N/A'}
+Description: {context.description or "N/A"}
 
 Current Data:
 - Current Value: {current_val_str}
@@ -427,7 +434,7 @@ Please provide analysis of this ratio and its implications."""
 
         context_str = f"""
 Watchlist: {context.name}
-Description: {context.description or 'N/A'}
+Description: {context.description or "N/A"}
 
 Holdings ({len(context.holdings)}):
 {holdings_str}
@@ -488,9 +495,7 @@ Please provide analysis across this watchlist addressing the user's question."""
         Identical (user, model, system, rendered prompt) → identical cache key.
         Scoped by user so one user's cached analysis is never served to another.
         """
-        raw = "\x00".join(
-            [str(self.user_id), model.value, system_prompt, user_prompt]
-        )
+        raw = "\x00".join([str(self.user_id), model.value, system_prompt, user_prompt])
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
     async def analyze(self, request: AIAnalysisRequest) -> AIAnalysisResponse:
@@ -528,7 +533,9 @@ Please provide analysis across this watchlist addressing the user's question."""
         # input estimate from the actual request text PLUS the output
         # ceiling (settlement charges input + output actuals, so reserving
         # bare max_tokens would systematically under-reserve).
-        reserve_estimate = estimate_request_tokens(system_prompt, user_prompt) + MAX_TOKENS
+        reserve_estimate = (
+            estimate_request_tokens(system_prompt, user_prompt) + MAX_TOKENS
+        )
         reservation: ReservationToken = await self._budget.reserve(
             self.user_id, reserve_estimate
         )
@@ -600,7 +607,9 @@ Please provide analysis across this watchlist addressing the user's question."""
         # Atomically reserve the per-call ceiling; see analyze()'s equivalent
         # comment and app/services/ai_budget.py's module docstring. Input
         # estimate + output ceiling, matching analyze().
-        reserve_estimate = estimate_request_tokens(system_prompt, user_prompt) + MAX_TOKENS
+        reserve_estimate = (
+            estimate_request_tokens(system_prompt, user_prompt) + MAX_TOKENS
+        )
         reservation: ReservationToken = await self._budget.reserve(
             self.user_id, reserve_estimate
         )
@@ -629,7 +638,9 @@ Please provide analysis across this watchlist addressing the user's question."""
             # mid-flight, so this errs toward the user (not charged for an
             # unconfirmed amount) rather than guessing at a partial count.
             if final_message is not None:
-                await self._budget.settle(self.user_id, reservation, _usage_tokens(final_message))
+                await self._budget.settle(
+                    self.user_id, reservation, _usage_tokens(final_message)
+                )
             else:
                 await self._budget.release(self.user_id, reservation)
 

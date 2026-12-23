@@ -61,12 +61,16 @@ async def test_moved_date_self_heals_in_place(db):
     )
 
     rows = (
-        await db.execute(
-            select(EconomicEvent).where(
-                EconomicEvent.recurrence_key == "cpi_2027_02"
+        (
+            await db.execute(
+                select(EconomicEvent).where(
+                    EconomicEvent.recurrence_key == "cpi_2027_02"
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     assert len(rows) == 1
     assert rows[0].event_date == date(2027, 2, 12)  # updated in place

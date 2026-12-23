@@ -76,7 +76,9 @@ def _probe_app(sessions: async_sessionmaker) -> FastAPI:
         _principal=Depends(get_current_principal),
         db: AsyncSession = Depends(get_db),
     ):
-        return {"actor": await db.scalar(text("SELECT current_setting('app.actor', true)"))}
+        return {
+            "actor": await db.scalar(text("SELECT current_setting('app.actor', true)"))
+        }
 
     return probe
 

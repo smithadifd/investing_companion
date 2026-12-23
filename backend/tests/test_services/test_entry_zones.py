@@ -65,9 +65,7 @@ async def _delivery_count(db, alert_id: int) -> int:
     transactional outbox now, so one pending row per fired tier replaces the
     old inline discord_service.send_alert_notification call."""
     return await db.scalar(
-        select(func.count(AlertDelivery.id)).where(
-            AlertDelivery.alert_id == alert_id
-        )
+        select(func.count(AlertDelivery.id)).where(AlertDelivery.alert_id == alert_id)
     )
 
 
@@ -94,6 +92,7 @@ def _zone_service(db, price: float | None) -> AlertService:
 # ---------------------------------------------------------------------------
 # Status builder
 # ---------------------------------------------------------------------------
+
 
 class TestZoneStatus:
     def test_in_zone_both_bounds(self):
@@ -188,6 +187,7 @@ class TestEntryZoneValidation:
 # Zone-hit alert: per-tier firing + dedup
 # ---------------------------------------------------------------------------
 
+
 class TestZoneAlertProcessing:
     @patch("app.services.alert.discord_service")
     async def test_baseline_then_tiered_descent_fires_each_tier_once(
@@ -196,8 +196,10 @@ class TestZoneAlertProcessing:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity, item = await _zone_item(db, symbol="ZA1")
         from tests.factories import create_test_alert
+
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             name="EQT entry zones",
             condition_type="entry_zone",
             threshold_value=0,
@@ -241,15 +243,17 @@ class TestZoneAlertProcessing:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity, item = await _zone_item(db, symbol="ZA2")
         from tests.factories import create_test_alert
+
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="entry_zone",
             threshold_value=0,
             watchlist_item_id=item.id,
             cooldown_minutes=1,
         )
 
-        await _zone_service(db, 55.0).process_alert(alert)   # baseline
+        await _zone_service(db, 55.0).process_alert(alert)  # baseline
         fired, _ = await _zone_service(db, 51.0).process_alert(alert)
         assert fired is True
 
@@ -277,15 +281,17 @@ class TestZoneAlertProcessing:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity, item = await _zone_item(db, symbol="ZA3")
         from tests.factories import create_test_alert
+
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="entry_zone",
             threshold_value=0,
             watchlist_item_id=item.id,
             cooldown_minutes=60,
         )
 
-        await _zone_service(db, 55.0).process_alert(alert)   # baseline
+        await _zone_service(db, 55.0).process_alert(alert)  # baseline
         fired, _ = await _zone_service(db, 51.0).process_alert(alert)
         assert fired is True
 
@@ -302,8 +308,10 @@ class TestZoneAlertProcessing:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity, item = await _zone_item(db, symbol="ZA4")
         from tests.factories import create_test_alert
+
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="entry_zone",
             threshold_value=0,
             watchlist_item_id=item.id,
@@ -323,14 +331,16 @@ class TestZoneAlertProcessing:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity, item = await _zone_item(db, symbol="ZA5")
         from tests.factories import create_test_alert
+
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="entry_zone",
             threshold_value=0,
             watchlist_item_id=item.id,
         )
 
-        await _zone_service(db, 55.0).process_alert(alert)   # baseline
+        await _zone_service(db, 55.0).process_alert(alert)  # baseline
         fired, _ = await _zone_service(db, 45.0).process_alert(alert)
         assert fired is True
         assert await _delivery_count(db, alert.id) == 1
@@ -348,8 +358,10 @@ class TestZoneAlertProcessing:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity, item = await _zone_item(db, symbol="ZA6")
         from tests.factories import create_test_alert
+
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="entry_zone",
             threshold_value=0,
             watchlist_item_id=item.id,
@@ -369,8 +381,10 @@ class TestZoneAlertProcessing:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity, item = await _zone_item(db, symbol="ZA7")
         from tests.factories import create_test_alert
+
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="entry_zone",
             threshold_value=0,
             watchlist_item_id=item.id,
@@ -393,8 +407,10 @@ class TestZoneAlertProcessing:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity, item = await _zone_item(db, symbol="ZA8", zones=[])
         from tests.factories import create_test_alert
+
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="entry_zone",
             threshold_value=0,
             watchlist_item_id=item.id,
@@ -412,8 +428,10 @@ class TestZoneAlertProcessing:
         mock_discord.send_alert_notification = AsyncMock(return_value=(True, None))
         equity, item = await _zone_item(db, symbol="ZA9")
         from tests.factories import create_test_alert
+
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="entry_zone",
             threshold_value=0,
             watchlist_item_id=item.id,
@@ -433,6 +451,7 @@ class TestZoneAlertProcessing:
 # ---------------------------------------------------------------------------
 # Alert CRUD for entry_zone condition
 # ---------------------------------------------------------------------------
+
 
 class TestZoneAlertCrud:
     async def test_create_resolves_equity_from_item(self, db: AsyncSession):
@@ -507,8 +526,10 @@ class TestZoneAlertCrud:
     async def test_update_cannot_change_condition_away(self, db: AsyncSession):
         equity, item = await _zone_item(db, symbol="ZC2")
         from tests.factories import create_test_alert
+
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             condition_type="entry_zone",
             threshold_value=0,
             watchlist_item_id=item.id,
@@ -528,6 +549,7 @@ class TestZoneAlertCrud:
 # Watchlist item zones CRUD
 # ---------------------------------------------------------------------------
 
+
 class TestWatchlistZonesCrud:
     def _service(self, db, price: float | None = 51.0) -> WatchlistService:
         service = WatchlistService(db)
@@ -545,7 +567,11 @@ class TestWatchlistZonesCrud:
             wl.id,
             WatchlistItemCreate(
                 equity_id=equity.id,
-                entry_zones=[EntryZone(tier="Half starter", low=Decimal("50"), high=Decimal("52"))],
+                entry_zones=[
+                    EntryZone(
+                        tier="Half starter", low=Decimal("50"), high=Decimal("52")
+                    )
+                ],
             ),
         )
         assert item is not None
@@ -580,7 +606,9 @@ class TestWatchlistZonesCrud:
             item.id,
             WatchlistItemUpdate(
                 entry_zones=[
-                    EntryZone(tier="Taxable add", low=Decimal("230"), high=Decimal("235"))
+                    EntryZone(
+                        tier="Taxable add", low=Decimal("230"), high=Decimal("235")
+                    )
                 ]
             ),
         )

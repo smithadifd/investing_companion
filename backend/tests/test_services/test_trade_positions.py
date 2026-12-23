@@ -56,7 +56,9 @@ class TestPerAccountPositions:
         service = TradeService(db)
         equity = await create_test_equity(db, symbol="DUAL")
         roth = await create_test_account(db, test_user, name="Roth")
-        taxable = await create_test_account(db, test_user, name="Taxable", display_order=1)
+        taxable = await create_test_account(
+            db, test_user, name="Taxable", display_order=1
+        )
         await db.commit()
 
         await _buy(service, test_user.id, equity.id, 10, 100, roth.id, 10)
@@ -81,7 +83,9 @@ class TestPerAccountPositions:
         service = TradeService(db)
         equity = await create_test_equity(db, symbol="FIFO")
         roth = await create_test_account(db, test_user, name="Roth")
-        taxable = await create_test_account(db, test_user, name="Taxable", display_order=1)
+        taxable = await create_test_account(
+            db, test_user, name="Taxable", display_order=1
+        )
         await db.commit()
 
         # Roth: buy 10 @ 100. Taxable: buy 10 @ 200 (cheaper basis is in Roth).
@@ -130,7 +134,9 @@ class TestPerAccountPositions:
         service = TradeService(db)
         equity = await create_test_equity(db, symbol="SPLIT")
         roth = await create_test_account(db, test_user, name="Roth")
-        taxable = await create_test_account(db, test_user, name="Taxable", display_order=1)
+        taxable = await create_test_account(
+            db, test_user, name="Taxable", display_order=1
+        )
         await db.commit()
 
         await _buy(service, test_user.id, equity.id, 10, 100, roth.id, 10)
@@ -146,7 +152,9 @@ class TestPerAccountPositions:
         service = TradeService(db)
         equity = await create_test_equity(db, symbol="MOVE")
         roth = await create_test_account(db, test_user, name="Roth")
-        taxable = await create_test_account(db, test_user, name="Taxable", display_order=1)
+        taxable = await create_test_account(
+            db, test_user, name="Taxable", display_order=1
+        )
         await db.commit()
 
         buy = await _buy(service, test_user.id, equity.id, 10, 100, roth.id, 10)
@@ -173,9 +181,7 @@ class TestPerAccountPositions:
     ):
         service = TradeService(db)
         equity = await create_test_equity(db, symbol="BADACC")
-        other = await create_test_account(
-            db, await _other_user(db), name="Not Mine"
-        )
+        other = await create_test_account(db, await _other_user(db), name="Not Mine")
         await db.commit()
 
         # An account that isn't this user's is refused (returns None)
@@ -206,7 +212,9 @@ class TestAggregateUnchanged:
         service = TradeService(db)
         equity = await create_test_equity(db, symbol="AGG")
         roth = await create_test_account(db, test_user, name="Roth")
-        taxable = await create_test_account(db, test_user, name="Taxable", display_order=1)
+        taxable = await create_test_account(
+            db, test_user, name="Taxable", display_order=1
+        )
         await db.commit()
 
         await _buy(service, test_user.id, equity.id, 10, 100, roth.id, 10)

@@ -106,9 +106,7 @@ class AdoptionService:
         # onto every synthetic trade below - if a newer complete run lands
         # between here and the view's own query, we must not price/size against
         # run B while the idempotency key names run A.
-        recon = await self.reconciliation.build(
-            user_id, account_id, source, run=run
-        )
+        recon = await self.reconciliation.build(user_id, account_id, source, run=run)
         # recon is not None here: get_active_link already succeeded.
 
         adopted: list[AdoptedTrade] = []
@@ -133,9 +131,7 @@ class AdoptionService:
 
             cur = row.ic_quantity if row.ic_quantity is not None else Decimal("0")
             tgt = (
-                row.schwab_quantity
-                if row.schwab_quantity is not None
-                else Decimal("0")
+                row.schwab_quantity if row.schwab_quantity is not None else Decimal("0")
             )
             # v1 does BUY/SELL only. A negative Schwab quantity, or an IC side
             # that is itself short (reconciling would cross zero), can't be
@@ -143,7 +139,8 @@ class AdoptionService:
             if tgt < 0:
                 skipped.append(
                     SkippedPosition(
-                        symbol=row.symbol, quantity_delta=delta,
+                        symbol=row.symbol,
+                        quantity_delta=delta,
                         reason="manual_review",
                         detail=(
                             "Schwab reports a negative (short) quantity; v1 "
@@ -155,7 +152,8 @@ class AdoptionService:
             if cur < 0:
                 skipped.append(
                     SkippedPosition(
-                        symbol=row.symbol, quantity_delta=delta,
+                        symbol=row.symbol,
+                        quantity_delta=delta,
                         reason="manual_review",
                         detail=(
                             "IC holds a short position; reconciling would cross "
@@ -176,7 +174,8 @@ class AdoptionService:
                 if price is None or price <= 0:
                     skipped.append(
                         SkippedPosition(
-                            symbol=row.symbol, quantity_delta=delta,
+                            symbol=row.symbol,
+                            quantity_delta=delta,
                             reason="no_basis",
                             detail=(
                                 "No Schwab average price and no current quote "
@@ -194,7 +193,8 @@ class AdoptionService:
                     await self.db.execute(select(1))
                     skipped.append(
                         SkippedPosition(
-                            symbol=row.symbol, quantity_delta=delta,
+                            symbol=row.symbol,
+                            quantity_delta=delta,
                             reason="unresolved_equity",
                             detail="Could not resolve or create the equity.",
                         )
@@ -224,9 +224,7 @@ class AdoptionService:
                 # The next row needs a usable session. This expires everything
                 # loaded so far; the loop only goes on with plain values.
                 await self.db.rollback()
-                failed.append(
-                    FailedPosition(symbol=row.symbol, reason=FAILED_REASON)
-                )
+                failed.append(FailedPosition(symbol=row.symbol, reason=FAILED_REASON))
 
         return AdoptionResponse(
             account_id=account_id,

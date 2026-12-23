@@ -37,24 +37,35 @@ def _now(minutes_ago: int = 0) -> datetime:
 async def _link(db, user, account_id, account_hash=HASH):
     db.add(
         AccountLink(
-            user_id=user.id, account_hash=account_hash, source="schwab_api",
-            account_id=account_id, status=AccountLinkStatus.ACTIVE,
+            user_id=user.id,
+            account_hash=account_hash,
+            source="schwab_api",
+            account_id=account_id,
+            status=AccountLinkStatus.ACTIVE,
         )
     )
     await db.flush()
 
 
 async def _seed_positions_run(
-    db, user, positions, *, status=ImportStatus.COMPLETE,
-    account_hash=HASH, created_at=None,
+    db,
+    user,
+    positions,
+    *,
+    status=ImportStatus.COMPLETE,
+    account_hash=HASH,
+    created_at=None,
 ):
     """Create one positions run + its ImportedPosition rows.
 
     ``positions``: list of (symbol, asset_type, quantity, average_price).
     """
     run = BrokerImportRun(
-        user_id=user.id, account_hash=account_hash, source="schwab_api",
-        kind=ImportKind.POSITIONS, status=status,
+        user_id=user.id,
+        account_hash=account_hash,
+        source="schwab_api",
+        kind=ImportKind.POSITIONS,
+        status=status,
         created_at=created_at or _now(),
     )
     db.add(run)
@@ -63,8 +74,12 @@ async def _seed_positions_run(
         for symbol, asset_type, qty, avg in positions:
             db.add(
                 ImportedPosition(
-                    import_run_id=run.id, user_id=user.id, account_hash=account_hash,
-                    source="schwab_api", symbol=symbol, asset_type=asset_type,
+                    import_run_id=run.id,
+                    user_id=user.id,
+                    account_hash=account_hash,
+                    source="schwab_api",
+                    symbol=symbol,
+                    asset_type=asset_type,
                     quantity=Decimal(str(qty)),
                     long_quantity=Decimal(str(qty)) if qty >= 0 else Decimal("0"),
                     short_quantity=Decimal("0") if qty >= 0 else Decimal(str(-qty)),
@@ -78,10 +93,17 @@ async def _seed_positions_run(
 
 async def _ic_buy(authed_client, symbol, qty, price, account_id, days_ago=5):
     executed = (datetime.now(timezone.utc) - timedelta(days=days_ago)).isoformat()
-    return await authed_client.post("/api/v1/trades", json={
-        "symbol": symbol, "trade_type": "buy", "quantity": str(qty),
-        "price": str(price), "executed_at": executed, "account_id": account_id,
-    })
+    return await authed_client.post(
+        "/api/v1/trades",
+        json={
+            "symbol": symbol,
+            "trade_type": "buy",
+            "quantity": str(qty),
+            "price": str(price),
+            "executed_at": executed,
+            "account_id": account_id,
+        },
+    )
 
 
 class TestReconciliationEndpoint:
@@ -90,21 +112,15 @@ class TestReconciliationEndpoint:
             await client.get("/api/v1/accounts/1/reconciliation")
         ).status_code == 401
 
-    async def test_no_active_link_409(
-        self, authed_client: AsyncClient
-    ):
+    async def test_no_active_link_409(self, authed_client: AsyncClient):
         acct = (
             await authed_client.post("/api/v1/accounts", json={"name": "Roth"})
         ).json()["data"]
-        resp = await authed_client.get(
-            f"/api/v1/accounts/{acct['id']}/reconciliation"
-        )
+        resp = await authed_client.get(f"/api/v1/accounts/{acct['id']}/reconciliation")
         assert resp.status_code == 409
 
     async def test_unknown_account_404(self, authed_client: AsyncClient):
-        resp = await authed_client.get(
-            "/api/v1/accounts/999999/reconciliation"
-        )
+        resp = await authed_client.get("/api/v1/accounts/999999/reconciliation")
         assert resp.status_code == 404
 
     async def test_other_users_account_404(
@@ -132,16 +148,18 @@ class TestReconciliationEndpoint:
         await _ic_buy(authed_client, "GOOG", 3, 50, acct["id"])
         # Schwab side: AAPL 10@150, MSFT 5@300 (Schwab-only), OPT OPTION 2.
         await _link(db, test_user, acct["id"])
-        await _seed_positions_run(db, test_user, [
-            ("AAPL", "EQUITY", 10, 150),
-            ("MSFT", "EQUITY", 5, 300),
-            ("OPT", "OPTION", 2, 7),
-        ])
+        await _seed_positions_run(
+            db,
+            test_user,
+            [
+                ("AAPL", "EQUITY", 10, 150),
+                ("MSFT", "EQUITY", 5, 300),
+                ("OPT", "OPTION", 2, 7),
+            ],
+        )
         await db.commit()
 
-        resp = await authed_client.get(
-            f"/api/v1/accounts/{acct['id']}/reconciliation"
-        )
+        resp = await authed_client.get(f"/api/v1/accounts/{acct['id']}/reconciliation")
         assert resp.status_code == 200
         data = resp.json()["data"]
         assert data["never_imported"] is False
@@ -198,9 +216,7 @@ class TestReconciliationEndpoint:
         await _link(db, test_user, acct["id"])
         await db.commit()
 
-        resp = await authed_client.get(
-            f"/api/v1/accounts/{acct['id']}/reconciliation"
-        )
+        resp = await authed_client.get(f"/api/v1/accounts/{acct['id']}/reconciliation")
         assert resp.status_code == 200
         data = resp.json()["data"]
         assert data["never_imported"] is True
@@ -229,9 +245,7 @@ class TestReconciliationEndpoint:
         )
         await db.commit()
 
-        resp = await authed_client.get(
-            f"/api/v1/accounts/{acct['id']}/reconciliation"
-        )
+        resp = await authed_client.get(f"/api/v1/accounts/{acct['id']}/reconciliation")
         data = resp.json()["data"]
         assert data["never_imported"] is False
         assert data["newer_failed_import_at"] is not None
@@ -246,17 +260,22 @@ class TestReconciliationEndpoint:
         # IC: buy 5 then sell 10 (more closed than opened) -> malformed ledger.
         await _ic_buy(authed_client, "BAD", 5, 100, acct["id"], days_ago=10)
         sell_at = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
-        await authed_client.post("/api/v1/trades", json={
-            "symbol": "BAD", "trade_type": "sell", "quantity": "10", "price": "150",
-            "executed_at": sell_at, "account_id": acct["id"],
-        })
+        await authed_client.post(
+            "/api/v1/trades",
+            json={
+                "symbol": "BAD",
+                "trade_type": "sell",
+                "quantity": "10",
+                "price": "150",
+                "executed_at": sell_at,
+                "account_id": acct["id"],
+            },
+        )
         await _link(db, test_user, acct["id"])
         await _seed_positions_run(db, test_user, [("BAD", "EQUITY", 3, 150)])
         await db.commit()
 
-        resp = await authed_client.get(
-            f"/api/v1/accounts/{acct['id']}/reconciliation"
-        )
+        resp = await authed_client.get(f"/api/v1/accounts/{acct['id']}/reconciliation")
         data = resp.json()["data"]
         bad = {p["symbol"]: p for p in data["positions"]}["BAD"]
         assert bad["ledger_inconsistent"] is True
@@ -278,9 +297,7 @@ class TestReconciliationEndpoint:
         import app.core.demo as demo
 
         monkeypatch.setattr(demo, "is_demo_mode", lambda: True)
-        resp = await authed_client.get(
-            f"/api/v1/accounts/{acct['id']}/reconciliation"
-        )
+        resp = await authed_client.get(f"/api/v1/accounts/{acct['id']}/reconciliation")
         assert resp.status_code == 200
 
 
@@ -401,19 +418,29 @@ class TestPositionsViewSurvivesNonFiniteValues:
         await _link(db, user, account.id)
 
         run = BrokerImportRun(
-            user_id=user.id, account_hash=HASH, source="schwab_api",
-            kind=ImportKind.POSITIONS, status=ImportStatus.COMPLETE,
+            user_id=user.id,
+            account_hash=HASH,
+            source="schwab_api",
+            kind=ImportKind.POSITIONS,
+            status=ImportStatus.COMPLETE,
             created_at=_now(),
         )
         db.add(run)
         await db.flush()
         db.add(
             ImportedPosition(
-                import_run_id=run.id, user_id=user.id, account_hash=HASH,
-                source="schwab_api", symbol="AAPL", asset_type="EQUITY",
-                quantity=Decimal("NaN"), long_quantity=Decimal("NaN"),
-                short_quantity=Decimal("0"), average_price=Decimal("NaN"),
-                market_value=Decimal("NaN"), raw={},
+                import_run_id=run.id,
+                user_id=user.id,
+                account_hash=HASH,
+                source="schwab_api",
+                symbol="AAPL",
+                asset_type="EQUITY",
+                quantity=Decimal("NaN"),
+                long_quantity=Decimal("NaN"),
+                short_quantity=Decimal("0"),
+                average_price=Decimal("NaN"),
+                market_value=Decimal("NaN"),
+                raw={},
             )
         )
         await db.commit()
@@ -442,18 +469,27 @@ class TestPositionsViewSurvivesNonFiniteValues:
         await _link(db, user, account.id)
 
         run = BrokerImportRun(
-            user_id=user.id, account_hash=HASH, source="schwab_api",
-            kind=ImportKind.POSITIONS, status=ImportStatus.COMPLETE,
+            user_id=user.id,
+            account_hash=HASH,
+            source="schwab_api",
+            kind=ImportKind.POSITIONS,
+            status=ImportStatus.COMPLETE,
             created_at=_now(),
         )
         db.add(run)
         await db.flush()
         db.add(
             ImportedPosition(
-                import_run_id=run.id, user_id=user.id, account_hash=HASH,
-                source="schwab_api", symbol="AAPL", asset_type="EQUITY",
-                quantity=Decimal("NaN"), long_quantity=Decimal("NaN"),
-                short_quantity=Decimal("0"), average_price=Decimal("NaN"),
+                import_run_id=run.id,
+                user_id=user.id,
+                account_hash=HASH,
+                source="schwab_api",
+                symbol="AAPL",
+                asset_type="EQUITY",
+                quantity=Decimal("NaN"),
+                long_quantity=Decimal("NaN"),
+                short_quantity=Decimal("0"),
+                average_price=Decimal("NaN"),
                 raw={},
             )
         )

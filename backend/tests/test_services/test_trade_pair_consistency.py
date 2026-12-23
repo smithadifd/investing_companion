@@ -112,8 +112,10 @@ async def _matches(engine, ledger) -> list[tuple[int, int, Decimal, Decimal]]:
     async with AsyncSession(engine) as s:
         rows = await s.execute(
             select(
-                TradePair.open_trade_id, TradePair.close_trade_id,
-                TradePair.quantity_matched, TradePair.realized_pnl,
+                TradePair.open_trade_id,
+                TradePair.close_trade_id,
+                TradePair.quantity_matched,
+                TradePair.realized_pnl,
             )
             .where(
                 TradePair.user_id == ledger.user_id,
@@ -126,8 +128,11 @@ async def _matches(engine, ledger) -> list[tuple[int, int, Decimal, Decimal]]:
 
 def _sell(ledger, quantity: str, price: str, day: int) -> TradeCreate:
     return TradeCreate(
-        equity_id=ledger.equity_id, trade_type=TradeType.SELL,
-        quantity=Decimal(quantity), price=Decimal(price), executed_at=_at(day),
+        equity_id=ledger.equity_id,
+        trade_type=TradeType.SELL,
+        quantity=Decimal(quantity),
+        price=Decimal(price),
+        executed_at=_at(day),
     )
 
 
@@ -144,7 +149,9 @@ async def test_two_sales_saved_at_once_are_each_matched_once(engine, ledger, wri
         )
 
     one, two = await _overlap(
-        engine, first, second,
+        engine,
+        first,
+        second,
         first.service.create_trade(ledger.user_id, _sell(ledger, "5", "110", 5)),
         second.service.create_trade(ledger.user_id, _sell(ledger, "3", "120", 6)),
         when=has_matches,
@@ -182,7 +189,9 @@ async def test_deleting_a_sale_waits_for_a_rebuild_of_its_stock(engine, ledger, 
     )
 
     _, deleted = await _overlap(
-        engine, first, second,
+        engine,
+        first,
+        second,
         first.service._recalculate_pairs(ledger.user_id, ledger.equity_id),
         second.service.delete_trade(sale.id, ledger.user_id),
     )
@@ -195,7 +204,9 @@ async def test_a_trade_deleted_twice_at_once_is_deleted_once(engine, ledger, wri
     first, second = await writer(), await writer()
 
     results = await _overlap(
-        engine, first, second,
+        engine,
+        first,
+        second,
         first.service.delete_trade(ledger.buy_id, ledger.user_id),
         second.service.delete_trade(ledger.buy_id, ledger.user_id),
     )
@@ -230,7 +241,9 @@ async def test_an_edit_of_a_trade_deleted_meanwhile_finds_nothing(
     first, second = await writer(), await writer()
 
     results = await _overlap(
-        engine, first, second,
+        engine,
+        first,
+        second,
         first.service.delete_trade(ledger.buy_id, ledger.user_id),
         second.service.update_trade(
             ledger.buy_id, ledger.user_id, TradeUpdate(price=Decimal("80"))

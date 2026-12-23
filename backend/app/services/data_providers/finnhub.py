@@ -22,9 +22,7 @@ class FinnhubNewsProvider:
     def is_configured(self) -> bool:
         return bool(self._api_key)
 
-    async def get_company_news(
-        self, symbol: str, days_back: int = 7
-    ) -> list[dict]:
+    async def get_company_news(self, symbol: str, days_back: int = 7) -> list[dict]:
         """Fetch company news for a symbol.
 
         Returns a list of raw news items from Finnhub.
@@ -52,7 +50,9 @@ class FinnhubNewsProvider:
                 data = response.json()
 
                 if not isinstance(data, list):
-                    logger.warning(f"Unexpected Finnhub response for {symbol}: {type(data)}")
+                    logger.warning(
+                        f"Unexpected Finnhub response for {symbol}: {type(data)}"
+                    )
                     return []
 
                 return data
@@ -80,14 +80,14 @@ class FinnhubNewsProvider:
 
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
-                response = await client.get(
-                    f"{FINNHUB_BASE_URL}/news", params=params
-                )
+                response = await client.get(f"{FINNHUB_BASE_URL}/news", params=params)
                 response.raise_for_status()
                 data = response.json()
 
                 if not isinstance(data, list):
-                    logger.warning(f"Unexpected Finnhub market news response: {type(data)}")
+                    logger.warning(
+                        f"Unexpected Finnhub market news response: {type(data)}"
+                    )
                     return []
 
                 return data

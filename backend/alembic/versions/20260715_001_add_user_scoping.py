@@ -16,6 +16,7 @@ Revises: 20260612_003
 Create Date: 2026-07-15
 
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa
@@ -23,8 +24,8 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = '20260715_001'
-down_revision: str | None = '20260612_003'
+revision: str = "20260715_001"
+down_revision: str | None = "20260612_003"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -62,16 +63,18 @@ def _resolve_owner(bind) -> str:
 def upgrade() -> None:
     # --- ratios.user_id (nullable; system ratios stay global/NULL) ---
     op.add_column(
-        'ratios',
-        sa.Column('user_id', postgresql.UUID(as_uuid=True), nullable=True),
+        "ratios",
+        sa.Column("user_id", postgresql.UUID(as_uuid=True), nullable=True),
     )
     op.create_foreign_key(
-        'fk_ratios_user_id_users',
-        'ratios', 'users',
-        ['user_id'], ['id'],
-        ondelete='CASCADE',
+        "fk_ratios_user_id_users",
+        "ratios",
+        "users",
+        ["user_id"],
+        ["id"],
+        ondelete="CASCADE",
     )
-    op.create_index('ix_ratios_user_id', 'ratios', ['user_id'])
+    op.create_index("ix_ratios_user_id", "ratios", ["user_id"])
 
     # --- alerts.user_id -> NOT NULL (backfill legacy NULL rows first) ---
     bind = op.get_bind()
@@ -81,12 +84,14 @@ def upgrade() -> None:
     if null_alerts:
         owner = _resolve_owner(bind)
         bind.execute(
-            sa.text("UPDATE alerts SET user_id = CAST(:owner AS uuid) "
-                    "WHERE user_id IS NULL").bindparams(owner=owner)
+            sa.text(
+                "UPDATE alerts SET user_id = CAST(:owner AS uuid) WHERE user_id IS NULL"
+            ).bindparams(owner=owner)
         )
 
     op.alter_column(
-        'alerts', 'user_id',
+        "alerts",
+        "user_id",
         existing_type=postgresql.UUID(as_uuid=True),
         nullable=False,
     )
@@ -94,11 +99,12 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.alter_column(
-        'alerts', 'user_id',
+        "alerts",
+        "user_id",
         existing_type=postgresql.UUID(as_uuid=True),
         nullable=True,
     )
 
-    op.drop_index('ix_ratios_user_id', table_name='ratios')
-    op.drop_constraint('fk_ratios_user_id_users', 'ratios', type_='foreignkey')
-    op.drop_column('ratios', 'user_id')
+    op.drop_index("ix_ratios_user_id", table_name="ratios")
+    op.drop_constraint("fk_ratios_user_id_users", "ratios", type_="foreignkey")
+    op.drop_column("ratios", "user_id")

@@ -52,7 +52,8 @@ class TestSignalDerivation:
     async def test_hit_when_alert_fired_recently(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="TRG3")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             threshold_value=100.0,
             last_checked_value=50.0,
             last_triggered_at=datetime.now(timezone.utc) - timedelta(hours=2),
@@ -63,7 +64,8 @@ class TestSignalDerivation:
     async def test_old_fire_does_not_count_as_hit(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="TRG4")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             threshold_value=100.0,
             last_checked_value=50.0,
             last_triggered_at=datetime.now(timezone.utc) - timedelta(days=5),
@@ -88,7 +90,8 @@ class TestSilencedTriggers:
         equity = await create_test_equity(db, symbol="CCJ1")
         alerts = [
             await create_test_alert(
-                db, equity,
+                db,
+                equity,
                 name=f"CCJ add tier {i}",
                 threshold_value=threshold,
                 last_checked_value=85.62,
@@ -118,12 +121,20 @@ class TestSilencedTriggers:
         """DISARMED needs EVERY rung off - one live alert still covers the trigger."""
         equity = await create_test_equity(db, symbol="CCJ3")
         dead = await create_test_alert(
-            db, equity, name="dead rung",
-            threshold_value=88.0, last_checked_value=85.62, is_active=False,
+            db,
+            equity,
+            name="dead rung",
+            threshold_value=88.0,
+            last_checked_value=85.62,
+            is_active=False,
         )
         live = await create_test_alert(
-            db, equity, name="live rung",
-            threshold_value=100.0, last_checked_value=50.0, is_active=True,
+            db,
+            equity,
+            name="live rung",
+            threshold_value=100.0,
+            last_checked_value=50.0,
+            is_active=True,
         )
         trigger = await _make_trigger(db, [dead.id, live.id])
 
@@ -135,7 +146,8 @@ class TestSilencedTriggers:
         """The HIT scan skipped is_active, so a dead alert's fire masked the rest."""
         equity = await create_test_equity(db, symbol="CCJ4")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             threshold_value=88.0,
             last_checked_value=85.62,
             last_triggered_at=datetime.now(timezone.utc) - timedelta(hours=2),
@@ -149,7 +161,8 @@ class TestSilencedTriggers:
         """The 2.78% that was three weeks old is reported as unknown, not as a distance."""
         equity = await create_test_equity(db, symbol="CCJ5")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             threshold_value=88.0,
             last_checked_value=85.62,  # (88 - 85.62) / 85.62 = +2.78%
             last_checked_at=datetime.now(timezone.utc) - timedelta(days=21),
@@ -163,7 +176,8 @@ class TestSilencedTriggers:
         """The guard withholds stale values only - it must not blank live ones."""
         equity = await create_test_equity(db, symbol="CCJ6")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             threshold_value=88.0,
             last_checked_value=85.62,
             last_checked_at=datetime.now(timezone.utc) - timedelta(minutes=5),
@@ -177,7 +191,8 @@ class TestSilencedTriggers:
         """Within 3% of a threshold means nothing if the value is unattended."""
         equity = await create_test_equity(db, symbol="CCJ7")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             threshold_value=88.0,
             last_checked_value=85.62,
             last_checked_at=datetime.now(timezone.utc) - timedelta(days=21),
@@ -191,7 +206,10 @@ class TestSilencedTriggers:
         """Pre-migration rows have no last_checked_at; unknown age is not fresh."""
         equity = await create_test_equity(db, symbol="CCJ8")
         alert = await create_test_alert(
-            db, equity, threshold_value=88.0, last_checked_value=85.62,
+            db,
+            equity,
+            threshold_value=88.0,
+            last_checked_value=85.62,
         )
         alert.last_checked_at = None  # the state every row is in before its first check
         await db.commit()
@@ -313,7 +331,8 @@ class TestLifecycle:
         """
         equity = await create_test_equity(db, symbol="PKST")
         await create_test_alert(
-            db, equity,
+            db,
+            equity,
             name="stale rung",
             threshold_value=88.0,
             last_checked_value=85.62,
@@ -354,9 +373,7 @@ class TestLifecycle:
         )
         assert updated.tier == "orange"
 
-        cleared = await service.update_trigger(
-            trigger.id, TriggerUpdate(tier=None)
-        )
+        cleared = await service.update_trigger(trigger.id, TriggerUpdate(tier=None))
         assert cleared.tier is None
 
 
@@ -371,13 +388,16 @@ class TestTriggerEndpoints:
             db, equity, threshold_value=100.0, last_checked_value=98.0
         )
 
-        created = await authed_client.post("/api/v1/triggers", json={
-            "name": "CCJ add tier",
-            "rule": "CCJ enters $100-105",
-            "action": "Run the six-point checklist; size per plan",
-            "tier": "yellow",
-            "alert_ids": [alert.id],
-        })
+        created = await authed_client.post(
+            "/api/v1/triggers",
+            json={
+                "name": "CCJ add tier",
+                "rule": "CCJ enters $100-105",
+                "action": "Run the six-point checklist; size per plan",
+                "tier": "yellow",
+                "alert_ids": [alert.id],
+            },
+        )
         assert created.status_code == 201
         body = created.json()["data"]
         assert body["signal"] == "approaching"
@@ -394,14 +414,15 @@ class TestTriggerEndpoints:
         deleted = await authed_client.delete(f"/api/v1/triggers/{trigger_id}")
         assert deleted.status_code == 204
 
-    async def test_retire_then_rearm_returns_422(
-        self, authed_client: AsyncClient
-    ):
-        created = await authed_client.post("/api/v1/triggers", json={
-            "name": "LNG Roth swing stop",
-            "rule": "LNG breaks the $224.50 manual stop",
-            "action": "Execute the stop; log the trade",
-        })
+    async def test_retire_then_rearm_returns_422(self, authed_client: AsyncClient):
+        created = await authed_client.post(
+            "/api/v1/triggers",
+            json={
+                "name": "LNG Roth swing stop",
+                "rule": "LNG breaks the $224.50 manual stop",
+                "action": "Execute the stop; log the trade",
+            },
+        )
         trigger_id = created.json()["data"]["id"]
 
         retired = await authed_client.post(f"/api/v1/triggers/{trigger_id}/retire")
@@ -425,7 +446,13 @@ class TestTriggerEndpoints:
         assert response.status_code == 404
 
     async def test_unknown_alert_id_returns_422(self, authed_client: AsyncClient):
-        response = await authed_client.post("/api/v1/triggers", json={
-            "name": "x", "rule": "r", "action": "a", "alert_ids": [999999],
-        })
+        response = await authed_client.post(
+            "/api/v1/triggers",
+            json={
+                "name": "x",
+                "rule": "r",
+                "action": "a",
+                "alert_ids": [999999],
+            },
+        )
         assert response.status_code == 422

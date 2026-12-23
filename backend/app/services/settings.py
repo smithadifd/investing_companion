@@ -174,10 +174,10 @@ class SettingsService:
         """
         try:
             if encrypted_value.startswith(f"{_VERSION_PRIMARY}:"):
-                token = encrypted_value[len(_VERSION_PRIMARY) + 1:]
+                token = encrypted_value[len(_VERSION_PRIMARY) + 1 :]
                 return self._primary_fernet.decrypt(token.encode()).decode()
             if encrypted_value.startswith(f"{_VERSION_LEGACY}:"):
-                token = encrypted_value[len(_VERSION_LEGACY) + 1:]
+                token = encrypted_value[len(_VERSION_LEGACY) + 1 :]
                 return self._legacy_fernet.decrypt(token.encode()).decode()
             # Unversioned: a raw Fernet token from before this scheme existed.
             return self._multi_fernet.decrypt(encrypted_value.encode()).decode()
@@ -251,10 +251,14 @@ class SettingsService:
                     return owner_id
 
         active_ids = (
-            await self.db.execute(
-                select(User.id).where(User.is_active.is_(True)).limit(2)
+            (
+                await self.db.execute(
+                    select(User.id).where(User.is_active.is_(True)).limit(2)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         if len(active_ids) == 1:
             return active_ids[0]
         return None
@@ -350,13 +354,23 @@ class SettingsService:
 
         return AppSettings(
             claude_api_key=self._mask_key(settings_dict.get(self.CLAUDE_API_KEY)),
-            alpha_vantage_api_key=self._mask_key(settings_dict.get(self.ALPHA_VANTAGE_API_KEY)),
-            discord_webhook_url=self._mask_url(settings_dict.get(self.DISCORD_WEBHOOK_URL)),
+            alpha_vantage_api_key=self._mask_key(
+                settings_dict.get(self.ALPHA_VANTAGE_API_KEY)
+            ),
+            discord_webhook_url=self._mask_url(
+                settings_dict.get(self.DISCORD_WEBHOOK_URL)
+            ),
             default_watchlist_id=default_watchlist_id,
             theme=settings_dict.get(self.THEME, "dark"),
-            morning_notification_time=settings_dict.get(self.MORNING_NOTIFICATION_TIME, "08:00"),
-            eod_notification_time=settings_dict.get(self.EOD_NOTIFICATION_TIME, "16:30"),
-            news_agent_enabled=self._parse_bool(settings_dict.get(self.NEWS_AGENT_ENABLED)),
+            morning_notification_time=settings_dict.get(
+                self.MORNING_NOTIFICATION_TIME, "08:00"
+            ),
+            eod_notification_time=settings_dict.get(
+                self.EOD_NOTIFICATION_TIME, "16:30"
+            ),
+            news_agent_enabled=self._parse_bool(
+                settings_dict.get(self.NEWS_AGENT_ENABLED)
+            ),
             trade_journal_agent_enabled=self._parse_bool(
                 settings_dict.get(self.TRADE_JOURNAL_AGENT_ENABLED)
             ),
@@ -392,7 +406,6 @@ class SettingsService:
                     user_id,
                     "Alpha Vantage API key",
                 )
-
 
         if updates.discord_webhook_url is not None:
             if updates.discord_webhook_url == "":

@@ -43,6 +43,7 @@ Revises: 20260830_003
 Create Date: 2026-08-30
 
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa
@@ -50,54 +51,62 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = '20260830_004'
-down_revision: str | None = '20260830_003'
+revision: str = "20260830_004"
+down_revision: str | None = "20260830_003"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
     op.create_table(
-        'cash_ledger_coverage',
-        sa.Column('id', sa.Integer(), nullable=False),
-        sa.Column('user_id', postgresql.UUID(as_uuid=True), nullable=False),
-        sa.Column('account_id', sa.Integer(), nullable=False),
+        "cash_ledger_coverage",
+        sa.Column("id", sa.Integer(), nullable=False),
+        sa.Column("user_id", postgresql.UUID(as_uuid=True), nullable=False),
+        sa.Column("account_id", sa.Integer(), nullable=False),
         # The earliest instant cash movements are known COMPLETE from - the
         # earliest window a broker import actually delivered, NOT the earliest
         # row that happened to arrive. NULL = no import provenance.
-        sa.Column('complete_from', sa.DateTime(timezone=True), nullable=True),
+        sa.Column("complete_from", sa.DateTime(timezone=True), nullable=True),
         # True only when the window was unclamped AND reached back past every
         # known trade. A clamped 60-day pull can never assert it.
         sa.Column(
-            'is_true_origin', sa.Boolean(), nullable=False,
-            server_default=sa.text('false'),
+            "is_true_origin",
+            sa.Boolean(),
+            nullable=False,
+            server_default=sa.text("false"),
         ),
         sa.Column(
-            'source', sa.String(length=50), nullable=False,
-            server_default='schwab_api',
+            "source",
+            sa.String(length=50),
+            nullable=False,
+            server_default="schwab_api",
         ),
         # The run's HISTORY GAP note - the readable reason is_true_origin is False.
-        sa.Column('note', sa.Text(), nullable=True),
+        sa.Column("note", sa.Text(), nullable=True),
         sa.Column(
-            'created_at', sa.DateTime(timezone=True),
-            server_default=sa.text('now()'), nullable=False,
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
         ),
         sa.Column(
-            'updated_at', sa.DateTime(timezone=True),
-            server_default=sa.text('now()'), nullable=False,
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
         ),
-        sa.ForeignKeyConstraint(['user_id'], ['users.id'], ondelete='CASCADE'),
-        sa.ForeignKeyConstraint(['account_id'], ['accounts.id'], ondelete='CASCADE'),
-        sa.PrimaryKeyConstraint('id'),
+        sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(["account_id"], ["accounts.id"], ondelete="CASCADE"),
+        sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint(
-            'user_id', 'account_id', name='uq_cash_ledger_coverage_user_account'
+            "user_id", "account_id", name="uq_cash_ledger_coverage_user_account"
         ),
     )
     op.create_index(
-        'ix_cash_ledger_coverage_user_id', 'cash_ledger_coverage', ['user_id']
+        "ix_cash_ledger_coverage_user_id", "cash_ledger_coverage", ["user_id"]
     )
     op.create_index(
-        'ix_cash_ledger_coverage_account_id', 'cash_ledger_coverage', ['account_id']
+        "ix_cash_ledger_coverage_account_id", "cash_ledger_coverage", ["account_id"]
     )
 
 
@@ -108,6 +117,8 @@ def downgrade() -> None:
     manual-ledger heuristic - weaker, but never a claim of knowledge nothing
     established.
     """
-    op.drop_index('ix_cash_ledger_coverage_account_id', table_name='cash_ledger_coverage')
-    op.drop_index('ix_cash_ledger_coverage_user_id', table_name='cash_ledger_coverage')
-    op.drop_table('cash_ledger_coverage')
+    op.drop_index(
+        "ix_cash_ledger_coverage_account_id", table_name="cash_ledger_coverage"
+    )
+    op.drop_index("ix_cash_ledger_coverage_user_id", table_name="cash_ledger_coverage")
+    op.drop_table("cash_ledger_coverage")

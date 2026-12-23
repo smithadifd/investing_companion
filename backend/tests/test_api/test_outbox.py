@@ -16,8 +16,12 @@ from tests.factories import create_test_alert, create_test_equity
 async def _seed(db: AsyncSession):
     equity = await create_test_equity(db, symbol="OBX1", name="Outbox Corp")
     await create_test_alert(
-        db, equity, name="OBX1 alert", condition_type="below",
-        threshold_value=95.0, last_checked_value=96.0,
+        db,
+        equity,
+        name="OBX1 alert",
+        condition_type="below",
+        threshold_value=95.0,
+        last_checked_value=96.0,
     )
     await db.flush()
 

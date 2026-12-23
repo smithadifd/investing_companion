@@ -51,6 +51,7 @@ class _FakeSetting:
 # _decrypt-level: fires on a tagged-but-undecryptable token
 # ---------------------------------------------------------------------------
 
+
 def test_decrypt_of_tagged_token_logs_error(monkeypatch, caplog):
     svc = _service(monkeypatch, encryption_key=Fernet.generate_key().decode())
     with caplog.at_level(logging.ERROR, logger="app.services.settings"):
@@ -104,13 +105,15 @@ def test_decrypt_failure_line_names_the_version_and_nothing_stored(
         for r in caplog.records
         if r.name == "app.services.settings"
     ]
-    assert lines == [(
-        logging.ERROR,
-        f"Failed to decrypt a stored secret (version={version}): InvalidToken. This is a "
-        "DECRYPT FAILURE, not an absent value — it usually means "
-        "ENCRYPTION_KEY is unset/incorrect or the ciphertext is corrupt. "
-        "The value will be treated as absent. No plaintext is logged.",
-    )]
+    assert lines == [
+        (
+            logging.ERROR,
+            f"Failed to decrypt a stored secret (version={version}): InvalidToken. This is a "
+            "DECRYPT FAILURE, not an absent value — it usually means "
+            "ENCRYPTION_KEY is unset/incorrect or the ciphertext is corrupt. "
+            "The value will be treated as absent. No plaintext is logged.",
+        )
+    ]
     assert "stored-part" not in lines[0][1]
 
 
@@ -118,6 +121,7 @@ def test_decrypt_failure_line_names_the_version_and_nothing_stored(
 # Caller-level (get_setting): fires for undecryptable ciphertext, NOT for a
 # genuinely-absent value or a legacy-plaintext (unencrypted) row.
 # ---------------------------------------------------------------------------
+
 
 async def test_get_setting_logs_on_undecryptable_ciphertext(monkeypatch, caplog):
     setting = _FakeSetting(value="v2:garbage-ciphertext", is_encrypted=True)

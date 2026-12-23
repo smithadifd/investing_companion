@@ -150,10 +150,21 @@ class TestMorningPulseCatalysts:
             vix={"price": 14.2, "change": -0.3},
             ten_year={"price": 4.31, "change": 0.02},
             overnight_moves=[
-                {"name": "Gold", "symbol": "GC=F", "change_percent": 1.1, "price": 2400.0}
+                {
+                    "name": "Gold",
+                    "symbol": "GC=F",
+                    "change_percent": 1.1,
+                    "price": 2400.0,
+                }
             ],
             calendar_events=[
-                {"event_time": None, "title": "CPI", "importance": "high", "event_type": "", "symbol": None}
+                {
+                    "event_time": None,
+                    "title": "CPI",
+                    "importance": "high",
+                    "event_type": "",
+                    "symbol": None,
+                }
             ],
             premarket_movers=[{"symbol": "UUUU", "change_percent": 5.1}],
             movers_session="pre",
@@ -162,13 +173,17 @@ class TestMorningPulseCatalysts:
             needs_attention=["⚠️ example needs-attention line"],
         )
 
-    def test_byte_identical_when_catalysts_and_unavailable_sections_absent(self, monkeypatch):
+    def test_byte_identical_when_catalysts_and_unavailable_sections_absent(
+        self, monkeypatch
+    ):
         """Leaving the new fields at their defaults (None / []) must render
         identically to the pre-existing formatter - the explicit test the
         design contract calls for."""
         monkeypatch.setattr(formatters_module, "_get_et_now", lambda: self._FIXED_NOW)
 
-        data = MorningData(**self._base_kwargs())  # catalysts/unavailable_sections default
+        data = MorningData(
+            **self._base_kwargs()
+        )  # catalysts/unavailable_sections default
 
         message = format_morning_pulse(data)
 
@@ -183,9 +198,7 @@ class TestMorningPulseCatalysts:
         kwargs["catalysts"] = {"UUUU": "DOE announced new uranium reserve program."}
         message = format_morning_pulse(MorningData(**kwargs))
 
-        assert (
-            "⬆️ UUUU +5.10% — DOE announced new uranium reserve program." in message
-        )
+        assert "⬆️ UUUU +5.10% — DOE announced new uranium reserve program." in message
         # The mover already carries its catalyst inline - it must not also be
         # repeated in the standalone CATALYSTS section.
         assert "CATALYSTS" not in message
@@ -201,7 +214,9 @@ class TestMorningPulseCatalysts:
         assert "• EQT: New pipeline capacity approved." in message
         # UUUU's mover line is unaffected (no catalyst assigned to it here) -
         # isolate the movers section and confirm nothing got appended to it.
-        movers_section = message.split("WATCHLIST PRE-MARKET MOVERS\n", 1)[1].split("\n\n", 1)[0]
+        movers_section = message.split("WATCHLIST PRE-MARKET MOVERS\n", 1)[1].split(
+            "\n\n", 1
+        )[0]
         assert movers_section == "⬆️ UUUU +5.10%"
 
     def test_catalysts_section_capped_at_three_lines(self, monkeypatch):
@@ -290,17 +305,27 @@ class TestEODWrapCatalysts:
             big_movers=[{"symbol": "UUUU", "change_percent": 5.2}],
             postmarket_movers=[{"symbol": "CCJ", "change_percent": 2.4}],
             alerts_triggered=[
-                AlertTrigger(name="CCJ < 105.00", triggered_value=95.03, notes="Trim tier")
+                AlertTrigger(
+                    name="CCJ < 105.00", triggered_value=95.03, notes="Trim tier"
+                )
             ],
             active_alerts=35,
             approaching=["• EQT half-starter zone: < $52 — -1.2% away"],
             playbook_status=["• [HIT] Uranium thesis → add tier"],
             tomorrow_events=[
-                {"event_time": None, "title": "FOMC", "importance": "high", "event_type": "", "symbol": None}
+                {
+                    "event_time": None,
+                    "title": "FOMC",
+                    "importance": "high",
+                    "event_type": "",
+                    "symbol": None,
+                }
             ],
         )
 
-    def test_byte_identical_when_catalysts_and_unavailable_sections_absent(self, monkeypatch):
+    def test_byte_identical_when_catalysts_and_unavailable_sections_absent(
+        self, monkeypatch
+    ):
         """Leaving the new fields at their defaults (None / []) must render
         identically to the pre-existing formatter - the load-bearing
         inertness guarantee (per the adjudicated addendum: enforceable
@@ -323,9 +348,7 @@ class TestEODWrapCatalysts:
         kwargs["catalysts"] = {"UUUU": "DOE announced new uranium reserve program."}
         message = format_eod_wrap(EODData(**kwargs))
 
-        assert (
-            "⬆️ UUUU +5.20% — DOE announced new uranium reserve program." in message
-        )
+        assert "⬆️ UUUU +5.20% — DOE announced new uranium reserve program." in message
         # UUUU's catalyst is already inline in BIG MOVERS - must not also be
         # repeated in the standalone CATALYSTS section.
         assert "CATALYSTS" not in message
@@ -366,10 +389,14 @@ class TestEODWrapCatalysts:
         # Exactly one rendering of the catalyst text in the whole wrap.
         assert message.count(catalyst_text) == 1
         # Suffixed at the first occurrence (BIG MOVERS)...
-        big_movers_section = message.split("BIG MOVERS (>3%)\n", 1)[1].split("\n\n", 1)[0]
+        big_movers_section = message.split("BIG MOVERS (>3%)\n", 1)[1].split("\n\n", 1)[
+            0
+        ]
         assert f"⬆️ UUUU +5.20% — {catalyst_text}" in big_movers_section
         # ...bare at the second (POST-MARKET MOVERS)...
-        postmarket_section = message.split("POST-MARKET MOVERS (>2%)\n", 1)[1].split("\n\n", 1)[0]
+        postmarket_section = message.split("POST-MARKET MOVERS (>2%)\n", 1)[1].split(
+            "\n\n", 1
+        )[0]
         assert "⬆️ UUUU +2.90%" in postmarket_section
         assert catalyst_text not in postmarket_section
         # ...and never in the standalone section.
@@ -386,9 +413,13 @@ class TestEODWrapCatalysts:
         assert "• EQT: New pipeline capacity approved." in message
         # Neither mover section is affected (no catalyst assigned to UUUU or
         # CCJ here) - isolate each and confirm nothing got appended.
-        big_movers_section = message.split("BIG MOVERS (>3%)\n", 1)[1].split("\n\n", 1)[0]
+        big_movers_section = message.split("BIG MOVERS (>3%)\n", 1)[1].split("\n\n", 1)[
+            0
+        ]
         assert big_movers_section == "⬆️ UUUU +5.20%"
-        postmarket_section = message.split("POST-MARKET MOVERS (>2%)\n", 1)[1].split("\n\n", 1)[0]
+        postmarket_section = message.split("POST-MARKET MOVERS (>2%)\n", 1)[1].split(
+            "\n\n", 1
+        )[0]
         assert postmarket_section == "⬆️ CCJ +2.40%"
 
     def test_catalysts_section_placed_after_movers_before_tomorrow(self, monkeypatch):
@@ -486,7 +517,9 @@ class TestEODWrapCatalysts:
         monkeypatch.setattr(formatters_module, "_get_et_now", lambda: self._FIXED_NOW)
 
         kwargs = self._base_kwargs()
-        kwargs["catalysts"] = {"EQT": "New pipeline capacity approved with strong upside."}
+        kwargs["catalysts"] = {
+            "EQT": "New pipeline capacity approved with strong upside."
+        }
         kwargs["tomorrow_events"] = [
             {
                 "event_time": None,

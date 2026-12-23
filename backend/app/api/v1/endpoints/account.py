@@ -1,6 +1,5 @@
 """Account API endpoints - brokerage accounts for multi-account positions."""
 
-
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -116,7 +115,9 @@ async def list_accounts(
 
 
 @router.post(
-    "", response_model=DataResponse[AccountResponse], status_code=status.HTTP_201_CREATED
+    "",
+    response_model=DataResponse[AccountResponse],
+    status_code=status.HTTP_201_CREATED,
 )
 async def create_account(
     data: AccountCreate,
@@ -270,8 +271,7 @@ async def get_account_reconciliation(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
-                "Account has no active Schwab link; link a Schwab account to "
-                "reconcile."
+                "Account has no active Schwab link; link a Schwab account to reconcile."
             ),
         )
     return DataResponse(data=result, meta=ResponseMeta.now())
@@ -314,8 +314,7 @@ async def trigger_broker_import(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
-                "Account has no active Schwab link; link a Schwab account to "
-                "import."
+                "Account has no active Schwab link; link a Schwab account to import."
             ),
         )
     except SchwabNotConnectedError as e:
@@ -414,8 +413,7 @@ async def get_account_transaction_reconciliation(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
-                "Account has no active Schwab link; link a Schwab account to "
-                "reconcile."
+                "Account has no active Schwab link; link a Schwab account to reconcile."
             ),
         )
     return DataResponse(data=result, meta=ResponseMeta.now())
@@ -458,8 +456,7 @@ async def adopt_reconciliation(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
-                "Account has no active Schwab link; link a Schwab account to "
-                "adopt."
+                "Account has no active Schwab link; link a Schwab account to adopt."
             ),
         )
     except NeverImportedError:

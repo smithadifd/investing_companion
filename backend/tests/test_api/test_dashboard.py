@@ -24,7 +24,8 @@ class TestBuildNeedsAttention:
     async def test_recently_triggered_alert_with_note(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="NA1")
         alert = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             name="NA1 crisis tier",
             threshold_value=100.0,
             last_checked_value=50.0,
@@ -45,7 +46,8 @@ class TestBuildNeedsAttention:
     async def test_approaching_alert_has_distance(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="NA2")
         await create_test_alert(
-            db, equity,
+            db,
+            equity,
             name="NA2 entry",
             threshold_value=100.0,
             last_checked_value=98.0,
@@ -70,17 +72,23 @@ class TestBuildNeedsAttention:
     async def test_target_within_five_percent(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="NA4")
         watchlist = await create_test_watchlist(db, name="Uranium")
-        db.add(WatchlistItem(
-            watchlist_id=watchlist.id,
-            equity_id=equity.id,
-            target_price=Decimal("100.00"),
-        ))
-        db.add(PriceHistory(
-            equity_id=equity.id,
-            timestamp=datetime.now(timezone.utc),
-            open=Decimal("97"), high=Decimal("98"), low=Decimal("96"),
-            close=Decimal("97"),
-        ))
+        db.add(
+            WatchlistItem(
+                watchlist_id=watchlist.id,
+                equity_id=equity.id,
+                target_price=Decimal("100.00"),
+            )
+        )
+        db.add(
+            PriceHistory(
+                equity_id=equity.id,
+                timestamp=datetime.now(timezone.utc),
+                open=Decimal("97"),
+                high=Decimal("98"),
+                low=Decimal("96"),
+                close=Decimal("97"),
+            )
+        )
         await db.flush()
 
         items = await build_needs_attention(db)
@@ -94,17 +102,23 @@ class TestBuildNeedsAttention:
     async def test_far_target_excluded(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="NA5")
         watchlist = await create_test_watchlist(db, name="Far")
-        db.add(WatchlistItem(
-            watchlist_id=watchlist.id,
-            equity_id=equity.id,
-            target_price=Decimal("100.00"),
-        ))
-        db.add(PriceHistory(
-            equity_id=equity.id,
-            timestamp=datetime.now(timezone.utc),
-            open=Decimal("50"), high=Decimal("51"), low=Decimal("49"),
-            close=Decimal("50"),
-        ))
+        db.add(
+            WatchlistItem(
+                watchlist_id=watchlist.id,
+                equity_id=equity.id,
+                target_price=Decimal("100.00"),
+            )
+        )
+        db.add(
+            PriceHistory(
+                equity_id=equity.id,
+                timestamp=datetime.now(timezone.utc),
+                open=Decimal("50"),
+                high=Decimal("51"),
+                low=Decimal("49"),
+                close=Decimal("50"),
+            )
+        )
         await db.flush()
 
         items = await build_needs_attention(db)
@@ -117,7 +131,8 @@ class TestFormatNeedsAttentionLines:
     async def test_line_formats(self, db: AsyncSession):
         equity = await create_test_equity(db, symbol="NA6")
         triggered = await create_test_alert(
-            db, equity,
+            db,
+            equity,
             name="NA6 tier",
             threshold_value=100.0,
             last_checked_value=50.0,
@@ -126,7 +141,8 @@ class TestFormatNeedsAttentionLines:
         triggered.notes = "Sell half"
         equity2 = await create_test_equity(db, symbol="NA7")
         await create_test_alert(
-            db, equity2,
+            db,
+            equity2,
             name="NA7 entry",
             threshold_value=100.0,
             last_checked_value=98.0,
@@ -134,7 +150,9 @@ class TestFormatNeedsAttentionLines:
         await db.flush()
 
         lines = format_needs_attention_lines(await build_needs_attention(db))
-        assert any(line.startswith("🔔 NA6 tier triggered — Sell half") for line in lines)
+        assert any(
+            line.startswith("🔔 NA6 tier triggered — Sell half") for line in lines
+        )
         assert any(
             line.startswith("⚠️ NA7 entry — ") and "% away" in line for line in lines
         )
@@ -150,7 +168,8 @@ class TestDashboardEndpoint:
     ):
         equity = await create_test_equity(db, symbol="NA8")
         await create_test_alert(
-            db, equity,
+            db,
+            equity,
             name="NA8 entry",
             threshold_value=100.0,
             last_checked_value=98.5,

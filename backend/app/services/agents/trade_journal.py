@@ -79,7 +79,11 @@ from app.schemas.ai import AIModel
 from app.services.agents.base import AdvisoryAgent
 from app.services.agents.guards import AgentFlag
 from app.services.ai import AIService
-from app.services.ai_budget import ReservationToken, estimate_request_tokens, token_budget
+from app.services.ai_budget import (
+    ReservationToken,
+    estimate_request_tokens,
+    token_budget,
+)
 from app.services.notifications.discord import discord_service
 
 logger = logging.getLogger(__name__)
@@ -206,7 +210,8 @@ def _weighted_avg_hold_days(pairs: list[TradePair]) -> float | None:
     if total_qty == 0:
         return None
     weighted = sum(
-        (Decimal(p.holding_period_days) * p.quantity_matched for p in pairs), Decimal("0")
+        (Decimal(p.holding_period_days) * p.quantity_matched for p in pairs),
+        Decimal("0"),
     )
     return float(weighted / total_qty)
 
@@ -436,7 +441,9 @@ class TradeJournalAgent(AdvisoryAgent):
         metrics = compute_metrics(pairs)
         existing = await _get_existing_entry(db, user_id, window)
 
-        summary, llm_ok = await self._compose_summary(db, user_id, window, metrics, pairs)
+        summary, llm_ok = await self._compose_summary(
+            db, user_id, window, metrics, pairs
+        )
 
         await _upsert_entry(db, user_id, window, summary, metrics)
         await db.commit()
@@ -468,7 +475,9 @@ class TradeJournalAgent(AdvisoryAgent):
         success, error = await discord_service.send_plain_text(message)
         if not success:
             logger.warning(
-                "trade_journal agent: Discord send failed for user %s: %s", user_id, error
+                "trade_journal agent: Discord send failed for user %s: %s",
+                user_id,
+                error,
             )
 
     async def _compose_summary(
@@ -507,7 +516,8 @@ class TradeJournalAgent(AdvisoryAgent):
 
         if not narrative:
             logger.warning(
-                "trade_journal agent: LLM returned an empty narrative for user %s", user_id
+                "trade_journal agent: LLM returned an empty narrative for user %s",
+                user_id,
             )
             return fallback, False
 
@@ -527,7 +537,9 @@ class TradeJournalAgent(AdvisoryAgent):
             return AIModel.CLAUDE_SONNET
 
     @staticmethod
-    async def _call_llm(api_key: str, model: AIModel, prompt: str, user_id: uuid.UUID) -> str:
+    async def _call_llm(
+        api_key: str, model: AIModel, prompt: str, user_id: uuid.UUID
+    ) -> str:
         import anthropic
 
         # Atomically reserve the per-call ceiling (input estimate + output
@@ -540,7 +552,9 @@ class TradeJournalAgent(AdvisoryAgent):
         # degrades to the fixed-template fallback summary - the designed
         # behavior for "can't call the LLM right now".
         reserve_estimate = estimate_request_tokens(_SYSTEM_PROMPT, prompt) + MAX_TOKENS
-        reservation: ReservationToken = await token_budget.reserve(user_id, reserve_estimate)
+        reservation: ReservationToken = await token_budget.reserve(
+            user_id, reserve_estimate
+        )
 
         client = anthropic.Anthropic(api_key=api_key)
         try:

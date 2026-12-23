@@ -21,7 +21,11 @@ from app.schemas.handoff import HandoffReceiptCreate, HandoffReceiptResponse
 from app.schemas.outbox import OutboxPublishResult, OutboxStatusResponse
 from app.services.context_pack import ContextPackService, render_markdown
 from app.services.context_pack_outbox import ContextPackOutboxService
-from app.services.contract_docs import ContractDoc, ContractDocsUnavailable, load_contract_docs
+from app.services.contract_docs import (
+    ContractDoc,
+    ContractDocsUnavailable,
+    load_contract_docs,
+)
 from app.services.handoff import HandoffService
 
 logger = logging.getLogger(__name__)

@@ -122,7 +122,9 @@ class TradeCreate(TradeBase):
     """Schema for creating a trade."""
 
     equity_id: int | None = Field(None, description="ID of existing equity")
-    symbol: str | None = Field(None, description="Symbol to look up if equity_id not provided")
+    symbol: str | None = Field(
+        None, description="Symbol to look up if equity_id not provided"
+    )
     watchlist_item_id: int | None = Field(None, description="Link to watchlist thesis")
     account_id: int | None = Field(
         None, description="Account this trade belongs to (null = unassigned)"
@@ -137,9 +139,7 @@ class TradeCreate(TradeBase):
 
     @model_validator(mode="after")
     def check_trade_shape(self) -> "TradeCreate":
-        validate_trade_shape(
-            self.trade_type, self.price, self.account_id, self.fees
-        )
+        validate_trade_shape(self.trade_type, self.price, self.account_id, self.fees)
         return self
 
 
@@ -222,7 +222,9 @@ class PositionSummary(BaseModel):
     account: AccountRef | None = Field(
         None, description="Account context on per-account positions"
     )
-    quantity: Decimal = Field(..., description="Net shares held (can be negative for short)")
+    quantity: Decimal = Field(
+        ..., description="Net shares held (can be negative for short)"
+    )
     avg_cost_basis: Decimal = Field(..., description="Average cost per share")
     total_cost: Decimal = Field(..., description="Total invested")
     current_price: Decimal | None = Field(None, description="Latest price")
@@ -243,7 +245,9 @@ class PositionSummary(BaseModel):
     quote_stale: bool | None = Field(
         None, description="Whether the price is delayed; null without a price"
     )
-    realized_pnl: Decimal = Field(default=Decimal("0"), description="Realized P&L from closed trades")
+    realized_pnl: Decimal = Field(
+        default=Decimal("0"), description="Realized P&L from closed trades"
+    )
     first_trade_at: datetime
     last_trade_at: datetime
 
@@ -278,7 +282,9 @@ class PerformanceMetrics(BaseModel):
     largest_loss: Decimal | None = None
     profit_factor: Decimal | None = Field(None, description="Gross profit / Gross loss")
     average_holding_days: Decimal | None = None
-    current_streak: int = Field(..., description="Positive = winning streak, negative = losing")
+    current_streak: int = Field(
+        ..., description="Positive = winning streak, negative = losing"
+    )
     longest_winning_streak: int
     longest_losing_streak: int
 
@@ -306,7 +312,9 @@ class PositionSizeRequest(BaseModel):
     """Request for position size calculation."""
 
     account_size: Decimal = Field(..., gt=0, description="Total account value")
-    risk_percent: Decimal = Field(..., gt=0, le=100, description="Risk percentage (1-100)")
+    risk_percent: Decimal = Field(
+        ..., gt=0, le=100, description="Risk percentage (1-100)"
+    )
     entry_price: Decimal = Field(..., gt=0, description="Planned entry price")
     stop_loss: Decimal = Field(..., gt=0, description="Stop loss price")
     method: str = Field(default="fixed_risk", description="Calculation method")

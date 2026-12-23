@@ -8,14 +8,18 @@ Everything runs in the test's outer transaction and is rolled back.
 """
 
 import importlib.util
+import sys
 from decimal import Decimal
 from pathlib import Path
+from types import ModuleType
 
+import app.db
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db import setting_changes_sql
 from app.db.models.trigger import Trigger, TriggerAlertLink
 from tests.factories import (
     create_test_alert,
@@ -30,6 +34,8 @@ _BACKEND_ROOT = Path(__file__).resolve().parents[2]
 MIGRATION_PATH = (
     _BACKEND_ROOT / "alembic" / "versions" / "20261222_001_add_setting_changes.py"
 )
+# A column that no table has.
+LATER_COLUMN = "covered_later"
 OBJECT_TABLES = {
     "watchlist_item": "watchlist_items",
     "alert": "alerts",
@@ -78,6 +84,40 @@ def _run_migration(sync_session, direction: str) -> None:
     connection = sync_session.connection()
     with Operations.context(MigrationContext.configure(connection)):
         getattr(migration, direction)()
+
+
+async def _upgrade_statements(db: AsyncSession) -> list[str]:
+    """Run ``upgrade()`` and return what it sent to the database, in order."""
+    connection = (await db.connection()).sync_connection
+    statements: list[str] = []
+
+    def note(conn, cursor, statement, parameters, context, executemany):
+        if "SAVEPOINT" not in statement:
+            statements.append(" ".join(statement.split()))
+
+    event.listen(connection, "before_cursor_execute", note)
+    try:
+        await db.run_sync(_run_migration, "upgrade")
+    finally:
+        event.remove(connection, "before_cursor_execute", note)
+    return statements
+
+
+def _live_sql_with_one_more_column() -> ModuleType:
+    """The live SQL module as it would be with one more covered column.
+
+    It is built again from its source, because the finished texts are composed
+    at import: a change to ``COVERED_FIELDS`` alone would not reach them. The
+    kind is ``note``, the only one that the baseline text names. The real
+    module is not touched.
+    """
+    source = Path(setting_changes_sql.__file__).read_text(encoding="utf-8")
+    start = '    "watchlist_item": {\n        "equity_id": "value",\n'
+    assert source.count(start) == 1, "COVERED_FIELDS starts differently now"
+    source = source.replace(start, f'{start}        "{LATER_COLUMN}": "note",\n')
+    module = ModuleType(setting_changes_sql.__name__)
+    exec(compile(source, "<live SQL, one more column>", "exec"), module.__dict__)
+    return module
 
 
 async def _snapshot(db: AsyncSession) -> dict[str, list[tuple]]:
@@ -163,6 +203,12 @@ def test_migration_follows_the_current_head():
 
 
 async def test_migration_and_models_build_the_same_schema(db: AsyncSession):
+    """The migration's own text and the live text give the same result.
+
+    When a later migration changes the functions or triggers, run that one too
+    before the comparison: its downgrade before the downgrade here, its upgrade
+    after the upgrade here. Do not change the text of the old migration.
+    """
     await _seed(db)
     from_models = await _snapshot(db)
     assert len(from_models["functions"]) == 2
@@ -179,23 +225,48 @@ async def test_migration_and_models_build_the_same_schema(db: AsyncSession):
     assert await _snapshot(db) == from_models
 
 
+async def test_upgrade_does_not_depend_on_what_the_live_code_covers(
+    db: AsyncSession, monkeypatch
+):
+    """A fresh install runs this migration before the later ones, on tables
+    without a column that the code already covers."""
+    live_name = setting_changes_sql.__name__
+    later = _live_sql_with_one_more_column()
+    for texts in (
+        later.CREATE_FUNCTIONS_SQL,
+        later.BASELINE_SQL,
+        later.CREATE_TRIGGERS_SQL,
+    ):
+        assert LATER_COLUMN in texts[0]
+
+    await db.run_sync(_run_migration, "downgrade")
+    own_statements = await _upgrade_statements(db)
+    own = await _snapshot(db)
+    assert (len(own["functions"]), len(own["triggers"])) == (2, 14)
+    # No baseline row: the tables are empty, as on a fresh install.
+    assert await db.scalar(text("SELECT count(*) FROM setting_changes")) == 0
+    await db.run_sync(_run_migration, "downgrade")
+
+    with monkeypatch.context() as patch:
+        patch.setitem(sys.modules, live_name, later)
+        patch.setattr(app.db, "setting_changes_sql", later)
+        statements = await _upgrade_statements(db)
+    assert sys.modules[live_name] is app.db.setting_changes_sql is setting_changes_sql
+
+    after = await _snapshot(db)
+    assert after["functions"] == own["functions"]
+    assert after["triggers"] == own["triggers"]
+    assert after == own
+    assert LATER_COLUMN not in str(after)
+    assert statements == own_statements
+
+
 async def test_upgrade_locks_first_and_records_the_baseline_before_the_triggers(
     db: AsyncSession,
 ):
     """A change between the baseline and the triggers would be missed."""
     await db.run_sync(_run_migration, "downgrade")
-    connection = (await db.connection()).sync_connection
-    statements: list[str] = []
-
-    def note(conn, cursor, statement, parameters, context, executemany):
-        if "SAVEPOINT" not in statement:
-            statements.append(" ".join(statement.split()))
-
-    event.listen(connection, "before_cursor_execute", note)
-    try:
-        await db.run_sync(_run_migration, "upgrade")
-    finally:
-        event.remove(connection, "before_cursor_execute", note)
+    statements = await _upgrade_statements(db)
 
     assert statements[0] == (
         "LOCK TABLE watchlist_items, alerts, triggers, trigger_alerts "

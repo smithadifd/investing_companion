@@ -10,11 +10,16 @@ clauses and the field list inside the comparison are both generated from
 ``COVERED_FIELDS``. Everything here is composed from constants in this file,
 never from input.
 
-Used by migration ``20261222_001`` and by the ``after_create`` hook in
-``app.db.models.setting_change``, because the tests build the schema from the
-models. A later change to these statements needs a new migration, and the text
-that ``20261222_001`` uses must then be kept as it is here: a fresh install
-runs the old migration first, on tables without the later columns.
+Used by the ``after_create`` hook in ``app.db.models.setting_change``, because
+the tests build the schema from the models. No migration imports this file:
+``20261222_001`` holds its own copy of the text as it was at that revision,
+because a fresh install runs it on tables without the later columns. The lock,
+the baseline and the DROP statements are here for reference; the app runs none
+of them.
+
+A change to the functions or triggers, and so any change to ``COVERED_FIELDS``,
+needs a new migration that replaces them and holds its own copy of the new
+text. Never edit an old migration for it.
 """
 
 import json

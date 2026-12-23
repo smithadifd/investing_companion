@@ -244,7 +244,8 @@ class AlertResponse(AlertBase):
     equity_id: int | None = None
     ratio_id: int | None = None
     watchlist_item_id: int | None = None
-    # entry_zone alerts: per-tier dedup state {tier: {armed, last_fired_at}}
+    # entry_zone alerts: per-tier dedup state
+    # {tier: {armed, last_fired_at, started_at}}; older entries lack started_at
     zone_state: dict | None = None
     is_active: bool
     last_triggered_at: datetime | None = None

@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.db.models.alert import Alert
 from app.db.models.equity import Equity
 from app.db.models.watchlist import Watchlist, WatchlistItem
 from app.schemas.equity import QuoteResponse
@@ -38,6 +39,22 @@ def _zones_to_json(zones: list[EntryZone] | None) -> list | None:
     if not zones:
         return None
     return [z.model_dump(mode="json") for z in zones]
+
+
+def _changed_tiers(old: list[EntryZone], new: list[EntryZone]) -> set[str]:
+    """Tiers whose bounds differ between two zone lists.
+
+    Bounds are compared as numbers (50.0 equals a stored "50"). A tier that is
+    in only one of the lists counts as changed, so one that is removed and
+    added again does not keep its old state.
+    """
+    old_bounds = {z.tier: (z.low, z.high) for z in old}
+    new_bounds = {z.tier: (z.low, z.high) for z in new}
+    return {
+        tier
+        for tier in old_bounds.keys() | new_bounds.keys()
+        if old_bounds.get(tier) != new_bounds.get(tier)
+    }
 
 
 def _item_response(
@@ -333,6 +350,10 @@ class WatchlistService:
         # exclude_unset semantics: an explicit null (or []) clears the zones,
         # an omitted field leaves them unchanged (the tier:null PUT lesson)
         if "entry_zones" in data.model_fields_set:
+            await self._drop_tier_state(
+                item.id,
+                _changed_tiers(parse_zones(item.entry_zones), data.entry_zones or []),
+            )
             item.entry_zones = _zones_to_json(data.entry_zones)
         # exclude_unset semantics: explicit null/[] clears, omitted leaves as-is
         if "catalyst_tags" in data.model_fields_set:
@@ -344,6 +365,30 @@ class WatchlistService:
         quote = await self.equity_service.get_quote(item.equity.symbol)
 
         return _item_response(item, item.equity, quote)
+
+    async def _drop_tier_state(self, item_id: int, tiers: set[str]) -> None:
+        """Drop the stored state of ``tiers`` in every alert on the item.
+
+        That state describes bounds the tier no longer has, so the next check
+        must see the tier as new. Inactive alerts are included. The caller
+        commits, together with the change to the item.
+        """
+        if not tiers:
+            return
+        alerts = await self.db.scalars(
+            select(Alert).where(
+                Alert.watchlist_item_id == item_id,
+                Alert.condition_type == "entry_zone",
+            )
+        )
+        for alert in alerts:
+            if alert.zone_state and not tiers.isdisjoint(alert.zone_state):
+                # A new dict: an edit in place of plain JSONB is not saved.
+                alert.zone_state = {
+                    tier: state
+                    for tier, state in alert.zone_state.items()
+                    if tier not in tiers
+                }
 
     async def remove_item(self, watchlist_id: int, item_id: int) -> bool:
         """Remove an item from a watchlist."""

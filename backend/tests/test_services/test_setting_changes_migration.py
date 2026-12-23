@@ -20,6 +20,8 @@ from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import setting_changes_sql
+from app.db.models.alert import Alert
+from app.db.models.ratio import Ratio
 from app.db.models.trigger import Trigger, TriggerAlertLink
 from tests.factories import (
     create_test_alert,
@@ -346,6 +348,47 @@ async def test_baseline_up_down_and_up_again(db: AsyncSession):
     await _assert_baseline_matches_the_objects(db)
     item = await _record(db, "watchlist_item", ids["item"])
     assert item.changes["target_price"] == {"old": None, "new": "44.00"}
+
+
+async def test_an_alert_on_a_ratio_gets_a_baseline(db: AsyncSession):
+    """It has no stock to take a symbol from."""
+    user = await create_test_user(db)
+    ratio = Ratio(name="A to B", numerator_symbol="A", denominator_symbol="B")
+    db.add(ratio)
+    await db.flush()
+    alert = Alert(
+        name="On a ratio",
+        ratio_id=ratio.id,
+        condition_type="above",
+        threshold_value=2,
+        user_id=user.id,
+    )
+    db.add(alert)
+    await db.flush()
+
+    await db.run_sync(_run_migration, "downgrade")
+    await db.run_sync(_run_migration, "upgrade")
+
+    await _assert_baseline_matches_the_objects(db)
+    record = await _record(db, "alert", alert.id)
+    assert (record.label, record.symbol) == ("On a ratio", None)
+    assert record.changes["ratio_id"] == {"old": None, "new": ratio.id}
+    assert "equity_id" not in record.changes
+
+
+async def test_an_entry_without_links_gets_a_baseline(db: AsyncSession):
+    user = await create_test_user(db)
+    trigger = Trigger(name="No links", rule="r", action="a", user_id=user.id)
+    db.add(trigger)
+    await db.flush()
+
+    await db.run_sync(_run_migration, "downgrade")
+    await db.run_sync(_run_migration, "upgrade")
+
+    await _assert_baseline_matches_the_objects(db)
+    record = await _record(db, "trigger", trigger.id)
+    assert (record.label, record.symbol) == ("No links", None)
+    assert "linked_alerts" not in record.changes
 
 
 async def test_every_row_gets_a_revision_of_its_own(db: AsyncSession):

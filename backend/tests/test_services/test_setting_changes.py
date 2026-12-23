@@ -460,6 +460,18 @@ async def test_a_moved_bound_is_stored_in_the_plain_form(db: AsyncSession, world
     }
 
 
+async def test_zones_are_recorded_in_the_stored_order(db: AsyncSession, world):
+    """The order here is neither that of the tier names nor its reverse."""
+    zones = [
+        {"tier": "Half", "low": "20", "high": "22"},
+        {"tier": "Add", "low": "10", "high": "12"},
+        {"tier": "Starter", "low": "30", "high": "32"},
+    ]
+    await _write_json(db, world.item_id, "entry_zones", json.dumps(zones))
+    record = (await _records(db, "watchlist_item", world.item_id))[-1]
+    assert record.changes == {"entry_zones": _moved(ZONES, zones)}
+
+
 @pytest.mark.parametrize("cleared", ["[]", "null", None])
 async def test_cleared_zones_give_a_record(
     db: AsyncSession, world, cleared: str | None
@@ -757,6 +769,27 @@ async def test_one_link_added_and_one_removed_give_two_records(
         {"linked_alert": _moved(None, third)},
     ]
     assert await _link_ids(db, linked.entry_id) == [second, third]
+
+
+async def test_a_link_removed_from_one_entry_stays_on_the_other(
+    db: AsyncSession, linked
+):
+    first, second, _ = linked.ids
+    other = await linked.service.create_trigger(
+        TriggerCreate(name="Other", rule="r", action="a", alert_ids=[first])
+    )
+    saved = await _records(db, "trigger", linked.entry_id)
+    saved_other = await _records(db, "trigger", other.id)
+
+    await linked.service.update_trigger(
+        linked.entry_id, TriggerUpdate(alert_ids=[second])
+    )
+
+    assert await _link_ids(db, linked.entry_id) == [second]
+    assert await _link_ids(db, other.id) == [first]
+    new = (await _records(db, "trigger", linked.entry_id))[len(saved) :]
+    assert [r.changes for r in new] == [{"linked_alert": _moved(first, None)}]
+    assert await _records(db, "trigger", other.id) == saved_other
 
 
 async def test_an_empty_list_removes_every_link(db: AsyncSession, linked):

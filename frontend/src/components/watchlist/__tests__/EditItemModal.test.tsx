@@ -188,3 +188,101 @@ describe('EditItemModal entry zones', () => {
     expect(mockDeleteAlert).not.toHaveBeenCalled();
   });
 });
+
+describe('EditItemModal clearing text and price fields', () => {
+  const filledItem: WatchlistItem = { ...baseItem, notes: 'Old note' };
+  const emptyItem: WatchlistItem = {
+    ...baseItem,
+    notes: null,
+    target_price: null,
+    thesis: null,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockAlerts = [];
+    mockUpdateItem.mockResolvedValue({});
+  });
+
+  async function save(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: /Save Changes/i }));
+    await waitFor(() => expect(mockUpdateItem).toHaveBeenCalled());
+    return mockUpdateItem.mock.calls[0][0].data;
+  }
+
+  const stored = {
+    notes: 'Old note',
+    target_price: 51,
+    thesis: 'May-12 tiered framework',
+  };
+
+  it.each([
+    ['Notes', 'notes'],
+    ['Target Price', 'target_price'],
+    ['Investment Thesis', 'thesis'],
+  ])('sends null when the %s box is emptied', async (label, field) => {
+    const user = userEvent.setup();
+    render(<EditItemModal watchlistId={3} item={filledItem} onClose={vi.fn()} />);
+
+    await user.clear(screen.getByLabelText(label));
+
+    expect(await save(user)).toMatchObject({ ...stored, [field]: null });
+  });
+
+  it('sends the values of an untouched filled form', async () => {
+    const user = userEvent.setup();
+    render(<EditItemModal watchlistId={3} item={filledItem} onClose={vi.fn()} />);
+
+    expect(await save(user)).toMatchObject(stored);
+  });
+
+  it('sends none of the three from an untouched empty form', async () => {
+    const user = userEvent.setup();
+    render(<EditItemModal watchlistId={3} item={emptyItem} onClose={vi.fn()} />);
+
+    const data = await save(user);
+
+    expect(data.notes).toBeUndefined();
+    expect(data.target_price).toBeUndefined();
+    expect(data.thesis).toBeUndefined();
+  });
+
+  it('sends no null for spaces typed into a box that opened empty', async () => {
+    const user = userEvent.setup();
+    render(<EditItemModal watchlistId={3} item={emptyItem} onClose={vi.fn()} />);
+
+    await user.type(screen.getByLabelText('Notes'), '  ');
+    await user.type(screen.getByLabelText('Investment Thesis'), '  ');
+    const data = await save(user);
+
+    expect(data.notes).toBeUndefined();
+    expect(data.thesis).toBeUndefined();
+  });
+
+  it('sends no null for an untouched box that holds only spaces', async () => {
+    const user = userEvent.setup();
+    const item = { ...emptyItem, notes: '  ', thesis: '  ' };
+    render(<EditItemModal watchlistId={3} item={item} onClose={vi.fn()} />);
+
+    const data = await save(user);
+
+    expect(data.notes).toBeUndefined();
+    expect(data.thesis).toBeUndefined();
+  });
+
+  it('judges a box against what it opened with, not a later item', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <EditItemModal watchlistId={3} item={emptyItem} onClose={vi.fn()} />
+    );
+
+    rerender(
+      <EditItemModal watchlistId={3} item={filledItem} onClose={vi.fn()} />
+    );
+    const data = await save(user);
+
+    expect(data.notes).toBeUndefined();
+    expect(data.target_price).toBeUndefined();
+    expect(data.thesis).toBeUndefined();
+  });
+});

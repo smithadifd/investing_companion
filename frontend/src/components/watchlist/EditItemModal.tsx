@@ -19,16 +19,28 @@ interface EditItemModalProps {
   onClose: () => void;
 }
 
+// A filled box sends its value. A box the person emptied sends null, which
+// clears the stored value. Otherwise the field is not sent.
+function boxValue(box: string, opened: string): string | null | undefined {
+  const value = box.trim();
+  if (value) return value;
+  return opened !== '' && box !== opened ? null : undefined;
+}
+
 export function EditItemModal({
   watchlistId,
   item,
   onClose,
 }: EditItemModalProps) {
-  const [notes, setNotes] = useState(item.notes || '');
-  const [targetPrice, setTargetPrice] = useState(
+  // What each box held when the form opened
+  const [openedNotes] = useState(item.notes || '');
+  const [openedTargetPrice] = useState(
     item.target_price ? String(item.target_price) : ''
   );
-  const [thesis, setThesis] = useState(item.thesis || '');
+  const [openedThesis] = useState(item.thesis || '');
+  const [notes, setNotes] = useState(openedNotes);
+  const [targetPrice, setTargetPrice] = useState(openedTargetPrice);
+  const [thesis, setThesis] = useState(openedThesis);
   const [catalystTags, setCatalystTags] = useState(
     (item.catalyst_tags ?? []).join(', ')
   );
@@ -77,15 +89,16 @@ export function EditItemModal({
       .split(',')
       .map((t) => t.trim())
       .filter(Boolean);
+    const price = boxValue(targetPrice, openedTargetPrice);
 
     try {
       await updateMutation.mutateAsync({
         watchlistId,
         itemId: item.id,
         data: {
-          notes: notes.trim() || undefined,
-          target_price: targetPrice ? parseFloat(targetPrice) : undefined,
-          thesis: thesis.trim() || undefined,
+          notes: boxValue(notes, openedNotes),
+          target_price: price == null ? price : parseFloat(price),
+          thesis: boxValue(thesis, openedThesis),
           track_calendar: trackCalendar,
           // null clears the zones; a list replaces them
           entry_zones: apiZones.length ? apiZones : null,

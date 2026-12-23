@@ -321,11 +321,12 @@ class WatchlistService:
         if not item:
             return None
 
-        if data.notes is not None:
+        # exclude_unset semantics: explicit null clears, omitted leaves as-is
+        if "notes" in data.model_fields_set:
             item.notes = data.notes
-        if data.target_price is not None:
+        if "target_price" in data.model_fields_set:
             item.target_price = data.target_price
-        if data.thesis is not None:
+        if "thesis" in data.model_fields_set:
             item.thesis = data.thesis
         if data.track_calendar is not None:
             item.track_calendar = data.track_calendar

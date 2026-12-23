@@ -186,9 +186,12 @@ export interface WatchlistItemCreate {
 }
 
 export interface WatchlistItemUpdate {
-  notes?: string;
-  target_price?: number;
-  thesis?: string;
+  // Explicit null clears the field; omitted leaves it unchanged
+  notes?: string | null;
+  // Explicit null clears the field; omitted leaves it unchanged
+  target_price?: number | null;
+  // Explicit null clears the field; omitted leaves it unchanged
+  thesis?: string | null;
   track_calendar?: boolean;
   // Explicit null clears the zones; omitted leaves them unchanged
   entry_zones?: EntryZone[] | null;

@@ -109,8 +109,15 @@ class TestAccountEndpoints:
         assert bad.status_code == 422
 
     async def test_portfolio_by_account_splits_positions(
-        self, authed_client: AsyncClient, db: AsyncSession
+        self, authed_client: AsyncClient, db: AsyncSession, monkeypatch
     ):
+        asked: list[str] = []
+
+        async def no_quote(self, symbol: str):
+            asked.append(symbol)
+            return None
+
+        monkeypatch.setattr(EquityService, "get_quote", no_quote)
         await create_test_equity(db, symbol="PFBA")
         a1 = (await authed_client.post("/api/v1/accounts", json={"name": "A1"})).json()["data"]
         a2 = (await authed_client.post("/api/v1/accounts", json={"name": "A2"})).json()["data"]
@@ -126,6 +133,7 @@ class TestAccountEndpoints:
         per_pfba = [p for p in per.json()["data"]["positions"] if p["equity"]["symbol"] == "PFBA"]
         assert len(agg_pfba) == 1
         assert len(per_pfba) == 2
+        assert set(asked) == {"PFBA"}  # the route read its quotes from the stub
 
     async def test_portfolio_without_a_price_has_no_total(
         self, authed_client: AsyncClient, db: AsyncSession, test_user, monkeypatch

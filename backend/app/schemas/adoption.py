@@ -4,14 +4,16 @@
 §6 reconciliation delta into synthetic, provenance-stamped Trades. Its response
 is a per-row report (NOT all-or-nothing): each equity is adopted on its own
 reused ``create_trade`` commit, so one row failing/skipping never rolls back the
-others. Rows split three ways:
+others. Every row that differs is in exactly one of three lists:
 
 * ``adopted``  - a synthetic BUY/SELL was written (``created``) or already
   existed for this (account, equity, run) and was left alone
   (``already_adopted``, the replay/race-safe outcome).
 * ``skipped``  - a row that was NOT adopted and carries a reason
   (ineligible asset class §5, manual-review §2, or no usable basis §3).
-* exact matches (delta == 0) are no-ops and appear in neither list.
+* ``failed``   - an unexpected error stopped this row and it was rolled back.
+  Adopting again is safe. The endpoint then answers 207, not 201.
+* exact matches (delta == 0) are no-ops and appear in no list.
 """
 
 from decimal import Decimal
@@ -43,6 +45,13 @@ class SkippedPosition(BaseModel):
     detail: str
 
 
+class FailedPosition(BaseModel):
+    """One reconciliation row whose adoption failed; adopting again is safe."""
+
+    symbol: str
+    reason: str  # a plain sentence, never the text of the error
+
+
 class AdoptionResponse(BaseModel):
     """Result of one adopt call against the account's latest complete run."""
 
@@ -52,3 +61,4 @@ class AdoptionResponse(BaseModel):
     source_import_run_id: int
     adopted: list[AdoptedTrade]
     skipped: list[SkippedPosition]
+    failed: list[FailedPosition]

@@ -1,7 +1,7 @@
 """Account API endpoints - brokerage accounts for multi-account positions."""
 
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_current_user, require_not_demo
@@ -428,6 +428,7 @@ async def get_account_transaction_reconciliation(
 )
 async def adopt_reconciliation(
     account_id: int,
+    response: Response,
     _demo_guard: None = Depends(require_not_demo),
     current_user: User = Depends(get_current_user),
     account_service: AccountService = Depends(get_account_service),
@@ -442,6 +443,9 @@ async def adopt_reconciliation(
     empty Schwab side would sell every IC position to zero). Replay-safe: a
     re-adopt against the same run creates no duplicate (the delta is recomputed
     and the partial unique index enforces idempotency).
+
+    Each stock is stored on its own. When one or more fail, the answer is 207
+    instead of 201 and names them in ``failed``; the others are stored.
     """
     account = await account_service.get_account(account_id, current_user.id)
     if account is None:
@@ -466,4 +470,6 @@ async def adopt_reconciliation(
                 "nothing to adopt."
             ),
         )
+    if result.failed:
+        response.status_code = status.HTTP_207_MULTI_STATUS
     return DataResponse(data=result, meta=ResponseMeta.now())

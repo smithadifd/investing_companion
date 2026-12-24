@@ -10,6 +10,7 @@ import {
   useCreateRatio,
   useInitializeRatios,
 } from '@/lib/hooks/useRatio';
+import { showFocusedInRow } from '@/lib/utils/scrollRow';
 import type { Ratio, RatioQuote, RatioCreate } from '@/lib/api/types';
 import { RatioChart } from '@/components/ratio/RatioChart';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
@@ -357,7 +358,10 @@ export default function RatiosPage() {
 
         {/* Category Filter. The padding is room for the focus ring, which the
             scrolling row would cut off; the negative margin takes it back. */}
-        <div className="flex gap-2 -mx-1 -mt-1 mb-6 overflow-x-auto px-1 pt-1 pb-2">
+        <div
+          onFocus={showFocusedInRow}
+          className="flex gap-2 -mx-1 -mt-1 mb-6 overflow-x-auto px-1 pt-1 pb-2"
+        >
           {categories.map((cat) => (
             <button
               key={cat}

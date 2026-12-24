@@ -223,7 +223,7 @@ export function Header() {
                         <button
                           key={result.symbol}
                           onClick={() => handleSearchSelect(result.symbol)}
-                          className="w-full px-4 py-2.5 text-left hover:bg-neutral-50 dark:hover:bg-neutral-700 flex justify-between items-center border-b border-neutral-100 dark:border-neutral-700 last:border-b-0 transition-colors"
+                          className="w-full px-4 py-2.5 text-left hover:bg-neutral-50 dark:hover:bg-base flex justify-between items-center border-b border-neutral-100 dark:border-neutral-700 last:border-b-0 transition-colors"
                         >
                           <div className="flex items-center gap-3">
                             <span className="font-semibold text-neutral-900 dark:text-neutral-50">{result.symbol}</span>

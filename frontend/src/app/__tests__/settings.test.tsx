@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@/test/utils';
+import { act, render, screen, within } from '@/test/utils';
+import { layOutRow, showsWhole } from '@/test/scrollRow';
 import SettingsPage from '../settings/page';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -48,5 +49,22 @@ describe('settings tabs', () => {
     expect(tabs).toHaveClass('md:overflow-x-visible', 'md:p-0', 'md:m-0');
     // Drawn inside, the accent would vanish on the blue tab.
     expect(tabs).not.toHaveClass('[--focus-offset:-2px]');
+  });
+
+  it('are wholly in view, ring included, when the keyboard reaches them', () => {
+    render(<SettingsPage />);
+    const row = screen
+      .getByRole('button', { name: 'API Keys' })
+      .closest<HTMLElement>('.overflow-x-auto')!;
+    const tabs = within(row).getAllByRole('button');
+    // The widths Chrome gives on a page 390px wide.
+    layOutRow(row, 366, [115, 141, 103, 108, 112, 116]);
+    expect(tabs).toHaveLength(6);
+    expect(showsWhole(row, tabs[5])).toBe(false);
+
+    for (const tab of [...tabs, ...tabs.toReversed()]) {
+      act(() => tab.focus());
+      expect(showsWhole(row, tab), tab.textContent ?? '').toBe(true);
+    }
   });
 });

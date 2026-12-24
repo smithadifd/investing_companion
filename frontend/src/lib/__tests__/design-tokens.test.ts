@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import postcss, { type AtRule, type Rule } from 'postcss';
 import tailwindcss from 'tailwindcss';
+import ts from 'typescript';
 import { describe, it, expect } from 'vitest';
 import config from '../../../tailwind.config.js';
 import { colourOf, contrast, theme, type Palette } from '../../test/colours';
@@ -35,24 +36,47 @@ async function compile(classes: string) {
   return result.root as postcss.Root;
 }
 
+/** The words of every string in a piece of code, whatever its quotes and lines. */
+function wordsIn(node: ts.Node): string[] {
+  const isText = ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node);
+  const words = isText ? node.text.split(/\s+/).filter(Boolean) : [];
+  ts.forEachChild(node, (child) => void words.push(...wordsIn(child)));
+  return words;
+}
+
+type Track = { place: string; classes: string };
+
 /**
- * The tracks behind groups of buttons, found in the components themselves: every
- * class list with the 4px padding and the 4px gap that such a track has.
+ * The tracks behind groups of buttons in a file: every class list with the 4px
+ * padding and the 4px gap that such a track has. A class list is a whole
+ * `className`, or a string that stands elsewhere, such as in a constant.
  */
-function buttonTracks(): { place: string; classes: string }[] {
+function tracksIn(file: string, code: string): Track[] {
+  const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const found: Track[] = [];
+  const visit = (node: ts.Node): void => {
+    const isClassName = ts.isJsxAttribute(node) && node.name.getText() === 'className';
+    if (!isClassName && !ts.isStringLiteralLike(node) && !ts.isTemplateExpression(node)) {
+      ts.forEachChild(node, visit);
+      return;
+    }
+    const names = wordsIn(node);
+    if (['flex', 'gap-1', 'p-1'].every((name) => names.includes(name))) {
+      const { line } = source.getLineAndCharacterOfPosition(node.getStart());
+      found.push({ place: `${file}:${line + 1}`, classes: names.join(' ') });
+    }
+  };
+  visit(source);
+  return found;
+}
+
+function buttonTracks(): Track[] {
   const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' }).filter(
     (file) => file.endsWith('.tsx') && !file.includes('__tests__')
   );
-  return files.sort().flatMap((file) =>
-    readFileSync(path.join(SRC, file), 'utf8')
-      .split('\n')
-      .flatMap((line, index) => {
-        const classes = /className="([^"]+)"/.exec(line)?.[1] ?? '';
-        const names = classes.split(' ');
-        const isTrack = ['flex', 'gap-1', 'p-1'].every((name) => names.includes(name));
-        return isTrack ? [{ place: `${file}:${index + 1}`, classes }] : [];
-      })
-  );
+  return files
+    .sort()
+    .flatMap((file) => tracksIn(file, readFileSync(path.join(SRC, file), 'utf8')));
 }
 
 describe('design tokens', () => {
@@ -149,8 +173,22 @@ describe('focus ring', () => {
 
   const tracks = buttonTracks();
 
-  it('has groups of buttons to check', () => {
-    expect(tracks).not.toEqual([]);
+  it('has every group of buttons to check', () => {
+    // As many as there are today. Lower it only when a group is really gone.
+    expect(tracks.length, tracks.map(({ place }) => place).join(', ')).toBeGreaterThanOrEqual(8);
+  });
+
+  it.each([
+    ['double quotes', '<div className="flex gap-1 p-1 dark:bg-base" />'],
+    ['single quotes', "<div className={'flex gap-1 p-1 dark:bg-base'} />"],
+    ['a template string', '<div className={`flex gap-1 p-1 dark:bg-base`} />'],
+    ['a template string with a part put in', '<div className={`flex gap-1 ${wide ? "p-1" : ""} dark:bg-base`} />'],
+    ['more than one line', '<div\n  className="flex gap-1\n    p-1 dark:bg-base"\n/>'],
+    ['a constant', "const TRACK = 'flex gap-1 p-1 dark:bg-base';"],
+  ])('finds a group whose classes are written with %s', (_, code) => {
+    const found = tracksIn('Example.tsx', code);
+    expect(found).toHaveLength(1);
+    expect(colourOf('bg', found[0].classes)).toBe(theme.backgroundColor.base);
   });
 
   it.each(tracks)('is seen on the track of the buttons at $place', ({ classes }) => {

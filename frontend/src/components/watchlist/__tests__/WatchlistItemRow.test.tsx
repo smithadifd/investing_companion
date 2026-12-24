@@ -58,9 +58,21 @@ describe('WatchlistItemRow at a narrow width', () => {
     const content = within(phone).getByTestId('watchlist-row-thesis-line')
       .closest('button')?.parentElement;
     // Account for page gutters, cell padding and the card's two border pixels.
-    expect(content).toHaveClass('sticky', 'left-0', 'w-full', 'max-w-[calc(100vw-4rem-2px)]');
+    expect(content).toHaveClass('sticky', 'w-full', 'max-w-[calc(100vw-4rem-2px)]');
     expect(content).toContainElement(within(phone).getByText('Starter'));
     expect(content).toContainElement(within(phone).getByText('Add'));
+  });
+
+  it('keeps the thesis button away from the edge that cuts off its focus ring', () => {
+    renderRow(makeItem());
+
+    const phone = screen.getByTestId('watchlist-row-phone-summary');
+    const button = within(phone).getByTestId('watchlist-row-thesis-line').closest('button');
+    // Scrolled sideways, the content sticks where the cell padding put it before.
+    // jsdom draws nothing: this proves the classes, not the picture.
+    expect(phone.querySelector('td')).toHaveClass('px-4');
+    expect(button?.parentElement).toHaveClass('sticky', 'left-4');
+    expect(button?.parentElement).not.toHaveClass('left-0');
   });
 
   it('keeps the wide-screen target cell hidden on a phone', () => {

@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { colourOf, contrast, shownColour, theme } from '../../../test/colours';
 import { Header } from '../Header';
 
 vi.mock('next/navigation', () => ({
@@ -57,16 +58,33 @@ describe('the search results of the header', () => {
     search.results = undefined;
   });
 
-  it('draw the focus ring inside their rows, because the list cuts off what is outside', () => {
+  function renderResult() {
     search.results = [{ symbol: 'AAPL', name: 'Apple Inc.', exchange: 'NASDAQ' }];
     render(<Header />);
     fireEvent.click(screen.getByRole('button', { name: /search/i }));
     fireEvent.change(screen.getByPlaceholderText('Search symbols...'), {
       target: { value: 'AAPL' },
     });
+    return screen.getByRole('button', { name: /Apple Inc\./ });
+  }
 
-    const row = screen.getByRole('button', { name: /Apple Inc\./ });
+  it('draw the focus ring inside their rows, because the list cuts off what is outside', () => {
+    const row = renderResult();
     // jsdom draws nothing: this proves the class, not the picture.
     expect(row.closest('.overflow-auto')).toHaveClass('[--focus-offset:-2px]');
+  });
+
+  it('keep the ring visible under the mouse, and still show where the mouse is', () => {
+    const row = renderResult();
+    const underMouse = row.className
+      .split(/\s+/)
+      .filter((name) => name.includes('hover:'))
+      .map((name) => name.replace('hover:', ''))
+      .join(' ');
+
+    const fill = colourOf('bg', underMouse);
+    expect(fill).toBeDefined();
+    expect(contrast(theme.colors.accent, fill as string)).toBeGreaterThanOrEqual(3);
+    expect(fill).not.toBe(shownColour('bg', row));
   });
 });

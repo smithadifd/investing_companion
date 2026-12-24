@@ -214,20 +214,30 @@ Request:
   "thesis": "Supply deficit + demand growth from AI data centers"
 }
 
-Response:
+Response (201, DataResponse of WatchlistItemResponse):
 {
   "data": {
     "id": 1,
     "watchlist_id": 1,
+    "equity_id": 1,
+    "notes": "Largest pure-play uranium producer",
+    "target_price": "75.00",
+    "thesis": "Supply deficit + demand growth from AI data centers",
+    "track_calendar": true,
+    "entry_zones": [],
+    "zone_statuses": [],
+    "catalyst_tags": [],
+    "added_at": "2025-01-31T12:00:00Z",
     "equity": {
+      "id": 1,
       "symbol": "CCJ",
       "name": "Cameco Corporation",
-      "price": 52.30
+      "exchange": null,
+      "sector": null
     },
-    "notes": "Largest pure-play uranium producer",
-    "target_price": 75.00,
-    "thesis": "Supply deficit + demand growth from AI data centers",
-    "added_at": "2025-01-31T12:00:00Z"
+    "quote": null,
+    "latest_close": null,
+    "latest_close_at": null
   }
 }
 ```
@@ -262,6 +272,31 @@ Same auth as the pack: a login session, or an API token with `pack:read`.
 `stamp` is parsed from the doc itself; `stamp_matches` is false (and the doc is
 still served) if it differs from the pack's version constant. Answers 503 if a
 doc is not available on the deployment.
+
+**GET /watchlists/{id}/export**
+
+Returns `WatchlistExport` itself, not wrapped in `data`. Answers 404 when the watchlist is missing.
+```
+Response (WatchlistExport):
+{
+  "name": "Uranium Plays",
+  "description": "Nuclear renaissance thesis",
+  "exported_at": "2025-01-31T12:00:00Z",
+  "items": [
+    {
+      "symbol": "CCJ",
+      "name": "Cameco Corporation",
+      "notes": "Largest pure-play uranium producer",
+      "target_price": "75.00",
+      "thesis": "Supply deficit",
+      "entry_zones": null,
+      "catalyst_tags": null,
+      "track_calendar": true,
+      "added_at": "2025-01-31T12:00:00Z"
+    }
+  ]
+}
+```
 
 **POST /watchlists/import**
 ```
@@ -320,6 +355,10 @@ Response (201, DataResponse of WatchlistResponse):
   }
 }
 ```
+
+A symbol the route cannot resolve is left out of the new list. The answer does not name that symbol or say that it was left out. The list is still created.
+
+In demo mode the route is closed. It answers 403 with the detail "This action is disabled in demo mode." and does not import.
 
 #### Analysis
 

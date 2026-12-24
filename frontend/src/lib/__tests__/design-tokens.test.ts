@@ -238,12 +238,11 @@ describe('page height', () => {
   });
 
   it('is written out by no page under the header', () => {
-    const src = path.join(__dirname, '../..');
-    const sources = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter(
+    const sources = readdirSync(SRC, { recursive: true, encoding: 'utf8' }).filter(
       (file) => /\.(tsx?|css)$/.test(file) && !file.includes('__tests__')
     );
     const holding = (text: string) =>
-      sources.filter((file) => readFileSync(path.join(src, file), 'utf8').includes(text)).sort();
+      sources.filter((file) => readFileSync(path.join(SRC, file), 'utf8').includes(text)).sort();
 
     expect(holding('100vh-4rem')).toEqual([]);
     // These two are shown without the header.

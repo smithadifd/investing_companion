@@ -68,7 +68,9 @@ services:
       # when behind it. Only the api serves HTTP, so only it consumes this.
       - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
       - ENVIRONMENT=production
-      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000}
+      # Empty = no other web origin allowed. The pages reach the API on their
+      # own address; set this only if a page on another address calls the API.
+      - CORS_ORIGINS=${CORS_ORIGINS:-}
       - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL:-}
       - CLAUDE_API_KEY=${CLAUDE_API_KEY:-}
       - ALPHA_VANTAGE_API_KEY=${ALPHA_VANTAGE_API_KEY:-}

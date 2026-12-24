@@ -23,7 +23,7 @@ set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
-cd "$PROJECT_ROOT"
+cd "$PROJECT_ROOT" || exit 1
 
 WORKDIR="$(mktemp -d)"
 trap 'rm -rf "$WORKDIR"' EXIT
@@ -72,9 +72,25 @@ echo "=== test-deploy-recomputer.sh ==="
 echo ""
 
 # --- Test 1: --dry-run reaches no host --------------------------------------
+# The deploy script refuses to run without a branch name, and CI checks a pull
+# request out as a detached commit. This git stub supplies the name, so the
+# result does not depend on how the tree was checked out.
+BRANCHSTUBDIR="$WORKDIR/branchstub"
+mkdir -p "$BRANCHSTUBDIR"
+cat > "$BRANCHSTUBDIR/git" <<GITSTUB
+#!/bin/bash
+if [ "\$*" = "branch --show-current" ]; then
+    echo main
+    exit 0
+fi
+echo "\$0 \$*" >> "$INVOKED_LOG"
+exit 99
+GITSTUB
+chmod +x "$BRANCHSTUBDIR/git"
+
 echo "-- dry-run reaches no host --"
 : > "$INVOKED_LOG"
-OUT_1="$(PATH="$STUBDIR:$PATH" bash scripts/deploy-recomputer.sh --dry-run 2>&1)"
+OUT_1="$(PATH="$BRANCHSTUBDIR:$STUBDIR:$PATH" bash scripts/deploy-recomputer.sh --dry-run 2>&1)"
 EXIT_1=$?
 check "exit code is 0 (got $EXIT_1)" "$([ "$EXIT_1" -eq 0 ] && echo 0 || echo 1)"
 assert_no_stub_invoked "no ssh/scp/rsync/curl/docker/docker-compose invoked"

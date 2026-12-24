@@ -4,6 +4,7 @@ All codes and tokens here are made up.
 """
 
 import asyncio
+import base64
 import http.client
 import io
 import json
@@ -20,14 +21,15 @@ from pathlib import Path
 
 import pytest
 from uvicorn.config import LOGGING_CONFIG, Config
-from uvicorn.logging import AccessFormatter
+from uvicorn.logging import AccessFormatter, DefaultFormatter
 from uvicorn.server import ServerState
 
-from app.core.access_log import AccessLogFilter
+from app.core.access_log import AccessLogFilter, HandshakeLogFilter
 from app.main import app
 
 BACKEND = Path(__file__).resolve().parents[2]
 ACCESS = "uvicorn.access"
+SERVER = "uvicorn.error"
 OWN_LOG = "app.core.access_log"
 
 TOKEN = "ict_madeup00_not-a-real-token_123"
@@ -37,10 +39,10 @@ STATE = "madeup-state-value"
 ERROR = "madeup-error-value"
 
 
-@pytest.fixture
-def access_logger():
-    """uvicorn's access logger with no handler; its state comes back afterwards."""
-    log = logging.getLogger(ACCESS)
+@contextmanager
+def _bare_logger(name: str):
+    """A logger with no handler; its state comes back afterwards."""
+    log = logging.getLogger(name)
     saved = (log.handlers, log.filters, log.level, log.propagate, log.disabled)
     log.handlers, log.filters = [], list(log.filters)
     log.propagate = log.disabled = False
@@ -48,6 +50,18 @@ def access_logger():
     yield log
     log.handlers, log.filters, level, log.propagate, log.disabled = saved
     log.setLevel(level)
+
+
+@pytest.fixture
+def access_logger():
+    with _bare_logger(ACCESS) as log:
+        yield log
+
+
+@pytest.fixture
+def server_logger():
+    with _bare_logger(SERVER) as log:
+        yield log
 
 
 @pytest.fixture
@@ -62,12 +76,18 @@ def printed(access_logger):
     return stream
 
 
-async def _get(protocol: str, target: str) -> int:
+async def _get(
+    protocol: str,
+    target: str,
+    *,
+    ws: str = "auto",
+    headers: str = "Connection: close\r\n",
+) -> int:
     """GET ``target``, byte for byte, through uvicorn's protocol class.
 
     Returns the client's port, which the access line names.
     """
-    config = Config(app=app, http=protocol, log_config=None, lifespan="off")
+    config = Config(app=app, http=protocol, ws=ws, log_config=None, lifespan="off")
     config.load()
     state = ServerState()
     server = await asyncio.get_running_loop().create_server(
@@ -82,8 +102,7 @@ async def _get(protocol: str, target: str) -> int:
         reader, writer = await asyncio.open_connection("127.0.0.1", port)
         client_port = writer.get_extra_info("sockname")[1]
         writer.write(
-            f"GET {target} HTTP/1.1\r\n"
-            "Host: 127.0.0.1\r\nConnection: close\r\n\r\n".encode("ascii")
+            f"GET {target} HTTP/1.1\r\nHost: 127.0.0.1\r\n{headers}\r\n".encode("ascii")
         )
         await asyncio.wait_for(reader.read(), 10)
         writer.close()
@@ -123,15 +142,21 @@ async def _get(protocol: str, target: str) -> int:
         ),
         pytest.param(
             f"/nowhere/{TOKEN}/tail",
-            "/nowhere/ict_[redacted]/tail",
+            "/nowhere/ict_[redacted]",
             "404 Not Found",
             id="token-in-path",
         ),
         pytest.param(
             f"/nowhere/{TOKEN_ENCODED_ONCE}/tail",
-            "/nowhere/ict_[redacted]/tail",
+            "/nowhere/ict_[redacted]",
             "404 Not Found",
             id="token-in-path-encoded-once",
+        ),
+        pytest.param(
+            f"/nowhere/%6%39{TOKEN[1:]}",
+            "ict_[redacted]",
+            "404 Not Found",
+            id="token-in-path-escape-in-an-escape",
         ),
     ],
 )
@@ -140,6 +165,107 @@ async def test_printed_line(printed, protocol, target, path, status):
     assert printed.getvalue() == (
         f'INFO:     127.0.0.1:{client_port} - "GET {path} HTTP/1.1" {status}\n'
     )
+
+
+# ---------------------------------------------------------------------------
+# WebSocket handshakes: uvicorn writes their line on its other logger
+# ---------------------------------------------------------------------------
+_HANDSHAKE_HEADERS = (
+    "Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\n"
+    f"Sec-WebSocket-Key: {base64.b64encode(bytes(16)).decode()}\r\n"
+)
+
+
+@pytest.fixture
+def printed_by_server(server_logger):
+    """What uvicorn's own formatter prints for its other logger."""
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    handler.setFormatter(
+        DefaultFormatter(
+            LOGGING_CONFIG["formatters"]["default"]["fmt"], use_colors=False
+        )
+    )
+    server_logger.addHandler(handler)
+    return stream
+
+
+@pytest.mark.parametrize("ws", ["websockets", "websockets-sansio"])
+@pytest.mark.parametrize(
+    ("target", "path"),
+    [
+        pytest.param(f"/nowhere?code={CODE}&state={STATE}", "/nowhere", id="query"),
+        pytest.param(
+            f"/nowhere/{TOKEN}/tail?token={TOKEN}",
+            "/nowhere/ict_[redacted]",
+            id="token-in-path-and-query",
+        ),
+        pytest.param("/nowhere", "/nowhere", id="plain"),
+    ],
+)
+async def test_printed_handshake_line(printed_by_server, ws, target, path):
+    client_port = await _get("httptools", target, ws=ws, headers=_HANDSHAKE_HEADERS)
+    text = printed_by_server.getvalue()
+    assert [line for line in text.splitlines() if '"WebSocket ' in line] == [
+        f'INFO:     127.0.0.1:{client_port} - "WebSocket {path}" 403'
+    ]
+    for secret in (TOKEN, CODE, STATE):
+        assert secret not in text
+
+
+@pytest.mark.parametrize(
+    ("message", "args", "printed_line"),
+    [
+        pytest.param(
+            '%s - "WebSocket %s" [accepted]',
+            ("c", f"/x?code={CODE}"),
+            'c - "WebSocket /x" [accepted]',
+            id="accepted",
+        ),
+        pytest.param(
+            '%s - "WebSocket %s" %d',
+            ("c", f"/x?code={CODE}", 404),
+            'c - "WebSocket /x" 404',
+            id="status",
+        ),
+        pytest.param(
+            f'c - "WebSocket /x?code={CODE}" 403',
+            (),
+            "WebSocket handshake line of unknown form, not shown",
+            id="no-arguments",
+        ),
+        pytest.param(
+            '%s - "WebSocket %s" 403',
+            ("c", f"/x?code={CODE}".encode()),
+            "WebSocket handshake line of unknown form, not shown",
+            id="path-not-a-string",
+        ),
+        pytest.param(
+            '%s:%d - "WebSocket %s" 403',
+            ("c", 1, f"/x?code={CODE}"),
+            "WebSocket handshake line of unknown form, not shown",
+            id="path-in-another-place",
+        ),
+        pytest.param(
+            '%s - "WebSocket %s" %d %s',
+            ("c", "/x", 404, f"code={CODE}"),
+            "WebSocket handshake line of unknown form, not shown",
+            id="four-arguments",
+        ),
+        pytest.param(
+            "Started server process [%d] at %s?",
+            (7, "a?b"),
+            "Started server process [7] at a?b?",
+            id="other-message",
+        ),
+    ],
+)
+def test_handshake_filter_forms(server_logger, message, args, printed_line):
+    keep = _Keep()
+    server_logger.addHandler(keep)
+    server_logger.filters = [HandshakeLogFilter()]
+    server_logger.info(message, *args)
+    assert [r.getMessage() for r in keep.records] == [printed_line]
 
 
 # ---------------------------------------------------------------------------
@@ -222,8 +348,11 @@ from uvicorn.config import Config
 seen = {}
 
 def note(step):
-    filters = logging.getLogger("uvicorn.access").filters
-    seen[step] = [type(f).__name__ for f in filters]
+    seen[step] = [
+        type(f).__name__
+        for name in ("uvicorn.access", "uvicorn.error")
+        for f in logging.getLogger(name).filters
+    ]
 
 config = Config("app.main:app")
 note("logging configured")
@@ -240,7 +369,8 @@ print(json.dumps(seen))
 """
 
 
-def test_importing_the_app_attaches_one_filter():
+def test_importing_the_app_attaches_one_filter_to_each_logger():
+    both = ["AccessLogFilter", "HandshakeLogFilter"]
     done = subprocess.run(
         [sys.executable, "-c", _IMPORT_LIKE_UVICORN],
         cwd=BACKEND,
@@ -251,10 +381,10 @@ def test_importing_the_app_attaches_one_filter():
     assert done.returncode == 0, done.stderr
     assert json.loads(done.stdout) == {
         "logging configured": [],
-        "app loaded": ["AccessLogFilter"],
-        "app reloaded": ["AccessLogFilter"],
-        "both modules imported afresh": ["AccessLogFilter"],
-        "logging configured again": ["AccessLogFilter"],
+        "app loaded": both,
+        "app reloaded": both,
+        "both modules imported afresh": both,
+        "logging configured again": both,
     }
 
 

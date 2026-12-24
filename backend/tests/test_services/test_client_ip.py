@@ -110,7 +110,8 @@ def test_malformed_entry_line_names_the_position_not_the_value(
     assert lines == [
         (
             logging.WARNING,
-            f"Ignoring malformed TRUSTED_PROXIES entry {n}: not an address or network",
+            f"Ignoring malformed TRUSTED_PROXIES entry {n}: not an address or network "
+            "(empty parts of a comma-separated value are not counted)",
         )
         for n in positions
     ]

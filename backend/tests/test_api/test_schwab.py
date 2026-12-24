@@ -1,6 +1,7 @@
 """Tests for the Schwab OAuth connection endpoints (Phase F, PR-B)."""
 
 import json
+import logging
 import time
 from unittest.mock import AsyncMock
 
@@ -43,6 +44,12 @@ async def _store_token(db, user_id, age_seconds: int = 0) -> None:
         json.dumps(_wrapped_token(age_seconds)),
         user_id,
     )
+
+
+def _printed(caplog) -> list[str]:
+    """The captured lines as a handler prints them, a traceback included."""
+    formatter = logging.Formatter("%(levelname)s %(message)s")
+    return [formatter.format(record) for record in caplog.records]
 
 
 class TestSchwabStatus:
@@ -218,6 +225,91 @@ class TestSchwabCallback:
         )
         assert response.status_code == 302
         assert response.headers["location"].endswith("/settings?schwab=error")
+
+    async def test_exchange_failure_line_holds_no_code(
+        self, client, test_user, schwab_configured, monkeypatch, caplog
+    ):
+        """The broker's error text can repeat the posted form, the code included."""
+        code = "C0.madeup-code"
+        monkeypatch.setattr(
+            cache_service, "get", AsyncMock(return_value=str(test_user.id))
+        )
+        monkeypatch.setattr(cache_service, "delete", AsyncMock())
+
+        import app.api.v1.endpoints.schwab as schwab_endpoint
+
+        def _boom(state, received_url):
+            try:
+                raise ValueError(f"400: code={code}")
+            except ValueError as cause:
+                raise RuntimeError(f"invalid_grant: code={code}") from cause
+
+        monkeypatch.setattr(schwab_endpoint, "_exchange_code_for_token", _boom)
+
+        with caplog.at_level(logging.DEBUG, logger="app"):
+            response = await client.get(
+                "/api/v1/schwab/callback",
+                params={"code": code, "state": "good"},
+                headers={"host": "example.com"},
+            )
+        assert response.headers["location"].endswith("/settings?schwab=error")
+        assert _printed(caplog) == ["ERROR Schwab token exchange failed: RuntimeError"]
+        for record in caplog.records:
+            assert record.exc_info is None
+            assert code not in logging.Formatter().format(record)
+            assert code not in repr(vars(record))
+
+    @pytest.mark.parametrize(
+        ("error", "logged"),
+        [
+            *(
+                (word, word)
+                for word in (
+                    "invalid_request",
+                    "unauthorized_client",
+                    "access_denied",
+                    "unsupported_response_type",
+                    "invalid_scope",
+                    "server_error",
+                    "temporarily_unavailable",
+                )
+            ),
+            ("made-up-word", "other"),
+            ("made-up\nWARNING a line of its own", "other"),
+            ("access_denied\n", "other"),
+            ("ACCESS_DENIED", "other"),
+            ("access_denied ict_madeup00_not-a-real-token", "other"),
+        ],
+    )
+    async def test_provider_error_line_names_only_a_defined_word(
+        self, client, schwab_configured, caplog, error, logged
+    ):
+        with caplog.at_level(logging.DEBUG, logger="app"):
+            response = await client.get(
+                "/api/v1/schwab/callback", params={"error": error}
+            )
+        assert response.headers["location"].endswith("/settings?schwab=error")
+        assert _printed(caplog) == [
+            f"WARNING Schwab OAuth callback returned error: {logged}"
+        ]
+
+    async def test_mismatched_host_line_leaves_the_host_out(
+        self, client, test_user, schwab_configured, monkeypatch, caplog
+    ):
+        monkeypatch.setattr(
+            cache_service, "get", AsyncMock(return_value=str(test_user.id))
+        )
+        monkeypatch.setattr(cache_service, "delete", AsyncMock())
+        with caplog.at_level(logging.DEBUG, logger="app"):
+            await client.get(
+                "/api/v1/schwab/callback",
+                params={"code": "abc", "state": "good"},
+                headers={"host": "madeup-host.example.net"},
+            )
+        assert _printed(caplog) == [
+            "WARNING Schwab callback host does not match configured 'example.com'; "
+            "rejecting"
+        ]
 
     async def test_mismatched_host_is_rejected(
         self, client, test_user, schwab_configured, monkeypatch

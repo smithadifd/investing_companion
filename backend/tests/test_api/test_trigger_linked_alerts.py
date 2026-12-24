@@ -138,6 +138,57 @@ async def test_a_save_without_a_user_replaces_every_link(db: AsyncSession, world
     assert await _links(db, entry_id) == {world.mine}
 
 
+@pytest.mark.parametrize(
+    ("chosen", "expected"),
+    [
+        ([1, 2], [1, 2]),
+        ([0, 1, 2], [0, 1, 2]),
+        ([0], [0]),
+        ([], []),
+        (None, [0, 1]),
+    ],
+    ids=["replaced", "added", "removed", "emptied", "not named"],
+)
+async def test_the_answer_to_a_save_is_what_the_next_read_shows(
+    authed_client: AsyncClient, db: AsyncSession, test_user, chosen, expected
+):
+    equity = await create_test_equity(db, symbol="SAVE")
+    ids = [
+        (await create_test_alert(db, equity, name=f"A{n}", user_id=test_user.id)).id
+        for n in range(3)
+    ]
+    entry = await TriggerService(db, test_user.id).create_trigger(
+        TriggerCreate(name="saved", rule="r", action="a", alert_ids=ids[:2])
+    )
+    body = {"name": "renamed"}
+    if chosen is not None:
+        body["alert_ids"] = [ids[n] for n in chosen]
+
+    # Each request has a session of its own; the tests share one, so it is
+    # emptied before each request.
+    db.expunge_all()
+    saved = await authed_client.put(f"{URL}/{entry.id}", json=body)
+    db.expunge_all()
+    read = await authed_client.get(f"{URL}/{entry.id}")
+
+    assert (saved.status_code, read.status_code) == (200, 200), saved.text
+    wanted = {ids[n] for n in expected}
+    assert await _links(db, entry.id) == wanted
+    assert {a["id"] for a in read.json()["data"]["alerts"]} == wanted
+    assert saved.json()["data"] == read.json()["data"]
+
+
+async def test_a_rejected_save_leaves_the_links(
+    authed_client: AsyncClient, db: AsyncSession, world
+):
+    entry_id = world.ids["only mine"]
+    saved = await authed_client.put(
+        f"{URL}/{entry_id}", json={"alert_ids": [world.theirs]}
+    )
+    assert saved.status_code == 422, saved.text
+    assert await _links(db, entry_id) == {world.mine}
+
+
 async def test_the_pack_counts_only_the_users_alerts(db: AsyncSession, world):
     pack = await ContextPackService(db).build(world.user_id)
     shown = {t.name: (t.signal, t.linked_alert_ids) for t in pack.triggers}

@@ -317,6 +317,11 @@ docker logs investing_api 2>&1 | grep -i "401\|unauthorized"
 docker logs investing_traefik 2>&1 | grep -i "429"
 ```
 
+The API's access log names the client, method, path and status of each request. It
+leaves out the query string, which can hold a login code, and shows an API token in a
+path as `ict_[redacted]`. A reverse proxy in front keeps its own log, which this does
+not change.
+
 ### Suspicious Activity
 
 Watch for:

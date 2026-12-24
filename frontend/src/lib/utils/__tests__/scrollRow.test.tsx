@@ -119,7 +119,14 @@ describe('showFocusedInRow, when something else moves the focus', () => {
       keyDown();
       document.body.removeEventListener('keydown', prevent);
     }],
-    ['a script, after Tab moved the focus elsewhere', (button) => { keyDown(); focus(button('One')); }],
+    ['a script, after Tab moved the focus to another button of the row', (button) => {
+      keyDown();
+      focus(button('One'));
+    }],
+    ['a script, after Tab moved the focus to a control outside the row', (button) => {
+      keyDown();
+      focus(button('Outside'));
+    }],
     ['a script, after another key', () => { keyDown({ key: 'Enter' }); }],
     ['a script, after Tab and then another key', () => { keyDown(); keyDown({ key: 'Enter' }); }],
     ['a script, after Ctrl and Tab', () => { keyDown({ ctrlKey: true }); }],

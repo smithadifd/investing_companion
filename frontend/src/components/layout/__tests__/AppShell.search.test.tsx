@@ -48,6 +48,7 @@ const openDialog = () => screen.queryByRole('dialog', { name: 'Search symbols' }
 const input = () => screen.getByRole('combobox', { name: 'Search for a stock symbol' });
 const searchButton = () => screen.getByRole('button', { name: 'Search' });
 const mounted = () => document.querySelectorAll('dialog');
+const highlighted = () => screen.queryAllByRole('option', { selected: true });
 
 beforeEach(() => {
   state.pathname = '/market';
@@ -150,6 +151,97 @@ describe('choosing a result', () => {
   });
 });
 
+describe('choosing without a highlight or a whole click', () => {
+  it('takes the first result with Enter alone', async () => {
+    const user = userEvent.setup();
+    render(shell);
+    await user.click(searchButton());
+    await user.keyboard('A');
+    expect(highlighted()).toEqual([]);
+    await user.keyboard('{Enter}');
+
+    expect(state.navigate.mock.calls).toEqual([['/equity/AAPL']]);
+  });
+
+  it('waits for the release of the mouse button', async () => {
+    const user = userEvent.setup();
+    render(shell);
+    await user.click(searchButton());
+    await user.keyboard('A');
+    const option = screen.getByRole('option', { name: /AMD/ });
+
+    fireEvent.mouseDown(option);
+    expect(state.navigate).not.toHaveBeenCalled();
+    expect(openDialog()).toBeInTheDocument();
+    fireEvent.click(option);
+    expect(state.navigate.mock.calls).toEqual([['/equity/AMD']]);
+  });
+});
+
+describe('the mouse over the results', () => {
+  async function openWithResults() {
+    const user = userEvent.setup();
+    render(shell);
+    // Not with a click: that would already tell the page where the mouse is.
+    fireEvent.keyDown(document.body, { key: 'k', metaKey: true });
+    await user.keyboard('A');
+    return { user, rows: screen.getAllByRole('option') };
+  }
+
+  /** What browsers send to a row that slides under the mouse, moved or not. */
+  const reach = (row: Element, at: { clientX: number; clientY: number }) => {
+    fireEvent.mouseEnter(row, at);
+    fireEvent.mouseMove(row, at);
+  };
+
+  // jsdom scrolls nothing: the events stand in for the list that slides.
+  it('takes no highlight while it rests, and takes it once it moves', async () => {
+    const { user, rows } = await openWithResults();
+    const resting = { clientX: 40, clientY: 60 };
+    fireEvent.mouseMove(document.body, resting);
+    await user.keyboard('{ArrowDown}');
+    reach(rows[1], resting);
+    expect(highlighted()).toEqual([rows[0]]);
+
+    // Still on the same row, so the row is not entered again.
+    fireEvent.mouseMove(rows[1], { clientX: 40, clientY: 61 });
+    expect(highlighted()).toEqual([rows[1]]);
+  });
+
+  it('takes no highlight where it was never seen before', async () => {
+    const { user, rows } = await openWithResults();
+    await user.keyboard('{ArrowDown}');
+    reach(rows[1], { clientX: 40, clientY: 60 });
+    expect(highlighted()).toEqual([rows[0]]);
+  });
+
+  it.each([
+    ['up or down', { clientX: 40, clientY: 90 }],
+    ['sideways', { clientX: 70, clientY: 60 }],
+  ])('highlights the row it moves over, %s', async (_name, to) => {
+    const { rows } = await openWithResults();
+    fireEvent.mouseMove(document.body, { clientX: 40, clientY: 60 });
+    reach(rows[1], to);
+    expect(highlighted()).toEqual([rows[1]]);
+  });
+});
+
+describe('the Tab key', () => {
+  it('goes from the field to its clear button to the close button, past the list', async () => {
+    const user = userEvent.setup();
+    render(shell);
+    await user.click(searchButton());
+    await user.keyboard('A');
+    // jsdom knows no list that scrolls: this, not the order below, keeps a long one out.
+    expect(screen.getByRole('listbox')).toHaveAttribute('tabindex', '-1');
+
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Clear search' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Close search' })).toHaveFocus();
+  });
+});
+
 describe('the arrow keys', () => {
   it('bring the highlighted result into view and wrap around', async () => {
     const seen: string[] = [];
@@ -247,6 +339,20 @@ describe('closing the search', () => {
     expect(openDialog()).not.toBeInTheDocument();
     expect(mounted()).toHaveLength(1);
     expect(focus).not.toHaveBeenCalled();
+  });
+
+  it('empties the field for the next time after a change of page too', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(shell);
+    await user.click(searchButton());
+    await user.keyboard('AA');
+    state.pathname = '/news';
+    rerender(<AppShell>Something else</AppShell>);
+    expect(openDialog()).not.toBeInTheDocument();
+    await user.click(searchButton());
+
+    expect(openDialog()).toBeInTheDocument();
+    expect(input()).toHaveValue('');
   });
 
   it('empties the field for the next time', async () => {

@@ -234,7 +234,11 @@ describe('page height', () => {
 
     const [root, ...others] = rulesFor(stylesheet, ':root');
     expect(others).toHaveLength(0);
-    expect(declarations(root)).toMatchObject({ '--shell-top': '4rem', '--shell-bottom': '0px' });
+    expect(declarations(root)).toMatchObject({
+      // The header's 64px and its border.
+      '--shell-top': 'calc(4rem + 1px)',
+      '--shell-bottom': '0px',
+    });
   });
 
   it('is written out by no page under the header', () => {

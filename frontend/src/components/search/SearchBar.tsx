@@ -23,6 +23,7 @@ export function SearchBar({ inputRef, onSelected }: SearchBarProps) {
   const ownInputRef = useRef<HTMLInputElement>(null);
   const fieldRef = inputRef ?? ownInputRef;
   const containerRef = useRef<HTMLDivElement>(null);
+  const mouseMovedRef = useRef(false);
   const router = useRouter();
 
   const debouncedQuery = useDebounce(query, 300);
@@ -49,6 +50,20 @@ export function SearchBar({ inputRef, onSelected }: SearchBarProps) {
 
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // A row that slides under a resting mouse gets mouse events too, so only a change of
+  // position counts. The first position known is no change: the mouse may be resting.
+  useEffect(() => {
+    let last: { x: number; y: number } | null = null;
+    function handleMouseMove({ clientX: x, clientY: y }: MouseEvent) {
+      mouseMovedRef.current = last !== null && (x !== last.x || y !== last.y);
+      last = { x, y };
+    }
+
+    // On the way down, so that this is settled before a row hears of the event.
+    document.addEventListener('mousemove', handleMouseMove, true);
+    return () => document.removeEventListener('mousemove', handleMouseMove, true);
   }, []);
 
   const handleSelect = useCallback(
@@ -151,6 +166,8 @@ export function SearchBar({ inputRef, onSelected }: SearchBarProps) {
           id={LISTBOX_ID}
           role="listbox"
           aria-label="Symbol search results"
+          // Browsers make a list that scrolls a Tab stop, and no key would work there.
+          tabIndex={-1}
           className="mt-2 w-full max-h-[50svh] overflow-auto rounded-lg border border-ghost bg-raised"
         >
           {options.map((result, index) => (
@@ -159,7 +176,9 @@ export function SearchBar({ inputRef, onSelected }: SearchBarProps) {
               id={optionId(index)}
               role="option"
               aria-selected={index === activeIndex}
-              onMouseEnter={() => setActiveIndex(index)}
+              onMouseMove={() => {
+                if (mouseMovedRef.current) setActiveIndex(index);
+              }}
               // Keeps the focus in the input while a result is pressed.
               onMouseDown={(e) => e.preventDefault()}
               // On release, not on press: choosing closes the dialog, and the release

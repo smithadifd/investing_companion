@@ -4,6 +4,7 @@ Main FastAPI application entry point
 """
 
 from fastapi import Depends, FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.access_log import install_access_log_filter
@@ -12,6 +13,7 @@ from app.core.config import settings as app_settings
 from app.core.dependencies import require_auth_for_detailed_health
 from app.core.http_client_log import set_http_client_log_level
 from app.core.middleware import SecurityHeadersMiddleware
+from app.core.query_text import refuse_nul_in_query, validation_error_handler
 
 # Here, not in a startup hook: every uvicorn process that serves (each worker,
 # and the one --reload starts) sets up its logging, then imports this module,
@@ -25,7 +27,10 @@ app = FastAPI(
     version="0.1.0",  # x-release-please-version
     docs_url="/docs" if app_settings.ENVIRONMENT != "production" else None,
     redoc_url="/redoc" if app_settings.ENVIRONMENT != "production" else None,
+    # On the app, so that every route has it, also one added later.
+    dependencies=[Depends(refuse_nul_in_query)],
 )
+app.add_exception_handler(RequestValidationError, validation_error_handler)
 
 # API-token route guard (innermost): an API token reaches only the allow-listed
 # routes in app/core/api_token_access.py; everything else is 403. Added first

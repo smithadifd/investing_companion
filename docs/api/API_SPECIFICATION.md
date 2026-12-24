@@ -179,7 +179,8 @@ Response:
 
 Every answer that shows a watchlist item carries `latest_close` and
 `latest_close_at`: the newest stored daily close and its time, both null when no
-price is stored.
+price is stored. `GET /watchlists/{watchlist_id}/export` is the exception: its
+items are `WatchlistExportItem` and carry neither field.
 
 **POST /watchlists**
 ```

@@ -14,6 +14,7 @@ from app.core.api_token_access import (
 )
 from app.db.models.alert import Alert
 from app.db.models.watchlist import WatchlistItem
+from app.services.equity import EquityService
 from tests.factories import (
     create_test_alert,
     create_test_equity,
@@ -228,7 +229,16 @@ async def test_advisor_write_token_cannot_touch_another_users_alert(
     assert resp.status_code == 404
 
 
-async def test_advisor_write_token_updates_watchlist_item(client, db, test_user):
+async def test_advisor_write_token_updates_watchlist_item(
+    client, db, test_user, monkeypatch
+):
+    asked: list[str] = []
+
+    async def no_quote(self, symbol: str):
+        asked.append(symbol)
+        return None
+
+    monkeypatch.setattr(EquityService, "get_quote", no_quote)
     equity = await create_test_equity(db, symbol="MSFT")
     watchlist = await create_test_watchlist(db, user_id=test_user.id)
     item = await create_test_watchlist_item(db, watchlist, equity)
@@ -248,6 +258,7 @@ async def test_advisor_write_token_updates_watchlist_item(client, db, test_user)
 
     got = await client.get(f"{A}/watchlists/{watchlist.id}", headers=_bearer(token))
     assert got.status_code == 200
+    assert asked == ["MSFT", "MSFT"]  # both routes read their quote from the stub
 
 
 async def test_advisor_write_token_still_refused_elsewhere(client, db, test_user):

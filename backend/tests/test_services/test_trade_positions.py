@@ -210,6 +210,7 @@ class TestAggregateUnchanged:
         self, db: AsyncSession, test_user
     ):
         service = TradeService(db)
+        asked = _stub_quotes(service)
         equity = await create_test_equity(db, symbol="AGG")
         roth = await create_test_account(db, test_user, name="Roth")
         taxable = await create_test_account(
@@ -227,6 +228,7 @@ class TestAggregateUnchanged:
         # Aggregate = one position; per-account = two
         assert len(agg.positions) == 1
         assert len(per.positions) == 2
+        assert asked == ["AGG"] * 3  # one quote per position, all from the stub
 
 
 def _quote(symbol, price, change, percent, previous_close="100", stale=False):

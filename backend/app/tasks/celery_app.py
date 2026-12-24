@@ -4,6 +4,10 @@ from celery import Celery
 from celery.schedules import crontab
 
 from app.core.config import settings
+from app.core.http_client_log import set_http_client_log_level
+
+# Here, so that the worker, its pool processes and beat all have it.
+set_http_client_log_level()
 
 celery_app = Celery(
     "investing_companion",

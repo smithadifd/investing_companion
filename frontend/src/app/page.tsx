@@ -14,7 +14,7 @@ import {
 
 export default function Dashboard() {
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-neutral-50 dark:bg-neutral-900">
+    <div className="min-h-page bg-neutral-50 dark:bg-neutral-900">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         {/* Header */}
         <div className="mb-6">

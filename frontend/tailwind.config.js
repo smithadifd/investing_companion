@@ -33,6 +33,10 @@ export default {
       boxShadow: {
         'accent-glow': '0 0 24px 0 rgba(37,99,235,0.15)',
       },
+      minHeight: {
+        // A page fills the screen between the bars; `globals.css` holds their heights.
+        page: 'calc(100svh - var(--shell-top) - var(--shell-bottom))',
+      },
       fontFamily: {
         // Ticker symbols only. `font-mono` keeps its meaning for other values.
         symbol: ['var(--font-symbol)', 'ui-monospace', 'monospace'],

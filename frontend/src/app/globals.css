@@ -5,6 +5,14 @@
 /* Dark form controls, scrollbars and default text colour. */
 :root {
   color-scheme: dark;
+  /* What the bars take from the screen; `min-h-page` subtracts both. */
+  --shell-top: 4rem;
+  --shell-bottom: 0px;
+}
+
+/* A modal dialog makes the page behind it inert, but does not stop it scrolling. */
+body:has(dialog[open]) {
+  overflow: hidden;
 }
 
 /*

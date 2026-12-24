@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import { useState, useCallback, useRef, useEffect, useMemo, type RefObject } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, Loader2, X } from 'lucide-react';
 import { useDebounce } from '@/lib/hooks/useDebounce';
@@ -9,17 +9,29 @@ import { useEquitySearch } from '@/lib/hooks/useEquity';
 const LISTBOX_ID = 'symbol-search-listbox';
 const optionId = (index: number) => `symbol-search-option-${index}`;
 
-export function SearchBar() {
+interface SearchBarProps {
+  /** Lets the owner focus the input. */
+  inputRef?: RefObject<HTMLInputElement | null>;
+  /** Called after a result was chosen. */
+  onSelected?: () => void;
+}
+
+export function SearchBar({ inputRef, onSelected }: SearchBarProps) {
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const ownInputRef = useRef<HTMLInputElement>(null);
+  const fieldRef = inputRef ?? ownInputRef;
   const containerRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
   const debouncedQuery = useDebounce(query, 300);
-  const { data: results, isLoading } = useEquitySearch(debouncedQuery, isOpen && debouncedQuery.length > 0);
-  const options = useMemo(() => results ?? [], [results]);
+  const { data: results, isLoading, isError } = useEquitySearch(
+    debouncedQuery,
+    isOpen && debouncedQuery.length > 0
+  );
+  // A failed refresh can still hold an older answer; it is not offered.
+  const options = useMemo(() => (isError ? [] : (results ?? [])), [isError, results]);
   const listboxOpen = isOpen && options.length > 0;
 
   // Reset the keyboard highlight whenever the result set changes.
@@ -45,53 +57,60 @@ export function SearchBar() {
       setIsOpen(false);
       setActiveIndex(-1);
       router.push(`/equity/${symbol}`);
+      onSelected?.();
     },
-    [router]
+    [router, onSelected]
   );
 
   const handleClear = useCallback(() => {
     setQuery('');
     setActiveIndex(-1);
-    inputRef.current?.focus();
-  }, []);
+    fieldRef.current?.focus();
+  }, [fieldRef]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
+      // The focus stays in the field, so the browser does not scroll the list by itself.
+      const highlight = (index: number) => {
+        setIsOpen(true);
+        setActiveIndex(index);
+        document.getElementById(optionId(index))?.scrollIntoView({ block: 'nearest' });
+      };
       if (e.key === 'Escape') {
         setIsOpen(false);
         setActiveIndex(-1);
-        inputRef.current?.blur();
+        fieldRef.current?.blur();
         return;
       }
       if (e.key === 'ArrowDown' && options.length > 0) {
         e.preventDefault();
-        setIsOpen(true);
-        setActiveIndex((i) => (i + 1) % options.length);
+        highlight((activeIndex + 1) % options.length);
         return;
       }
       if (e.key === 'ArrowUp' && options.length > 0) {
         e.preventDefault();
-        setIsOpen(true);
-        setActiveIndex((i) => (i <= 0 ? options.length - 1 : i - 1));
+        highlight(activeIndex <= 0 ? options.length - 1 : activeIndex - 1);
         return;
       }
       if (e.key === 'Enter' && options.length > 0) {
+        // Choosing can move the focus to a button, which this key press would then activate.
+        e.preventDefault();
         const chosen = activeIndex >= 0 ? options[activeIndex] : options[0];
         handleSelect(chosen.symbol);
       }
     },
-    [options, activeIndex, handleSelect]
+    [options, activeIndex, handleSelect, fieldRef]
   );
 
   return (
-    <div ref={containerRef} className="relative w-full max-w-md">
+    <div ref={containerRef} className="w-full">
       <div className="relative">
         <Search
           aria-hidden="true"
-          className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
+          className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-secondary"
         />
         <input
-          ref={inputRef}
+          ref={fieldRef}
           type="text"
           role="combobox"
           aria-label="Search for a stock symbol"
@@ -107,12 +126,12 @@ export function SearchBar() {
           onFocus={() => setIsOpen(true)}
           onKeyDown={handleKeyDown}
           placeholder="Search for a symbol (e.g., AAPL, CCJ)..."
-          className="w-full pl-10 pr-10 py-3 rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-shadow"
+          className="w-full pl-10 pr-10 py-3 rounded-lg border border-ghost bg-raised text-primary placeholder:text-secondary"
         />
         {isLoading && (
           <Loader2
             aria-hidden="true"
-            className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground"
+            className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-secondary"
           />
         )}
         {!isLoading && query && (
@@ -120,7 +139,7 @@ export function SearchBar() {
             type="button"
             aria-label="Clear search"
             onClick={handleClear}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-secondary hover:text-primary"
           >
             <X aria-hidden="true" className="h-4 w-4" />
           </button>
@@ -132,7 +151,7 @@ export function SearchBar() {
           id={LISTBOX_ID}
           role="listbox"
           aria-label="Symbol search results"
-          className="absolute z-50 w-full mt-1 bg-card rounded-lg border border-border shadow-lg max-h-64 overflow-auto"
+          className="mt-2 w-full max-h-[50svh] overflow-auto rounded-lg border border-ghost bg-raised"
         >
           {options.map((result, index) => (
             <li
@@ -141,32 +160,33 @@ export function SearchBar() {
               role="option"
               aria-selected={index === activeIndex}
               onMouseEnter={() => setActiveIndex(index)}
-              onMouseDown={(e) => {
-                // Prevent the input blur from closing the list before select.
-                e.preventDefault();
-                handleSelect(result.symbol);
-              }}
-              className={`w-full px-4 py-3 text-left flex justify-between items-center border-b border-border last:border-b-0 cursor-pointer transition-colors ${
-                index === activeIndex ? 'bg-muted' : 'hover:bg-muted'
+              // Keeps the focus in the input while a result is pressed.
+              onMouseDown={(e) => e.preventDefault()}
+              // On release, not on press: choosing closes the dialog, and the release
+              // would otherwise land on the page behind it.
+              onClick={() => handleSelect(result.symbol)}
+              className={`flex w-full cursor-pointer items-center justify-between gap-3 border-b border-divider px-3 py-3 text-left last:border-b-0 ${
+                index === activeIndex ? 'bg-accent-wash' : ''
               }`}
             >
-              <div className="flex items-center gap-3">
-                <span className="font-semibold text-card-foreground">{result.symbol}</span>
-                <span className="text-muted-foreground text-sm truncate max-w-[200px]">
-                  {result.name}
-                </span>
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="font-symbol font-medium text-primary">{result.symbol}</span>
+                <span className="truncate text-sm text-secondary">{result.name}</span>
               </div>
-              <span className="text-xs text-muted-foreground uppercase">{result.exchange}</span>
+              <span className="text-xs text-secondary uppercase">{result.exchange}</span>
             </li>
           ))}
         </ul>
       )}
 
-      {isOpen && debouncedQuery.length > 0 && !isLoading && results && results.length === 0 && (
-        <div
-          role="status"
-          className="absolute z-50 w-full mt-1 bg-card rounded-lg border border-border shadow-lg p-4 text-center text-muted-foreground"
-        >
+      {isOpen && debouncedQuery.length > 0 && isError && (
+        <div role="status" className="mt-2 p-4 text-center text-sm text-secondary">
+          Search failed. Try again.
+        </div>
+      )}
+
+      {isOpen && debouncedQuery.length > 0 && !isLoading && !isError && results && results.length === 0 && (
+        <div role="status" className="mt-2 break-words p-4 text-center text-sm text-secondary">
           No results found for &quot;{debouncedQuery}&quot;
         </div>
       )}

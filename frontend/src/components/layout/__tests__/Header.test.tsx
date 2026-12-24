@@ -14,9 +14,24 @@ vi.mock('@/lib/contexts/AuthContext', () => ({
     logout: vi.fn(),
   }),
 }));
-vi.mock('@/lib/hooks/useEquity', () => ({
-  useEquitySearch: () => ({ data: undefined, isLoading: false }),
-}));
+
+describe('the Search button of the header', () => {
+  it('has a name where its word is hidden, and asks its owner to open the search', () => {
+    const onSearch = vi.fn();
+    render(<Header onSearch={onSearch} />);
+    const button = screen.getByRole('button', { name: 'Search' });
+
+    // jsdom applies no Tailwind, so the hidden word would still name the button here.
+    expect(button).toHaveAttribute('aria-label', 'Search');
+    fireEvent.click(button);
+    expect(onSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not there without a search to open', () => {
+    render(<Header />);
+    expect(screen.queryByRole('button', { name: 'Search' })).not.toBeInTheDocument();
+  });
+});
 
 const MARK = 'svg[aria-hidden="true"] > path[fill="#2563eb"]';
 

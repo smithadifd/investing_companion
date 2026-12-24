@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.api_token_access import (
     API_TOKEN_ROUTE_DENIED_DETAIL,
     SCOPE_ADVISOR_WRITE,
+    SCOPE_APP_READ,
     SCOPE_PACK_READ,
 )
 from app.db.models.setting_change import SettingChange
@@ -180,3 +181,22 @@ async def test_an_api_token_is_refused(
     response = await client.get(URL, headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 403
     assert response.json()["detail"] == API_TOKEN_ROUTE_DENIED_DETAIL
+
+
+async def test_app_read_is_refused_and_a_session_is_not(
+    client: AsyncClient, db: AsyncSession, test_user, auth_headers
+):
+    other = await create_test_user(db, email="other-changes@example.com")
+    db.add_all([_row(test_user.id, 1), _row(None, 2), _row(other.id, 3)])
+    await db.flush()
+    _, token = await ApiTokenService(db).create(test_user.id, "r", [SCOPE_APP_READ])
+
+    by_token = await client.get(
+        URL, params={"symbol": "ROWS"}, headers={"Authorization": f"Bearer {token}"}
+    )
+    by_session = await client.get(URL, params={"symbol": "ROWS"}, headers=auth_headers)
+
+    assert by_token.status_code == 403, by_token.text
+    assert by_token.json()["detail"] == API_TOKEN_ROUTE_DENIED_DETAIL
+    assert by_session.status_code == 200, by_session.text
+    assert {row["object_id"] for row in by_session.json()["data"]} == {1, 2}

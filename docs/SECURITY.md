@@ -14,7 +14,7 @@ This document covers security considerations and best practices for deploying In
 - **JWT Access Tokens**: 30-minute expiry, HS256 signing
 - **Refresh Tokens**: 30-day expiry, SHA-256 hashed storage
 - **Session Tracking**: IP address and user agent logged
-- **Read-only API Tokens**: long-lived, scoped, SHA-256 hashed storage, revocable; limited to the context-pack reads (see [Read-only API Tokens](#read-only-api-tokens))
+- **API Tokens**: long-lived, scoped, SHA-256 hashed storage, revocable; each scope opens a short list of endpoints (see [API Tokens](#api-tokens))
 
 ### Rate Limiting
 
@@ -198,8 +198,10 @@ class UserCreate(BaseModel):
 ### API Tokens
 
 A script or external tool can use a long-lived API token instead of a login
-session. Scopes: `pack:read` (read the context pack) and `advisor:write`
-(apply the advisor action vocabulary directly, see below).
+session. Scopes: `pack:read` (read the context pack), `app:read` (read the
+app's live data) and `advisor:write` (apply the advisor action vocabulary
+directly). An endpoint can be open to more than one scope; a token needs only
+one of them.
 
 **What a `pack:read` token can reach.** Exactly three endpoints:
 
@@ -207,7 +209,31 @@ session. Scopes: `pack:read` (read the context pack) and `advisor:write`
 - `GET /api/v1/export/outbox-status`
 - `GET /api/v1/export/contract-docs` (both advisor contract docs and their version stamps, as deployed)
 
-**`advisor:write`** additionally allows exactly the endpoints the advisor
+**What an `app:read` token can reach.** Exactly these endpoints, all `GET`:
+
+- `/api/v1/alerts` and `/api/v1/alerts/history`
+- `/api/v1/watchlists` and `/api/v1/watchlists/{id}`
+- `/api/v1/triggers` and `/api/v1/triggers/{id}`
+- `/api/v1/accounts`
+- `/api/v1/trades/portfolio` (positions and money values)
+- `/api/v1/events`
+- `/api/v1/lessons`
+
+It reads what its owner sees after a login and cannot change any of it. The one
+thing a request writes to the database is the token's own `last_used_at`.
+`GET /api/v1/equity/{symbol}` is not in the list because it stores a stock the
+app does not know yet.
+
+For a program that reads on a schedule:
+
+- `/watchlists/{id}` and `/trades/portfolio` ask the price provider for current
+  quotes. `include_quotes=false` leaves them out. The portfolio's price, value,
+  day change and unrealized gain are then null, in the totals as well.
+- `latest_close` and `latest_close_at` on a watchlist item are the newest stored
+  daily close and its time. Both are null when no price is stored.
+- Several requests are not one moment: data can change between them.
+
+**`advisor:write`** allows exactly the endpoints the advisor
 action vocabulary maps to (`docs/api/advisor-actions.md`): create/update/delete
 alerts; create watchlists, add/update watchlist items; create ratios;
 create/update/delete calendar events; create trades (never edit/delete);
@@ -221,14 +247,19 @@ Every other endpoint - every other write, every other read, `/health`, `/docs`, 
 auth endpoints, and any endpoint added later - answers **403** to an API token.
 The allow-list lives in one place, `backend/app/core/api_token_access.py`
 (`API_TOKEN_ROUTE_ALLOWLIST`); opening another read to tokens is one line
-there. Unknown, revoked or expired tokens answer **401**. Normal login (JWT)
-sessions are unaffected.
+there. An endpoint that also answers without a login (`/api/v1/events`) still
+checks a token that is sent. Unknown, revoked or expired tokens answer **401**.
+Normal login (JWT) sessions are unaffected.
 
 **Mint a token** (from `backend/`; scope defaults to `pack:read`):
 
 ```bash
 python -m scripts.mint_api_token mint --user you@example.com --name "advisor pull"
 # optional: --expires-days 90
+
+# read the app's live data
+python -m scripts.mint_api_token mint --user you@example.com --name "reader" \
+  --scope app:read --expires-days 90
 
 # direct advisor writes (read + write)
 python -m scripts.mint_api_token mint --user you@example.com --name "advisor" \

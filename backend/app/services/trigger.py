@@ -242,7 +242,8 @@ class TriggerService:
         """Make ``alert_ids`` the trigger's links, validating the alerts exist.
 
         Only the difference is written: every link added or removed is recorded
-        as a change.
+        as a change. With a user, only links to that user's own alerts are
+        compared: the user is not shown any other link, so those stay.
         """
         if alert_ids:
             alert_stmt = select(Alert.id).where(Alert.id.in_(alert_ids))
@@ -256,11 +257,14 @@ class TriggerService:
                 raise ValueError(f"Unknown alert ids: {sorted(missing)}")
         # Write links via explicit delete+insert: assigning to the lazy
         # relationship would trigger a synchronous load (MissingGreenlet)
-        result = await self.db.execute(
-            select(TriggerAlertLink.alert_id).where(
-                TriggerAlertLink.trigger_id == trigger.id
-            )
+        link_stmt = select(TriggerAlertLink.alert_id).where(
+            TriggerAlertLink.trigger_id == trigger.id
         )
+        if self.user_id is not None:
+            link_stmt = link_stmt.join(
+                Alert, Alert.id == TriggerAlertLink.alert_id
+            ).where(Alert.user_id == self.user_id)
+        result = await self.db.execute(link_stmt)
         current = set(result.scalars().all())
         wanted = set(alert_ids)
         if current - wanted:
@@ -274,8 +278,21 @@ class TriggerService:
             self.db.add(TriggerAlertLink(trigger_id=trigger.id, alert_id=aid))
         await self.db.flush()
 
+    def _shown_alerts(self, trigger: Trigger) -> list[Alert]:
+        """The linked alerts an entry shows: the reader's own, or all without a user.
+
+        This builds a new list: taking links out of ``trigger.alert_links``
+        would delete them.
+        """
+        return [
+            link.alert
+            for link in trigger.alert_links
+            if link.alert and self.user_id in (None, link.alert.user_id)
+        ]
+
     def _to_response(self, trigger: Trigger) -> TriggerResponse:
-        alerts = [link.alert for link in trigger.alert_links if link.alert]
+        # The signal is derived from the same alerts as the list shows.
+        alerts = self._shown_alerts(trigger)
         # Only a live standing order has a live signal. An executed or retired
         # trigger is closed history, and deriving one anyway had retired
         # trigger 9 reporting "armed" indefinitely (#259). None, not a value

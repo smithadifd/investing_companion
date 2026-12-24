@@ -45,6 +45,24 @@ RESTful API with JSON request/response bodies. Authentication via JWT Bearer tok
 }
 ```
 
+### NUL character in a query
+
+A query whose parameter name or value holds a NUL character (`%00`) is refused
+with 422 on every route, before the route runs. The answer does not repeat the
+text that was sent. A route that needs a login answers 401 first.
+
+```json
+{
+  "detail": [
+    {
+      "type": "nul_in_query",
+      "loc": ["query"],
+      "msg": "The query must not contain a NUL character"
+    }
+  ]
+}
+```
+
 ---
 
 ## Endpoints by Phase

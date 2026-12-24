@@ -177,10 +177,10 @@ Response:
 | PUT | `/watchlists/{id}/items/{item_id}` | Update watchlist item |
 | DELETE | `/watchlists/{id}/items/{item_id}` | Remove item |
 
-Every answer that shows a watchlist item carries `latest_close` and
-`latest_close_at`: the newest stored daily close and its time, both null when no
-price is stored. `GET /watchlists/{id}/export` is the exception: its
-items are `WatchlistExportItem` and carry neither field.
+Every answer of a `/watchlists` route that shows a watchlist item carries
+`latest_close` and `latest_close_at`: the newest stored daily close and its
+time, both null when no price is stored. `GET /watchlists/{id}/export` is the
+exception among them: its items are `WatchlistExportItem` and carry neither field.
 
 **POST /watchlists**
 ```
@@ -292,7 +292,7 @@ Response (201, DataResponse of WatchlistResponse):
         "watchlist_id": 1,
         "equity_id": 1,
         "notes": "Largest pure-play uranium producer",
-        "target_price": 75.00,
+        "target_price": "75.00",
         "thesis": "Supply deficit",
         "track_calendar": true,
         "entry_zones": [],
@@ -315,7 +315,8 @@ Response (201, DataResponse of WatchlistResponse):
     "updated_at": "2025-01-31T12:00:00Z"
   },
   "meta": {
-    "timestamp": "2025-01-31T12:00:00Z"
+    "timestamp": "2025-01-31T12:00:00",
+    "request_id": null
   }
 }
 ```

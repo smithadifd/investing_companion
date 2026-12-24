@@ -1,13 +1,30 @@
+import { useSyncExternalStore } from 'react';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 
-const state = vi.hoisted(() => ({
-  pathname: '/market',
-  auth: { isAuthenticated: true, isLoading: false },
-  search: {} as { data?: unknown[]; isLoading?: boolean; isError?: boolean },
-  navigate: vi.fn(),
-}));
+const state = vi.hoisted(() => {
+  let held: string | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    pathname: '/market',
+    auth: { isAuthenticated: true, isLoading: false },
+    search: {} as { data?: unknown[]; isLoading?: boolean; isError?: boolean },
+    navigate: vi.fn(),
+    // null: the delayed copy is the field. A string holds that copy still.
+    getHeld: () => held,
+    setDelayed: (value: string | null) => {
+      held = value;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+});
 
 vi.mock('next/navigation', () => ({
   usePathname: () => state.pathname,
@@ -17,7 +34,10 @@ vi.mock('@/lib/contexts/AuthContext', () => ({
   useAuth: () => ({ user: { email: 'reader@example.com' }, logout: vi.fn(), ...state.auth }),
 }));
 vi.mock('@/lib/hooks/useDebounce', () => ({
-  useDebounce: (value: string) => value,
+  useDebounce: (value: string) => {
+    const held = useSyncExternalStore(state.subscribe, state.getHeld, state.getHeld);
+    return held === null ? value : held;
+  },
 }));
 vi.mock('@/lib/hooks/useEquity', () => ({
   useEquitySearch: (query: string, enabled: boolean) => ({
@@ -55,6 +75,7 @@ beforeEach(() => {
   state.auth = { isAuthenticated: true, isLoading: false };
   state.search = FOUND;
   state.navigate.mockReset();
+  state.setDelayed(null);
 });
 
 describe('opening the search', () => {
@@ -411,5 +432,83 @@ describe('a search without a result', () => {
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     expect(state.navigate).not.toHaveBeenCalled();
     expect(openDialog()).toBeInTheDocument();
+  });
+});
+
+describe('a field that has moved ahead of its results', () => {
+  const LATER = {
+    data: [{ symbol: 'CCJ', name: 'Cameco', exchange: 'NYSE' }],
+  };
+
+  async function openOn(user: UserEvent, text: string) {
+    render(shell);
+    await user.click(searchButton());
+    await user.keyboard(text);
+  }
+
+  it('lists nothing after Clear, and Enter opens nothing', async () => {
+    const user = userEvent.setup();
+    await openOn(user, 'A');
+    state.setDelayed('A');
+    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+
+    expect(input()).toHaveValue('');
+    await user.keyboard('{Enter}');
+
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+    expect(state.navigate).not.toHaveBeenCalled();
+  });
+
+  it('lists nothing after the text is deleted, and Enter opens nothing', async () => {
+    const user = userEvent.setup();
+    await openOn(user, 'A');
+    state.setDelayed('A');
+    await user.keyboard('{Backspace}');
+
+    expect(input()).toHaveValue('');
+    await user.keyboard('{Enter}');
+
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+    expect(state.navigate).not.toHaveBeenCalled();
+  });
+
+  it('opens nothing with Enter before the delayed copy has caught up', async () => {
+    const user = userEvent.setup();
+    await openOn(user, 'A');
+    state.setDelayed('A');
+    await user.keyboard('P');
+
+    expect(input()).toHaveValue('AP');
+    await user.keyboard('{Enter}');
+
+    expect(state.navigate).not.toHaveBeenCalled();
+  });
+
+  it('opens the new result once the delayed copy has caught up', async () => {
+    const user = userEvent.setup();
+    await openOn(user, 'A');
+    state.setDelayed('A');
+    await user.keyboard('P');
+    await act(async () => {
+      state.search = LATER;
+      state.setDelayed('AP');
+    });
+
+    expect(input()).toHaveValue('AP');
+    expect(screen.getByRole('option', { name: /CCJ/ })).toBeInTheDocument();
+    await user.keyboard('{Enter}');
+
+    expect(state.navigate.mock.calls).toEqual([['/equity/CCJ']]);
+  });
+
+  it('keeps the list on screen while the delayed copy is behind', async () => {
+    const user = userEvent.setup();
+    await openOn(user, 'A');
+    state.setDelayed('A');
+    await user.keyboard('P');
+
+    expect(input()).toHaveValue('AP');
+    expect(screen.getByRole('listbox', { name: 'Symbol search results' })).toBeInTheDocument();
+    expect(screen.getAllByRole('option')).toHaveLength(2);
   });
 });

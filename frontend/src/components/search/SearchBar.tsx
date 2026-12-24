@@ -32,7 +32,10 @@ export function SearchBar({ inputRef, onSelected }: SearchBarProps) {
     isOpen && debouncedQuery.length > 0
   );
   // A failed refresh can still hold an older answer; it is not offered.
-  const options = useMemo(() => (isError ? [] : (results ?? [])), [isError, results]);
+  const options = useMemo(
+    () => (query.length === 0 || isError ? [] : (results ?? [])),
+    [query, isError, results],
+  );
   const listboxOpen = isOpen && options.length > 0;
 
   // Reset the keyboard highlight whenever the result set changes.
@@ -107,14 +110,14 @@ export function SearchBar({ inputRef, onSelected }: SearchBarProps) {
         highlight(activeIndex <= 0 ? options.length - 1 : activeIndex - 1);
         return;
       }
-      if (e.key === 'Enter' && options.length > 0) {
+      if (e.key === 'Enter' && options.length > 0 && query === debouncedQuery) {
         // Choosing can move the focus to a button, which this key press would then activate.
         e.preventDefault();
         const chosen = activeIndex >= 0 ? options[activeIndex] : options[0];
         handleSelect(chosen.symbol);
       }
     },
-    [options, activeIndex, handleSelect, fieldRef]
+    [options, activeIndex, handleSelect, fieldRef, query, debouncedQuery]
   );
 
   return (

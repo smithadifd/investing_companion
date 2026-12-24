@@ -50,7 +50,7 @@ export function WatchlistItemRow({
       <td className="p-4">
         <Link
           href={`/equity/${item.equity.symbol}`}
-          className="hover:text-blue-500 transition-colors"
+          className="block hover:text-blue-500 transition-colors"
         >
           <div className="flex items-center gap-1.5">
             <span className="font-semibold text-neutral-900 dark:text-neutral-50">

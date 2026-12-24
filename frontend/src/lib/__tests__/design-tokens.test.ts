@@ -1,26 +1,14 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import postcss, { type AtRule, type Rule } from 'postcss';
 import tailwindcss from 'tailwindcss';
-import resolveConfig from 'tailwindcss/resolveConfig';
 import { describe, it, expect } from 'vitest';
 import config from '../../../tailwind.config.js';
+import { colourOf, contrast, theme, type Palette } from '../../test/colours';
 
-type Palette = Record<string, string>;
+const SRC = path.join(__dirname, '../..');
 
-// What the pages get: the config merged into Tailwind's defaults.
-const theme = resolveConfig(config).theme as unknown as {
-  backgroundColor: Palette;
-  textColor: Palette;
-  borderColor: Palette;
-  boxShadow: Palette;
-  fontFamily: Record<string, string[]>;
-  colors: Palette & { neutral: Palette };
-};
-
-const stylesheet = postcss.parse(
-  readFileSync(path.join(__dirname, '../../app/globals.css'), 'utf8')
-);
+const stylesheet = postcss.parse(readFileSync(path.join(SRC, 'app/globals.css'), 'utf8'));
 
 /** The declarations of a rule, with `!important` kept in the value. */
 function declarations(rule: Rule): Palette {
@@ -47,19 +35,24 @@ async function compile(classes: string) {
   return result.root as postcss.Root;
 }
 
-function luminance(hex: string): number {
-  const channels = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
-  if (!channels) throw new Error(`not a six-digit hex colour: ${hex}`);
-  const [r, g, b] = channels.slice(1).map((channel) => {
-    const value = parseInt(channel, 16) / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function contrast(a: string, b: string): number {
-  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (light + 0.05) / (dark + 0.05);
+/**
+ * The tracks behind groups of buttons, found in the components themselves: every
+ * class list with the 4px padding and the 4px gap that such a track has.
+ */
+function buttonTracks(): { place: string; classes: string }[] {
+  const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' }).filter(
+    (file) => file.endsWith('.tsx') && !file.includes('__tests__')
+  );
+  return files.sort().flatMap((file) =>
+    readFileSync(path.join(SRC, file), 'utf8')
+      .split('\n')
+      .flatMap((line, index) => {
+        const classes = /className="([^"]+)"/.exec(line)?.[1] ?? '';
+        const names = classes.split(' ');
+        const isTrack = ['flex', 'gap-1', 'p-1'].every((name) => names.includes(name));
+        return isTrack ? [{ place: `${file}:${index + 1}`, classes }] : [];
+      })
+  );
 }
 
 describe('design tokens', () => {
@@ -129,12 +122,41 @@ describe('design tokens', () => {
 describe('focus ring', () => {
   const rules = rulesFor(stylesheet, ':focus-visible');
 
-  it('is one rule: the accent, 2px away from the control', () => {
+  it('is one rule: the accent, with an offset that a list can set', () => {
     expect(rules).toHaveLength(1);
     expect(declarations(rules[0])).toMatchObject({
       outline: `2px solid ${theme.colors.accent} !important`,
-      'outline-offset': '2px !important',
+      'outline-offset': expect.stringMatching(/^var\(--focus-offset, .+\) !important$/),
     });
+  });
+
+  it('is 2px away from the control where nothing sets the offset', () => {
+    const offset = declarations(rules[0])['outline-offset'];
+    expect(/, (.+)\) !important$/.exec(offset)?.[1]).toBe('2px');
+
+    const set: string[] = [];
+    stylesheet.walkDecls('--focus-offset', (decl) => void set.push(decl.value));
+    expect(set).toEqual([]);
+  });
+
+  it('takes the offset from the class that lists use', async () => {
+    const set: string[] = [];
+    (await compile('[--focus-offset:-2px]')).walkDecls((decl) => {
+      set.push(`${decl.prop}: ${decl.value}`);
+    });
+    expect(set).toEqual(['--focus-offset: -2px']);
+  });
+
+  const tracks = buttonTracks();
+
+  it('has groups of buttons to check', () => {
+    expect(tracks).not.toEqual([]);
+  });
+
+  it.each(tracks)('is seen on the track of the buttons at $place', ({ classes }) => {
+    const track = colourOf('bg', classes);
+    expect(track).toBeDefined();
+    expect(contrast(theme.colors.accent, track as string)).toBeGreaterThanOrEqual(3);
   });
 
   it("empties every shadow that Tailwind's own ring classes draw", async () => {

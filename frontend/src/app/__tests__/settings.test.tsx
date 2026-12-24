@@ -38,4 +38,15 @@ describe('settings tabs', () => {
     expect(tabs?.firstElementChild).toHaveTextContent('API Keys');
     expect(screen.getByRole('heading', { level: 2, name: 'API Keys' })).toBeInTheDocument();
   });
+
+  it('leave room for the focus ring while they scroll sideways, and none beside the page', () => {
+    render(<SettingsPage />);
+
+    const tabs = screen.getByRole('button', { name: 'API Keys' }).closest('.overflow-x-auto');
+    // jsdom draws nothing: this proves the classes, not the picture.
+    expect(tabs).toHaveClass('px-1', 'pt-1', 'pb-2', '-mx-1', '-mt-1');
+    expect(tabs).toHaveClass('md:overflow-x-visible', 'md:p-0', 'md:m-0');
+    // Drawn inside, the accent would vanish on the blue tab.
+    expect(tabs).not.toHaveClass('[--focus-offset:-2px]');
+  });
 });

@@ -218,7 +218,7 @@ export function Header() {
 
                   {/* Search Results Dropdown */}
                   {searchOpen && searchResults && searchResults.length > 0 && (
-                    <div className="absolute top-full right-0 mt-1 w-72 bg-white dark:bg-neutral-800 rounded-lg shadow-lg border border-neutral-200 dark:border-neutral-700 max-h-64 overflow-auto z-50">
+                    <div className="absolute top-full right-0 mt-1 w-72 bg-white dark:bg-neutral-800 rounded-lg shadow-lg border border-neutral-200 dark:border-neutral-700 max-h-64 overflow-auto [--focus-offset:-2px] z-50">
                       {searchResults.map((result) => (
                         <button
                           key={result.symbol}

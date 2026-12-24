@@ -98,3 +98,11 @@ describe('WatchlistItemRow at a narrow width', () => {
     expect(actions).toHaveClass('sm:opacity-0');
   });
 });
+
+describe('the symbol link of a watchlist row', () => {
+  it('is a block, so that the focus ring has a box to go around', () => {
+    renderRow(makeItem());
+    // jsdom draws nothing: this proves the class, not the picture.
+    expect(screen.getByRole('link')).toHaveClass('block');
+  });
+});

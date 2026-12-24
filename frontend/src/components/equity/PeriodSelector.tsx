@@ -21,7 +21,7 @@ export function PeriodSelector({ value, onChange }: PeriodSelectorProps) {
     <div
       role="group"
       aria-label="Chart time period"
-      className="flex gap-1 bg-neutral-100 dark:bg-neutral-700 rounded-lg p-1 overflow-x-auto"
+      className="flex gap-1 bg-neutral-100 dark:bg-base rounded-lg p-1 overflow-x-auto"
     >
       {periods.map((period) => {
         const selected = value === period.value;

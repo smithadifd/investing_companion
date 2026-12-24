@@ -277,6 +277,9 @@ class TriggerService:
         for aid in sorted(wanted - current):
             self.db.add(TriggerAlertLink(trigger_id=trigger.id, alert_id=aid))
         await self.db.flush()
+        # These writes bypass ``trigger.alert_links``, and a commit does not
+        # expire it: forget the loaded list so that the next read loads it again.
+        self.db.expire(trigger, ["alert_links"])
 
     def _shown_alerts(self, trigger: Trigger) -> list[Alert]:
         """The linked alerts an entry shows: the reader's own, or all without a user.

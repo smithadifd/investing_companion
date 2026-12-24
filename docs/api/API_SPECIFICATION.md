@@ -177,9 +177,10 @@ Response:
 | PUT | `/watchlists/{id}/items/{item_id}` | Update watchlist item |
 | DELETE | `/watchlists/{id}/items/{item_id}` | Remove item |
 
-Every answer that shows a watchlist item carries `latest_close` and
-`latest_close_at`: the newest stored daily close and its time, both null when no
-price is stored.
+Every answer of a `/watchlists` route that shows a watchlist item carries
+`latest_close` and `latest_close_at`: the newest stored daily close and its
+time, both null when no price is stored. `GET /watchlists/{id}/export` is the
+exception among them: its items are `WatchlistExportItem` and carry neither field.
 
 **POST /watchlists**
 ```
@@ -213,20 +214,34 @@ Request:
   "thesis": "Supply deficit + demand growth from AI data centers"
 }
 
-Response:
+Response (201, DataResponse of WatchlistItemResponse):
 {
   "data": {
     "id": 1,
     "watchlist_id": 1,
+    "equity_id": 1,
+    "notes": "Largest pure-play uranium producer",
+    "target_price": "75.00",
+    "thesis": "Supply deficit + demand growth from AI data centers",
+    "track_calendar": true,
+    "entry_zones": [],
+    "zone_statuses": [],
+    "catalyst_tags": [],
+    "added_at": "2025-01-31T12:00:00Z",
     "equity": {
+      "id": 1,
       "symbol": "CCJ",
       "name": "Cameco Corporation",
-      "price": 52.30
+      "exchange": null,
+      "sector": null
     },
-    "notes": "Largest pure-play uranium producer",
-    "target_price": 75.00,
-    "thesis": "Supply deficit + demand growth from AI data centers",
-    "added_at": "2025-01-31T12:00:00Z"
+    "quote": null,
+    "latest_close": null,
+    "latest_close_at": null
+  },
+  "meta": {
+    "timestamp": "2025-01-31T12:00:00",
+    "request_id": null
   }
 }
 ```
@@ -235,8 +250,8 @@ Response:
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/import/watchlist` | Import watchlist from file |
-| GET | `/export/watchlist/{id}` | Export watchlist |
+| POST | `/watchlists/import` | Import a watchlist from JSON |
+| GET | `/watchlists/{id}/export` | Export watchlist |
 | GET | `/export/contract-docs` | The advisor contract docs (`handoff-schema.md`, `advisor-actions.md`) as deployed |
 
 **GET /export/contract-docs**
@@ -262,29 +277,92 @@ Same auth as the pack: a login session, or an API token with `pack:read`.
 still served) if it differs from the pack's version constant. Answers 503 if a
 doc is not available on the deployment.
 
-**POST /import/watchlist**
+**GET /watchlists/{id}/export**
+
+Returns `WatchlistExport` itself, not wrapped in `data`. Answers 404 when the watchlist is missing.
 ```
-Content-Type: multipart/form-data
-  file: (CSV or JSON file)
-  watchlist_id: int (optional, creates new if not provided)
+Response (WatchlistExport):
+{
+  "name": "Uranium Plays",
+  "description": "Nuclear renaissance thesis",
+  "exported_at": "2025-01-31T12:00:00Z",
+  "items": [
+    {
+      "symbol": "CCJ",
+      "name": "Cameco Corporation",
+      "notes": "Largest pure-play uranium producer",
+      "target_price": "75.00",
+      "thesis": "Supply deficit",
+      "entry_zones": null,
+      "catalyst_tags": null,
+      "track_calendar": true,
+      "added_at": "2025-01-31T12:00:00Z"
+    }
+  ]
+}
+```
 
-CSV Format:
-symbol,notes,target_price,thesis
-AAPL,Core holding,200,Long-term compounder
-CCJ,Uranium play,75,Nuclear thesis
+**POST /watchlists/import**
+```
+Request (WatchlistImport):
+{
+  "name": "Uranium Plays",
+  "description": "Nuclear renaissance thesis",
+  "items": [
+    {
+      "symbol": "CCJ",
+      "notes": "Largest pure-play uranium producer",
+      "target_price": 75.00,
+      "thesis": "Supply deficit"
+    }
+  ]
+}
 
-Response:
+Response (201, DataResponse of WatchlistResponse):
 {
   "data": {
-    "watchlist_id": 1,
-    "imported": 10,
-    "skipped": 2,
-    "errors": [
-      {"symbol": "INVALID", "error": "Symbol not found"}
-    ]
+    "id": 1,
+    "name": "Uranium Plays",
+    "description": "Nuclear renaissance thesis",
+    "is_default": false,
+    "items": [
+      {
+        "id": 1,
+        "watchlist_id": 1,
+        "equity_id": 1,
+        "notes": "Largest pure-play uranium producer",
+        "target_price": "75.00",
+        "thesis": "Supply deficit",
+        "track_calendar": true,
+        "entry_zones": [],
+        "zone_statuses": [],
+        "catalyst_tags": [],
+        "added_at": "2025-01-31T12:00:00Z",
+        "equity": {
+          "id": 1,
+          "symbol": "CCJ",
+          "name": "Cameco Corporation",
+          "exchange": null,
+          "sector": null
+        },
+        "quote": null,
+        "latest_close": null,
+        "latest_close_at": null
+      }
+    ],
+    "created_at": "2025-01-31T12:00:00Z",
+    "updated_at": "2025-01-31T12:00:00Z"
+  },
+  "meta": {
+    "timestamp": "2025-01-31T12:00:00",
+    "request_id": null
   }
 }
 ```
+
+A symbol the route cannot resolve is left out of the new list. The answer does not name that symbol or say that it was left out. The list is still created.
+
+In demo mode the route is closed. It answers 403 with the detail "This action is disabled in demo mode." and does not import.
 
 #### Analysis
 

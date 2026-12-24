@@ -1,8 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Mock } from 'vitest';
 import type { IChartApi, ISeriesApi } from 'lightweight-charts';
 import { LineSeries, createChart } from 'lightweight-charts';
+import { render as renderBare } from '@testing-library/react';
 import { render } from '@/test/utils';
+import { Providers } from '@/app/providers';
 import { RatioChart } from '../RatioChart';
 import type { Ratio } from '@/lib/api/types';
 
@@ -96,5 +98,42 @@ describe('RatioChart series construction', () => {
         lineWidth: 2,
       })
     );
+  });
+
+  describe('with a stored light theme and the system on light', () => {
+    beforeEach(() => {
+      localStorage.setItem('theme', 'light');
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn((query: string) => ({
+          matches: query.includes('light'),
+          media: query,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        }))
+      );
+    });
+
+    afterEach(() => {
+      localStorage.clear();
+      vi.unstubAllGlobals();
+    });
+
+    it('draws the chart in the dark colours', () => {
+      renderBare(<RatioChart ratio={sampleRatio} />, { wrapper: Providers });
+
+      const calls = vi.mocked(createChart).mock.calls;
+      expect(calls.length).toBeGreaterThan(0);
+      for (const [, options] of calls) {
+        expect(options).toMatchObject({
+          layout: { background: { color: '#262626' }, textColor: '#a3a3a3' },
+          grid: { vertLines: { color: '#404040' }, horzLines: { color: '#404040' } },
+          rightPriceScale: { borderColor: '#404040' },
+          timeScale: { borderColor: '#404040' },
+        });
+      }
+    });
   });
 });

@@ -72,7 +72,7 @@ See [data flow](/architecture/data-flow/) for the broader quote fetch pattern (F
 
 `RatioChart` (in `frontend/src/components/ratio/RatioChart.tsx`) renders using `lightweight-charts` — the same library TradingView uses internally. It creates a single line series with a dashed price line marking the current value.
 
-The period selector exposes six buttons: 1M, 3M, 6M, 1Y, 2Y, 5Y. Changing the period re-fetches from `GET /api/v1/ratios/{id}/history` and rebuilds the chart in place. The chart respects the active theme (light/dark) and resizes when the window width changes.
+The period selector exposes six buttons: 1M, 3M, 6M, 1Y, 2Y, 5Y. Changing the period re-fetches from `GET /api/v1/ratios/{id}/history` and rebuilds the chart in place. The chart resizes when the window width changes.
 
 Above the chart, the component shows the current ratio value alongside three change figures (1D, 1W, 1M) derived from the history response. There are no overlays or secondary series — just the ratio line.
 

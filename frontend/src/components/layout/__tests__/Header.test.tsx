@@ -53,6 +53,30 @@ describe('the home link of the header', () => {
   });
 });
 
+describe('the button that closes the search of the header', () => {
+  it('draws its focus ring inside it, on the page colour', () => {
+    render(<Header />);
+    fireEvent.click(screen.getByRole('button', { name: /search/i }));
+    const field = screen.getByPlaceholderText('Search symbols...');
+    const button = field.nextElementSibling as HTMLElement;
+    const focused = button.className
+      .split(/\s+/)
+      .filter((name) => name.startsWith('focus-visible:'))
+      .map((name) => name.replace('focus-visible:', ''))
+      .join(' ');
+
+    // jsdom draws nothing: this proves the classes, not the picture.
+    expect(button.tagName).toBe('BUTTON');
+    expect(button).toHaveClass('[--focus-offset:-2px]');
+    const fill = colourOf('bg', focused);
+    expect(fill).toBeDefined();
+    expect(contrast(theme.colors.accent, fill as string)).toBeGreaterThanOrEqual(3);
+    // Without focus the button has no fill, and the field behind it is too light for the ring.
+    expect(colourOf('bg', button.className)).toBeUndefined();
+    expect(contrast(theme.colors.accent, shownColour('bg', field))).toBeLessThan(3);
+  });
+});
+
 describe('the search results of the header', () => {
   afterEach(() => {
     search.results = undefined;

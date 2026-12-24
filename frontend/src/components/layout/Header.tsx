@@ -207,7 +207,7 @@ export function Header() {
                       setSearchQuery('');
                       setSearchOpen(false);
                     }}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 [--focus-offset:-2px] focus-visible:rounded focus-visible:bg-base"
                   >
                     {searchLoading ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -171,14 +171,14 @@ export function CreateEventModal({ onClose, onSuccess, defaultDate }: Props) {
                   key={level}
                   type="button"
                   onClick={() => setFormData({ ...formData, importance: level })}
-                  className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  className={`flex-1 py-2 rounded-lg border-2 text-sm font-medium transition-colors ${
                     formData.importance === level
                       ? level === 'high'
-                        ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 ring-2 ring-red-500'
+                        ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 border-red-500'
                         : level === 'medium'
-                        ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400 ring-2 ring-yellow-500'
-                        : 'bg-neutral-200 text-neutral-700 dark:bg-neutral-600 dark:text-neutral-300 ring-2 ring-neutral-500'
-                      : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-700 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-neutral-600'
+                        ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400 border-yellow-500'
+                        : 'bg-neutral-200 text-neutral-700 dark:bg-neutral-600 dark:text-neutral-300 border-neutral-500'
+                      : 'border-transparent bg-neutral-100 text-neutral-600 dark:bg-neutral-700 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-neutral-600'
                   }`}
                 >
                   {level.charAt(0).toUpperCase() + level.slice(1)}

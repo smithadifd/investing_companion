@@ -138,7 +138,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 [--focus-offset:-2px] focus-visible:rounded focus-visible:bg-base focus-visible:right-2.5 focus-visible:p-0.5"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" />

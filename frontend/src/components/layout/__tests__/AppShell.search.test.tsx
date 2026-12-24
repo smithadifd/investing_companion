@@ -242,6 +242,19 @@ describe('the Tab key', () => {
   });
 });
 
+describe('a press on the result list', () => {
+  // The test environment has no scroll bar and cannot show where a press sends the focus.
+  it('is cancelled, so that the focus can stay in the field', async () => {
+    const user = userEvent.setup();
+    render(shell);
+    await user.click(searchButton());
+    await user.keyboard('A');
+
+    // `false` means cancelled. A press on the scroll bar is one on the list itself.
+    expect(fireEvent.mouseDown(screen.getByRole('listbox'))).toBe(false);
+  });
+});
+
 describe('the arrow keys', () => {
   it('bring the highlighted result into view and wrap around', async () => {
     const seen: string[] = [];

@@ -168,6 +168,8 @@ export function SearchBar({ inputRef, onSelected }: SearchBarProps) {
           aria-label="Symbol search results"
           // Browsers make a list that scrolls a Tab stop, and no key would work there.
           tabIndex={-1}
+          // A press on the list, its scroll bar included, would take the focus off the field.
+          onMouseDown={(e) => e.preventDefault()}
           className="mt-2 w-full max-h-[50svh] overflow-auto rounded-lg border border-ghost bg-raised"
         >
           {options.map((result, index) => (

@@ -238,6 +238,10 @@ Response (201, DataResponse of WatchlistItemResponse):
     "quote": null,
     "latest_close": null,
     "latest_close_at": null
+  },
+  "meta": {
+    "timestamp": "2025-01-31T12:00:00",
+    "request_id": null
   }
 }
 ```

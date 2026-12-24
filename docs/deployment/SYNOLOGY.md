@@ -67,8 +67,10 @@ POSTGRES_PORT=5433
 # Security
 SECRET_KEY=<generated-secret>
 
-# CORS (must include the Synology IP/port)
-CORS_ORIGINS=http://<your-nas-ip>:3000,http://localhost:3000
+# CORS: the address you open the app at. The commands below use docker-compose.yml,
+# where the pages call the API on port 8000, which is another address.
+# With docker-compose.local.yml leave it empty (see "CORS Errors in Browser").
+CORS_ORIGINS=http://<your-nas-ip>:3000
 
 # Frontend API URL (what the browser uses)
 NEXT_PUBLIC_API_URL=http://<your-nas-ip>:8000/api/v1
@@ -214,14 +216,25 @@ docker-compose --env-file .env.production logs -f celery_worker
 
 ### CORS Errors in Browser
 
-Ensure `CORS_ORIGINS` in `.env.production` includes the URL you're accessing the frontend from:
+What `CORS_ORIGINS` in `.env.production` needs depends on the compose file.
+
+With `docker-compose.yml`, which the commands in this guide use, the pages call the API on port 8000 (`NEXT_PUBLIC_API_URL`). For the browser that is another address, so list the URL you're accessing the frontend from:
 ```bash
-CORS_ORIGINS=http://<your-nas-ip>:3000,http://localhost:3000
+CORS_ORIGINS=http://<your-nas-ip>:3000
 ```
 
-After changing, restart the API:
+With `docker-compose.local.yml`, the pages call the API at `/api/v1` on their own address, so leave it empty. This needs a reverse proxy that sends `/api` to port 8000 and everything else to port 3000; the frontend does not forward API requests itself. Set `CORS_ORIGINS` only if a page on another address calls the API, port 8000 included, and then list that page's address. Separate several addresses with commas.
+
+After changing, recreate the API container (`restart` would keep the old value). Use the same `-f` options as when you started the app; without any, the command uses `docker-compose.yml`, which has other volumes.
+
+With `docker-compose.yml`:
 ```bash
-docker-compose --env-file .env.production restart api
+docker-compose --env-file .env.production up -d api
+```
+
+With `docker-compose.local.yml`:
+```bash
+docker-compose -f docker-compose.local.yml --env-file .env.production up -d api
 ```
 
 ### Permission Errors

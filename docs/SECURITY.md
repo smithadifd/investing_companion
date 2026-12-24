@@ -319,8 +319,12 @@ docker logs investing_traefik 2>&1 | grep -i "429"
 
 The API's access log names the client, method, path and status of each request. It
 leaves out the query string, which can hold a login code, and shows an API token in a
-path as `ict_[redacted]`. A reverse proxy in front keeps its own log, which this does
-not change.
+path as `ict_[redacted]`. Whatever followed the token is dropped. When the token's start
+is hidden by an escape that is broken up by another one (`%6%39` for "i"), or the text
+before a token does not decode to the end, `ict_[redacted]` replaces the whole path, so
+what stood before the token is gone too. The line about a refused WebSocket handshake is
+treated the same way. A reverse proxy in front keeps its own log, which this does not
+change.
 
 ### Suspicious Activity
 

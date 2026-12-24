@@ -10,12 +10,14 @@ from app.core.access_log import install_access_log_filter
 from app.core.api_token_access import ApiTokenRouteGuardMiddleware
 from app.core.config import settings as app_settings
 from app.core.dependencies import require_auth_for_detailed_health
+from app.core.http_client_log import set_http_client_log_level
 from app.core.middleware import SecurityHeadersMiddleware
 
 # Here, not in a startup hook: every uvicorn process that serves (each worker,
 # and the one --reload starts) sets up its logging, then imports this module,
 # and only then listens.
 install_access_log_filter()
+set_http_client_log_level()
 
 app = FastAPI(
     title="Investing Companion API",

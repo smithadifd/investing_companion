@@ -53,6 +53,20 @@ router = APIRouter()
 _STATE_CACHE_PREFIX = "schwab_oauth_state:"
 _STATE_TTL_SECONDS = 600  # the Schwab login must complete within 10 minutes
 
+# The error words of an authorization answer (RFC 6749, section 4.1.2.1). The
+# callback is open to anyone, so no other value of ``error`` is logged.
+_OAUTH_ERRORS = frozenset(
+    {
+        "invalid_request",
+        "unauthorized_client",
+        "access_denied",
+        "unsupported_response_type",
+        "invalid_scope",
+        "server_error",
+        "temporarily_unavailable",
+    }
+)
+
 
 def _settings_redirect(result: str) -> RedirectResponse:
     """Bounce the browser back to the frontend settings page."""
@@ -78,8 +92,7 @@ def _trusted_received_url(request: Request) -> str | None:
         req_host = request.url.hostname
         if req_host and req_host != configured.hostname:
             logger.warning(
-                "Schwab callback host %r does not match configured %r; rejecting",
-                req_host,
+                "Schwab callback host does not match configured %r; rejecting",
                 configured.hostname,
             )
             return None
@@ -199,7 +212,10 @@ async def schwab_callback(
 ) -> RedirectResponse:
     """OAuth callback hit by Schwab's redirect; no bearer auth (see module doc)."""
     if error:
-        logger.warning(f"Schwab OAuth callback returned error: {error}")
+        logger.warning(
+            "Schwab OAuth callback returned error: %s",
+            error if error in _OAUTH_ERRORS else "other",
+        )
         return _settings_redirect("error")
     if not code or not state:
         return _settings_redirect("error")
@@ -226,7 +242,8 @@ async def schwab_callback(
             _exchange_code_for_token, state, received_url
         )
     except Exception as e:
-        logger.error(f"Schwab token exchange failed: {e}", exc_info=True)
+        # The class only: the text and the traceback can repeat the login code.
+        logger.error("Schwab token exchange failed: %s", type(e).__name__)
         return _settings_redirect("error")
 
     service = SettingsService(db)

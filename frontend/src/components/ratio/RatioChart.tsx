@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useTheme } from 'next-themes';
 import { createChart, IChartApi, Time, LineStyle, LineSeries } from 'lightweight-charts';
 import { useRatioHistory } from '@/lib/hooks/useRatio';
 import type { Ratio } from '@/lib/api/types';
@@ -14,6 +13,13 @@ const PERIODS = [
   { label: '2Y', value: '2y' },
   { label: '5Y', value: '5y' },
 ];
+
+const CHART_COLORS = {
+  background: '#262626',
+  text: '#a3a3a3',
+  grid: '#404040',
+  border: '#404040',
+};
 
 // Helper to convert string/number to number
 function toNumber(value: number | string | null): number {
@@ -47,14 +53,11 @@ export function RatioChart({ ratio }: RatioChartProps) {
   const [period, setPeriod] = useState('1y');
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
-  const { resolvedTheme } = useTheme();
 
   const { data: history, isLoading, error } = useRatioHistory(ratio.id, period);
 
   useEffect(() => {
     if (!chartContainerRef.current || !history?.history.length) return;
-
-    const isDark = resolvedTheme === 'dark';
 
     // Clear existing chart safely
     if (chartRef.current) {
@@ -70,21 +73,21 @@ export function RatioChart({ ratio }: RatioChartProps) {
       width: chartContainerRef.current.clientWidth,
       height: 400,
       layout: {
-        background: { color: isDark ? '#262626' : '#ffffff' },
-        textColor: isDark ? '#a3a3a3' : '#525252',
+        background: { color: CHART_COLORS.background },
+        textColor: CHART_COLORS.text,
       },
       grid: {
-        vertLines: { color: isDark ? '#404040' : '#e5e5e5' },
-        horzLines: { color: isDark ? '#404040' : '#e5e5e5' },
+        vertLines: { color: CHART_COLORS.grid },
+        horzLines: { color: CHART_COLORS.grid },
       },
       crosshair: {
         mode: 1,
       },
       rightPriceScale: {
-        borderColor: isDark ? '#404040' : '#e5e5e5',
+        borderColor: CHART_COLORS.border,
       },
       timeScale: {
-        borderColor: isDark ? '#404040' : '#e5e5e5',
+        borderColor: CHART_COLORS.border,
         timeVisible: true,
       },
     });
@@ -141,7 +144,7 @@ export function RatioChart({ ratio }: RatioChartProps) {
       }
       chartRef.current = null;
     };
-  }, [history, resolvedTheme]);
+  }, [history]);
 
   return (
     <div className="bg-white dark:bg-neutral-800 rounded-lg border border-neutral-200 dark:border-neutral-700 overflow-hidden">

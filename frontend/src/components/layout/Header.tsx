@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -9,7 +9,6 @@ import {
   LogOut,
   ChevronDown,
   Search,
-  Loader2,
   X,
   Menu,
   LayoutDashboard,
@@ -23,8 +22,6 @@ import {
   Target,
 } from 'lucide-react';
 import { useAuth } from '@/lib/contexts/AuthContext';
-import { useDebounce } from '@/lib/hooks/useDebounce';
-import { useEquitySearch } from '@/lib/hooks/useEquity';
 import { BrandMark } from './BrandMark';
 
 const NAV_ITEMS = [
@@ -39,33 +36,24 @@ const NAV_ITEMS = [
   { href: '/trades', label: 'Trades', icon: LineChart },
 ];
 
-export function Header() {
+interface HeaderProps {
+  /** Opens the search. Without it there is no Search button. */
+  onSearch?: () => void;
+}
+
+export function Header({ onSearch }: HeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, isAuthenticated, isLoading, logout } = useAuth();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
-  const [showSearch, setShowSearch] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const searchRef = useRef<HTMLDivElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const debouncedQuery = useDebounce(searchQuery, 300);
-  const { data: searchResults, isLoading: searchLoading } = useEquitySearch(
-    debouncedQuery,
-    searchOpen && debouncedQuery.length > 0
-  );
-
-  // Close menus when clicking outside
+  // Close the user menu when clicking outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setShowUserMenu(false);
-      }
-      if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
-        setSearchOpen(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -89,17 +77,10 @@ export function Header() {
     };
   }, [showMobileMenu]);
 
-  // Keyboard shortcut for search (Cmd/Ctrl + K)
+  // Escape closes the mobile menu
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault();
-        setShowSearch(true);
-        setTimeout(() => searchInputRef.current?.focus(), 0);
-      }
       if (e.key === 'Escape') {
-        setShowSearch(false);
-        setSearchOpen(false);
         setShowMobileMenu(false);
       }
     }
@@ -111,28 +92,6 @@ export function Header() {
     await logout();
     router.push('/login');
   };
-
-  const handleSearchSelect = useCallback(
-    (symbol: string) => {
-      setSearchQuery('');
-      setSearchOpen(false);
-      setShowSearch(false);
-      router.push(`/equity/${symbol}`);
-    },
-    [router]
-  );
-
-  const handleSearchKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSearchOpen(false);
-        setShowSearch(false);
-      } else if (e.key === 'Enter' && searchResults && searchResults.length > 0) {
-        handleSearchSelect(searchResults[0].symbol);
-      }
-    },
-    [searchResults, handleSearchSelect]
-  );
 
   const isActive = (href: string) => {
     if (href === '/') return pathname === '/';
@@ -182,80 +141,22 @@ export function Header() {
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Search */}
-            <div ref={searchRef} className="relative">
-              {showSearch ? (
-                <div className="relative flex items-center">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
-                  <input
-                    ref={searchInputRef}
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => {
-                      setSearchQuery(e.target.value);
-                      setSearchOpen(true);
-                    }}
-                    onFocus={() => setSearchOpen(true)}
-                    onKeyDown={handleSearchKeyDown}
-                    placeholder="Search symbols..."
-                    className="w-44 sm:w-52 pl-8 pr-6 py-1.5 text-sm rounded-lg border border-neutral-200 dark:border-neutral-600 bg-white dark:bg-neutral-700 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    autoFocus
-                  />
-                  <button
-                    onClick={() => {
-                      setShowSearch(false);
-                      setSearchQuery('');
-                      setSearchOpen(false);
-                    }}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 [--focus-offset:-2px] focus-visible:rounded focus-visible:bg-base"
-                  >
-                    {searchLoading ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <X className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-
-                  {/* Search Results Dropdown */}
-                  {searchOpen && searchResults && searchResults.length > 0 && (
-                    <div className="absolute top-full right-0 mt-1 w-72 bg-white dark:bg-neutral-800 rounded-lg shadow-lg border border-neutral-200 dark:border-neutral-700 max-h-64 overflow-auto [--focus-offset:-2px] z-50">
-                      {searchResults.map((result) => (
-                        <button
-                          key={result.symbol}
-                          onClick={() => handleSearchSelect(result.symbol)}
-                          className="w-full px-4 py-2.5 text-left hover:bg-neutral-50 dark:hover:bg-base flex justify-between items-center border-b border-neutral-100 dark:border-neutral-700 last:border-b-0 transition-colors"
-                        >
-                          <div className="flex items-center gap-3">
-                            <span className="font-semibold text-neutral-900 dark:text-neutral-50">{result.symbol}</span>
-                            <span className="text-neutral-500 dark:text-neutral-400 text-sm truncate max-w-[140px]">
-                              {result.name}
-                            </span>
-                          </div>
-                          <span className="text-xs text-neutral-400 uppercase">{result.exchange}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  {searchOpen && debouncedQuery.length > 0 && !searchLoading && searchResults && searchResults.length === 0 && (
-                    <div className="absolute top-full right-0 mt-1 w-72 bg-white dark:bg-neutral-800 rounded-lg shadow-lg border border-neutral-200 dark:border-neutral-700 p-4 text-center text-neutral-500 dark:text-neutral-400 text-sm z-50">
-                      No results found
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <button
-                  onClick={() => setShowSearch(true)}
-                  className="flex items-center gap-2 px-3 py-1.5 text-sm text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-50 rounded-lg border border-neutral-200 dark:border-neutral-700 hover:border-neutral-300 dark:hover:border-neutral-600 transition-colors"
-                >
-                  <Search className="h-4 w-4" />
-                  <span className="hidden sm:inline">Search</span>
-                  <kbd className="hidden sm:inline ml-2 px-1.5 py-0.5 text-xs bg-neutral-100 dark:bg-neutral-700 rounded">
-                    ⌘K
-                  </kbd>
-                </button>
-              )}
-            </div>
+            {/* Search. The word is hidden on narrow screens, so the button carries its own name. */}
+            {onSearch && (
+              <button
+                type="button"
+                onClick={onSearch}
+                aria-label="Search"
+                aria-haspopup="dialog"
+                className="flex items-center gap-2 px-3 py-1.5 text-sm text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-50 rounded-lg border border-neutral-200 dark:border-neutral-700 hover:border-neutral-300 dark:hover:border-neutral-600 transition-colors"
+              >
+                <Search className="h-4 w-4" />
+                <span className="hidden sm:inline">Search</span>
+                <kbd className="hidden sm:inline ml-2 px-1.5 py-0.5 text-xs bg-neutral-100 dark:bg-neutral-700 rounded">
+                  ⌘K
+                </kbd>
+              </button>
+            )}
 
             {/* User menu */}
             {!isLoading && (

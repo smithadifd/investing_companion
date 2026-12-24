@@ -224,3 +224,39 @@ describe('reduced motion', () => {
     expect(declarations(everything)).toEqual({ transition: 'none !important' });
   });
 });
+
+describe('page height', () => {
+  it('is the screen without the two bars, from one pair of variables', async () => {
+    const [page] = rulesFor(await compile('min-h-page'), '.min-h-page');
+    expect(declarations(page)).toEqual({
+      'min-height': 'calc(100svh - var(--shell-top) - var(--shell-bottom))',
+    });
+
+    const [root, ...others] = rulesFor(stylesheet, ':root');
+    expect(others).toHaveLength(0);
+    expect(declarations(root)).toMatchObject({
+      // The header's 64px and its border.
+      '--shell-top': 'calc(4rem + 1px)',
+      '--shell-bottom': '0px',
+    });
+  });
+
+  it('is written out by no page under the header', () => {
+    const sources = readdirSync(SRC, { recursive: true, encoding: 'utf8' }).filter(
+      (file) => /\.(tsx?|css)$/.test(file) && !file.includes('__tests__')
+    );
+    const holding = (text: string) =>
+      sources.filter((file) => readFileSync(path.join(SRC, file), 'utf8').includes(text)).sort();
+
+    expect(holding('100vh-4rem')).toEqual([]);
+    // These two are shown without the header.
+    expect(holding('min-h-screen')).toEqual(['app/global-error.tsx', 'app/login/page.tsx']);
+  });
+});
+
+describe('an open dialog', () => {
+  it('stops the page behind it from scrolling', () => {
+    const [rule] = rulesFor(stylesheet, 'body:has(dialog[open])');
+    expect(declarations(rule)).toEqual({ overflow: 'hidden' });
+  });
+});

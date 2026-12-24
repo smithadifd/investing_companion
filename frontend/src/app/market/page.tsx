@@ -261,7 +261,7 @@ export default function MarketOverviewPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-[calc(100vh-4rem)] bg-neutral-50 dark:bg-neutral-900">
+      <div className="min-h-page bg-neutral-50 dark:bg-neutral-900">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
           <div className="animate-pulse space-y-6">
             <div className="h-8 w-48 bg-neutral-200 dark:bg-neutral-700 rounded"></div>
@@ -279,7 +279,7 @@ export default function MarketOverviewPage() {
 
   if (error) {
     return (
-      <div className="min-h-[calc(100vh-4rem)] bg-neutral-50 dark:bg-neutral-900 flex items-center justify-center">
+      <div className="min-h-page bg-neutral-50 dark:bg-neutral-900 flex items-center justify-center">
         <div className="text-center">
           <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-50 mb-2">
             Failed to load market data
@@ -295,7 +295,7 @@ export default function MarketOverviewPage() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-neutral-50 dark:bg-neutral-900">
+    <div className="min-h-page bg-neutral-50 dark:bg-neutral-900">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
         {/* Header */}
         <div className="flex justify-between items-center mb-6">

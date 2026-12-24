@@ -107,7 +107,7 @@ export default function SettingsPage() {
 
   if (isLoading || settingsLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-900">
+      <div className="min-h-page flex items-center justify-center bg-neutral-50 dark:bg-neutral-900">
         <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
       </div>
     );
@@ -235,7 +235,7 @@ export default function SettingsPage() {
   ] as const;
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-neutral-50 dark:bg-neutral-900">
+    <div className="min-h-page bg-neutral-50 dark:bg-neutral-900">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         <div className="flex items-center gap-3 mb-8">
           <Settings className="h-8 w-8 text-blue-500" />

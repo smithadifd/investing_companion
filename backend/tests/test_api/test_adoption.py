@@ -25,6 +25,7 @@ from app.db.models.broker_import import (
     ImportKind,
     ImportStatus,
 )
+from app.main import app
 from app.services import trade as trade_module
 from app.services.adoption import FAILED_REASON
 from app.services.data_providers.yahoo import YahooFinanceProvider
@@ -535,6 +536,16 @@ class TestAdoptFailures:
 
         assert data["adopted"] == []
         assert self._symbols(data["failed"]) == ["AAA", "BBB", "CCC"]
+
+
+def test_the_api_schema_lists_both_answers_of_an_adoption():
+    """207 is set while the request runs, so the schema has to be told of it."""
+    path = "/api/v1/accounts/{account_id}/reconciliation/adopt"
+    answers = app.openapi()["paths"][path]["post"]["responses"]
+
+    assert {code for code in answers if code.startswith("2")} == {"201", "207"}
+    assert answers["207"]["content"] == answers["201"]["content"]
+    assert "`failed`" in answers["207"]["description"]
 
 
 class TestSyntheticEditAndDetachEndpoints:

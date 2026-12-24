@@ -196,7 +196,7 @@ async def _closed_trade_pairs(
         # still sort deterministically - timestamp alone is not a unique
         # key, and an unordered tie would let the narrative-prompt ordering
         # vary across otherwise identical reruns (see sibling fix in
-        # trade.py's `_recalculate_pairs`, PR #229; note `compute_metrics`
+        # trade.py's `_rebuild_pairs`, PR #229; note `compute_metrics`
         # aggregates over the set and was never affected by this).
         .order_by(Trade.executed_at, TradePair.id)
     )

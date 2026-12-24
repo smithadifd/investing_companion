@@ -1,13 +1,14 @@
 """FIFO pairing must be deterministic when two trades share one ``executed_at``.
 
-``TradeService._recalculate_pairs`` builds its FIFO queue with
-``select(Trade)....order_by(Trade.executed_at)`` (trade.py). Timestamp alone
-is not a unique key - two opening trades imported (or hand-entered) with an
-identical ``executed_at`` sort in whatever order Postgres happens to return
-them for a tie, which is not guaranteed by SQL to be insertion order. That
-makes ``trade_pairs`` / realized P&L non-deterministic across otherwise
-identical runs. The fix adds ``Trade.id`` as a secondary sort key, which IS
-guaranteed by SQL semantics regardless of physical row layout.
+``TradeService._rebuild_pairs`` builds its FIFO queue with
+``select(Trade)....order_by(Trade.executed_at, Trade.id)`` (trade.py).
+Timestamp alone is not a unique key - two opening trades imported (or
+hand-entered) with an identical ``executed_at`` would sort in whatever order
+Postgres happens to return them for a tie, which is not guaranteed by SQL to
+be insertion order. That would make ``trade_pairs`` / realized P&L
+non-deterministic across otherwise identical runs. ``Trade.id`` as the
+secondary sort key IS guaranteed by SQL semantics regardless of physical row
+layout.
 
 To make the bug reproducible against a real Postgres backend (not just
 theoretically possible), the two opening trades below are inserted with their
@@ -92,7 +93,7 @@ class TestFifoTimestampTiebreak:
         assert trade_a.id < trade_b.id, "test setup: A must have the lower id"
 
         # Closing SELL via the real service entry point - this is what
-        # triggers TradeService._recalculate_pairs (trade.py:444).
+        # runs TradeService._rebuild_pairs.
         await service.create_trade(
             test_user.id,
             TradeCreate(

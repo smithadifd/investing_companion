@@ -248,7 +248,7 @@ export default function SettingsPage() {
           {/* Sidebar tabs. While they scroll sideways, the padding is room for the focus
               ring, which would be cut off; the negative margin takes it back. */}
           <div
-            onFocus={showFocusedInRow}
+            ref={showFocusedInRow}
             className="-mx-1 -mt-1 md:m-0 md:w-48 flex md:flex-col gap-2 overflow-x-auto md:overflow-x-visible px-1 pt-1 pb-2 md:p-0"
           >
             {tabs.map((tab) => (

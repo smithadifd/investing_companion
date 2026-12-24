@@ -359,7 +359,7 @@ export default function RatiosPage() {
         {/* Category Filter. The padding is room for the focus ring, which the
             scrolling row would cut off; the negative margin takes it back. */}
         <div
-          onFocus={showFocusedInRow}
+          ref={showFocusedInRow}
           className="flex gap-2 -mx-1 -mt-1 mb-6 overflow-x-auto px-1 pt-1 pb-2"
         >
           {categories.map((cat) => (

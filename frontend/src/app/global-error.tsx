@@ -8,7 +8,7 @@ import './globals.css';
 export default function GlobalError({ reset }: { reset: () => void }) {
   return (
     <html lang="en" className="dark">
-      <body className="min-h-screen bg-neutral-900 px-4 py-16 text-center text-neutral-50">
+      <body className="min-h-screen bg-base px-4 py-16 text-center text-primary">
         <p>Something went wrong and this page could not be shown.</p>
         <button
           type="button"

@@ -6,3 +6,24 @@
 :root {
   color-scheme: dark;
 }
+
+/*
+ * The one focus ring of the app: the accent, 2px away from the control. Tailwind
+ * draws `focus:ring-*` and its offset as shadows through the two variables, so
+ * emptying them keeps a control from showing a second ring.
+ */
+:focus-visible {
+  outline: 2px solid #2563eb !important;
+  outline-offset: 2px !important;
+  --tw-ring-offset-shadow: 0 0 #0000 !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+}
+
+/* Loading spinners are animations, not transitions, and keep turning. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
+  }
+}

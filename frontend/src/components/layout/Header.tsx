@@ -4,7 +4,6 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  TrendingUp,
   User,
   Settings,
   LogOut,
@@ -26,6 +25,7 @@ import {
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { useDebounce } from '@/lib/hooks/useDebounce';
 import { useEquitySearch } from '@/lib/hooks/useEquity';
+import { BrandMark } from './BrandMark';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -153,8 +153,13 @@ export function Header() {
               <Menu className="h-5 w-5" />
             </button>
 
-            <Link href="/" className="flex items-center gap-2.5 font-semibold text-neutral-900 dark:text-neutral-50">
-              <TrendingUp className="h-6 w-6 text-blue-500" />
+            {/* The words are hidden on narrow screens, so the link carries its own name. */}
+            <Link
+              href="/"
+              aria-label="Investing Companion"
+              className="flex items-center gap-2.5 font-semibold text-neutral-900 dark:text-neutral-50"
+            >
+              <BrandMark className="h-6 w-6" />
               <span className="hidden sm:inline text-lg">Investing Companion</span>
             </Link>
 
@@ -322,7 +327,7 @@ export function Header() {
                 className="flex items-center gap-2 font-semibold text-neutral-900 dark:text-neutral-50"
                 onClick={() => setShowMobileMenu(false)}
               >
-                <TrendingUp className="h-6 w-6 text-blue-500" />
+                <BrandMark className="h-6 w-6" />
                 <span>Investing Companion</span>
               </Link>
               <button

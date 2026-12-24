@@ -128,7 +128,7 @@ describe('RatioChart series construction', () => {
       expect(calls.length).toBeGreaterThan(0);
       for (const [, options] of calls) {
         expect(options).toMatchObject({
-          layout: { background: { color: '#262626' }, textColor: '#a3a3a3' },
+          layout: { background: { color: '#171717' }, textColor: '#a3a3a3' },
           grid: { vertLines: { color: '#404040' }, horzLines: { color: '#404040' } },
           rightPriceScale: { borderColor: '#404040' },
           timeScale: { borderColor: '#404040' },

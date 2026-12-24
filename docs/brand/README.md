@@ -9,7 +9,8 @@ level with where it began. It shows the market moving without promising a direct
 - A smooth, even wave is avoided on purpose: it reads as sound, not price.
 - No handle. With a handle the circle becomes a magnifying glass, which reads as search.
 - Blue rather than green, because green already means gain inside the app.
-- The SVG has a transparent background. The app's dark pages use `neutral-900` (`#171717`).
+- The SVG has a transparent background. The app's pages use `base` (`#0a0a0a`),
+  with cards on `#171717`.
 
 Checked at 16, 32 and 128 px on `#171717` and on white. The line still reads at 16 px on both.
 

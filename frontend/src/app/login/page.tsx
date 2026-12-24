@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { TrendingUp, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { BrandMark } from '@/components/layout/BrandMark';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { useRegistrationStatus } from '@/lib/hooks/useAuth';
 import { api } from '@/lib/api/client';
@@ -78,7 +79,7 @@ export default function LoginPage() {
         <div className="bg-white dark:bg-neutral-800 rounded-xl shadow-lg border border-neutral-200 dark:border-neutral-700 p-8">
           {/* Logo */}
           <div className="flex items-center justify-center gap-2.5 mb-8">
-            <TrendingUp className="h-8 w-8 text-blue-500" />
+            <BrandMark className="h-8 w-8" />
             <span className="text-xl font-semibold text-neutral-900 dark:text-neutral-50">
               Investing Companion
             </span>

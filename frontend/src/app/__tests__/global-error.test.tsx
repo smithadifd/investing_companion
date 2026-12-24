@@ -15,6 +15,9 @@ describe('the page shown when the app itself fails', () => {
     const page = new DOMParser().parseFromString(markup, 'text/html');
 
     expect(page.documentElement.getAttribute('class')).toBe('dark');
+    expect([...page.body.classList]).toEqual(
+      expect.arrayContaining(['bg-base', 'text-primary'])
+    );
     expect(page.body.textContent).toContain('Something went wrong and this page could not be shown.');
     // The root layout is not rendered with this page, so it loads the styles itself.
     expect(stylesheet.loaded).toBe(true);

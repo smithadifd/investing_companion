@@ -121,7 +121,7 @@ export function PulseRow({
         className="flex min-h-14 items-center justify-between gap-3 py-2 hover:bg-neutral-50 dark:hover:bg-neutral-700/50"
       >
         <span className="min-w-0">
-          <span className="block font-mono text-[15px] font-medium text-neutral-900 dark:text-neutral-50">
+          <span className="block font-symbol text-[15px] font-medium text-neutral-900 dark:text-neutral-50">
             {symbol}
           </span>
           <span className={`block truncate text-xs ${SECONDARY}`}>{name}</span>

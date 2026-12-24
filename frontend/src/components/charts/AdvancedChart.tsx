@@ -70,7 +70,7 @@ const INDICATOR_COLORS = {
 };
 
 const CHART_COLORS = {
-  background: '#1f2937',
+  background: '#171717',
   text: '#9ca3af',
   grid: '#374151',
   border: '#374151',

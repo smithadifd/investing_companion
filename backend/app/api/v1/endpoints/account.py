@@ -423,6 +423,16 @@ async def get_account_transaction_reconciliation(
     "/{account_id}/reconciliation/adopt",
     response_model=DataResponse[AdoptionResponse],
     status_code=status.HTTP_201_CREATED,
+    responses={
+        status.HTTP_207_MULTI_STATUS: {
+            "model": DataResponse[AdoptionResponse],
+            "description": (
+                "At least one stock failed and is named in `failed`. Same body "
+                "as 201; every other stock is reported in `adopted` or "
+                "`skipped` as usual, or in neither when nothing differed."
+            ),
+        }
+    },
 )
 async def adopt_reconciliation(
     account_id: int,
@@ -443,7 +453,7 @@ async def adopt_reconciliation(
     and the partial unique index enforces idempotency).
 
     Each stock is stored on its own. When one or more fail, the answer is 207
-    instead of 201 and names them in ``failed``; the others are stored.
+    instead of 201 and names them in ``failed``; they do not stop the others.
     """
     account = await account_service.get_account(account_id, current_user.id)
     if account is None:

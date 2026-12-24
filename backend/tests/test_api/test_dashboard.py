@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models.price_history import PriceHistory
 from app.db.models.watchlist import WatchlistItem
 from app.schemas.dashboard import NeedsAttentionKind
+from app.services.equity import EquityService
 from app.services.needs_attention import (
     build_needs_attention,
     format_needs_attention_lines,
@@ -187,10 +188,17 @@ class TestDashboardEndpoint:
         assert (await client.get("/api/v1/dashboard/exposure")).status_code == 401
 
     async def test_exposure_returns_catalyst_clusters(
-        self, authed_client: AsyncClient, db: AsyncSession, test_user
+        self, authed_client: AsyncClient, db: AsyncSession, test_user, monkeypatch
     ):
         from tests.factories import create_test_trade, create_test_watchlist_item
 
+        asked: list[str] = []
+
+        async def no_quote(self, symbol: str):
+            asked.append(symbol)
+            return None
+
+        monkeypatch.setattr(EquityService, "get_quote", no_quote)
         equity = await create_test_equity(db, symbol="EXPO")
         wl = await create_test_watchlist(db, name="Cat")
         await create_test_watchlist_item(db, wl, equity, catalyst_tags=["theme z"])
@@ -201,3 +209,4 @@ class TestDashboardEndpoint:
         assert response.status_code == 200
         catalysts = response.json()["data"]["catalysts"]
         assert any(c["catalyst"] == "theme z" for c in catalysts)
+        assert asked == ["EXPO"]  # the route read its quote from the stub

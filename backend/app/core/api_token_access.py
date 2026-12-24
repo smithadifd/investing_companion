@@ -20,6 +20,7 @@ may use ``{id}`` / ``{symbol}`` / ``{uuid}``; see ``_PLACEHOLDERS``).
 
 import logging
 import re
+from urllib.parse import unquote_to_bytes
 
 from fastapi.security.utils import get_authorization_scheme_param
 from starlette.datastructures import Headers
@@ -122,21 +123,62 @@ def normalize_template(path: str) -> str:
 
 API_TOKEN_ROUTE_DENIED_DETAIL = "API tokens cannot access this endpoint"
 
-# Anything token-shaped: the prefix followed by the URL-safe characters a token
-# is made of. Used to scrub client-controlled text before it is logged.
+# Where a token starts. Used to scrub client-controlled text before it is logged.
 # The server decodes a path once, so a token that was percent-encoded more than
 # once arrives still encoded: each prefix character also matches as "%69" or
-# "%2569", and "%" counts as part of the token.
+# "%2569".
 _PREFIX_ANY_SPELLING = "".join(
     f"(?:{re.escape(c)}|%(?:25)*(?i:{ord(c):02x}))" for c in API_TOKEN_PREFIX
 )
-_TOKEN_SHAPED = re.compile(_PREFIX_ANY_SPELLING + r"[A-Za-z0-9_%\-]*")
+_TOKEN_START = re.compile(_PREFIX_ANY_SPELLING)
 _REDACTED = "ict_[redacted]"
+_MAX_DECODE_ROUNDS = 10
+
+
+def _fully_decoded(text: str) -> bytes | None:
+    """``text`` percent-decoded until it no longer changes.
+
+    None if it still changes after ``_MAX_DECODE_ROUNDS`` rounds. Only to be
+    looked at, never logged: it can hold line breaks.
+    """
+    raw = text.encode("utf-8", "surrogatepass")
+    for _ in range(_MAX_DECODE_ROUNDS + 1):
+        decoded = unquote_to_bytes(raw)
+        if decoded == raw:
+            return raw
+        raw = decoded
+    return None
 
 
 def redact_tokens(text: str) -> str:
-    """Replace every token-shaped substring of ``text`` so it is safe to log."""
-    return _TOKEN_SHAPED.sub(_REDACTED, text)
+    """Return ``text`` without any API token, so that it is safe to log.
+
+    Text without a token comes back unchanged. From the first token on, the rest
+    is dropped: a token cut by "/" or "." would leave its second part behind.
+    If what is left still spells the prefix once decoded (an escape can itself be
+    escaped, as in "%6%39" for "i"), or cannot be decoded to the end, the whole
+    text is replaced.
+    """
+    found = _TOKEN_START.search(text)
+    kept = text if found is None else text[: found.start()]
+    decoded = _fully_decoded(kept)
+    if decoded is None or API_TOKEN_PREFIX.encode() in decoded:
+        return _REDACTED
+    return text if found is None else kept + _REDACTED
+
+
+# "WEBSOCKET" is this module's own word for a WebSocket handshake.
+_LOGGABLE_METHODS = frozenset(
+    {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "WEBSOCKET"}
+)
+
+
+def loggable_method(method: str) -> str:
+    """``method`` if it is one of the usual ones, else "other".
+
+    The caller chooses the method, and it can be any text.
+    """
+    return method if method in _LOGGABLE_METHODS else "other"
 
 
 def route_path(scope: Scope) -> str:
@@ -217,7 +259,7 @@ class ApiTokenRouteGuardMiddleware:
                 if required_scope(method, path) is None:
                     logger.warning(
                         "API token refused for non-allow-listed route %s %s",
-                        method,
+                        loggable_method(method),
                         redact_tokens(path),
                     )
                     if scope["type"] == "websocket":

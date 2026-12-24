@@ -283,8 +283,8 @@ async def seed_trades(db, user_id: int) -> None:
 
 
 async def seed_alerts(db, user_id: int) -> None:
-    """Create sample alerts."""
-    result = await db.execute(select(Alert).limit(1))
+    """Create the demo user's sample alerts, unless that user already has any."""
+    result = await db.execute(select(Alert).where(Alert.user_id == user_id).limit(1))
     if result.scalar_one_or_none():
         print("Alerts already exist, skipping")
         return
@@ -299,6 +299,7 @@ async def seed_alerts(db, user_id: int) -> None:
     for symbol, name, alert_name, condition, threshold, active in alert_data:
         equity_id = await ensure_equity(db, symbol, name)
         alert = Alert(
+            user_id=user_id,
             name=alert_name,
             equity_id=equity_id,
             condition_type=condition,

@@ -17,7 +17,7 @@ Two tables are involved.
 
 ## The algorithm
 
-The matching function is `TradeService._recalculate_pairs(user_id, equity_id)` in `backend/app/services/trade.py`. For a single equity it does this:
+The matching function is `TradeService._rebuild_pairs(user_id, equity_id)` in `backend/app/services/trade.py`. For a single equity it does this:
 
 1. Deletes every existing `TradePair` row for that `(user_id, equity_id)`.
 2. Loads every `Trade` for that `(user_id, equity_id)`, ordered by `executed_at` ascending with `id` as a secondary sort key, so trades sharing a timestamp still sort deterministically.
@@ -63,7 +63,7 @@ Matching runs synchronously inside the request that mutated the data. There is n
 - `update_trade` calls it after writing the edit, against the trade's current `equity_id`.
 - `delete_trade` captures `equity_id` before deletion and calls it after the row is gone.
 
-Each one stores the trade change and the new matches in a single commit. If matching fails, neither is stored and the caller gets the error.
+Each one stores the trade change and the new matches in a single commit. If matching fails, neither is stored and the caller gets the error. If the connection to the database breaks during the commit itself, the caller cannot know whether both were stored or neither.
 
 This means a mutation on one equity never touches pairs for another equity, and the API endpoints that trigger it are `POST /api/v1/trades`, `PUT /api/v1/trades/{trade_id}`, and `DELETE /api/v1/trades/{trade_id}` (all declared in `backend/app/api/v1/endpoints/trade.py`). The read-only `GET /api/v1/trades/pairs` endpoint never triggers recalculation; it just reads whatever the last mutation produced.
 
@@ -82,4 +82,4 @@ Shorts use a separate queue but the same algorithm. A `short` trade opens a lot 
 
 ## Testing
 
-`_recalculate_pairs` itself is covered across several files in `backend/tests/test_services/`, not one single `test_trade_service.py`: `test_trade_fifo_tiebreak.py` (same-timestamp ordering), `test_trade_fees.py` (fee netting into `realized_pnl`), and `test_trade_positions.py` (per-account partitioning, e.g. `test_fifo_matching_stays_within_account`). Two more files cover closely related but distinct code, not `_recalculate_pairs` directly: `test_open_lots.py` tests `_get_open_lots`, the read-only sibling walk used for basis reconciliation, and `test_trade_journal_pair_order.py` tests `_closed_trade_pairs` in `trade_journal.py` — deterministic *display* ordering of already-computed pairs for the journal narrative, not FIFO matching itself.
+`_rebuild_pairs` itself is covered across several files in `backend/tests/test_services/`, not one single `test_trade_service.py`: `test_trade_fifo_tiebreak.py` (same-timestamp ordering), `test_trade_fees.py` (fee netting into `realized_pnl`), and `test_trade_positions.py` (per-account partitioning, e.g. `test_fifo_matching_stays_within_account`). Two more files cover closely related but distinct code, not `_rebuild_pairs` directly: `test_open_lots.py` tests `_get_open_lots`, the read-only sibling walk used for basis reconciliation, and `test_trade_journal_pair_order.py` tests `_closed_trade_pairs` in `trade_journal.py` — deterministic *display* ordering of already-computed pairs for the journal narrative, not FIFO matching itself.

@@ -9,6 +9,7 @@ on:
       - '**/*.md'
       - '.github/workflows/docs-site.yml'
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore:
       - 'docs-site/**'
       - 'docs/**'
@@ -50,10 +51,10 @@ jobs:
           --health-retries 5
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.12"
           cache: pip
@@ -69,6 +70,11 @@ jobs:
           shellcheck scripts/deploy-demo.sh scripts/test-deploy-demo.sh
           python3 -m pytest scripts/test_deploy_demo.py -q
 
+      - name: Validate production deploy
+        run: |
+          shellcheck --severity=warning scripts/deploy-recomputer.sh scripts/test-deploy-recomputer.sh
+          bash scripts/test-deploy-recomputer.sh
+
       - name: Validate backup and restore scripts
         run: |
           shellcheck scripts/backup.sh scripts/restore.sh scripts/test-backup-restore.sh
@@ -76,6 +82,9 @@ jobs:
 
       - name: Lint with ruff
         run: ruff check backend/
+
+      - name: Check formatting with ruff
+        run: ruff format --check backend/
 
       - name: Run tests
         env:
@@ -96,10 +105,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Set up Node 22
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version-file: frontend/.nvmrc
           cache: npm
@@ -131,7 +140,7 @@ jobs:
     needs: [backend, frontend]
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Build backend image
         run: docker build -f ../docker/Dockerfile.backend.prod -t investing-backend:ci .

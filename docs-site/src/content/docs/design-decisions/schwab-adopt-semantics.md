@@ -59,6 +59,8 @@ Fields on the trade record, and why each is new: `Trade` today (`trade.py:40-89`
 
 - [x] RATIFIED (Andrew, 2026-07-23) / - [ ] AMENDED: ___
 
+*Note (2026-12-23): this corrects names and facts and changes no decision. The following is new behaviour of the code, not part of what was ratified: if the connection to the database breaks during the commit that stores an adopted trade and its matches, the caller cannot know whether both were stored or neither was.*
+
 ## 3. Basis math: FIFO-remaining-lots, not net-cash
 
 **Recommendation: "IC basis" for reconciliation purposes is the weighted-average price of still-open FIFO lots, computed by extending the existing FIFO walk — never `PositionSummary.avg_cost_basis`.**
@@ -82,6 +84,8 @@ Two prerequisites the helper's spec must pin, since it's a fresh implementation 
 *Note on `fifo-matching.md`: that page's "Edge cases and known gaps" section claims fees are ignored in realized P&L and that no account partitioning or tests exist. All three claims are stale — `_recalculate_pairs` nets both legs' commissions into `realized_pnl` (`trade.py:474-480`, `:520-523`), partitions FIFO queues by `account_id` (`trade.py:454-455`), and `backend/tests/test_services/test_trade_positions.py` covers exactly that partitioning. The calculations described here are grounded in `trade.py` and its tests.*
 
 - [x] RATIFIED (Andrew, 2026-07-23) / - [ ] AMENDED: ___
+
+*Note (2026-12-23): this corrects names and facts and changes no decision. The FIFO walk that this section places in `_recalculate_pairs` is now in `TradeService._rebuild_pairs`; `_recalculate_pairs` is the wrapper that locks, calls it and commits. The walk orders trades by `(executed_at, id)`. The `trade.py` line numbers in this section are out of date. What the closing note above says about `fifo-matching.md` no longer describes that page: it now says that fees are netted into `realized_pnl`, that FIFO queues are partitioned by account, and which tests cover the walk.*
 
 ## 4. Account-hash ↔ account mapping lifecycle
 

@@ -15,7 +15,7 @@ affected by this bug.
 
 Modeled on ``tests/test_services/test_trade_fifo_tiebreak.py`` (PR #229),
 which fixed the sibling non-determinism in
-``TradeService._recalculate_pairs``. As there, the fix adds the primary-key
+``TradeService._rebuild_pairs``. As there, the fix adds the primary-key
 column as a secondary sort key: ``.order_by(Trade.executed_at,
 TradePair.id)`` - guaranteed by SQL semantics to break the tie the same way
 every time, regardless of physical row layout.

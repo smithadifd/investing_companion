@@ -179,7 +179,7 @@ Response:
 
 Every answer that shows a watchlist item carries `latest_close` and
 `latest_close_at`: the newest stored daily close and its time, both null when no
-price is stored. `GET /watchlists/{watchlist_id}/export` is the exception: its
+price is stored. `GET /watchlists/{id}/export` is the exception: its
 items are `WatchlistExportItem` and carry neither field.
 
 **POST /watchlists**
@@ -236,8 +236,8 @@ Response:
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/import/watchlist` | Import watchlist from file |
-| GET | `/export/watchlist/{id}` | Export watchlist |
+| POST | `/watchlists/import` | Import a watchlist from JSON |
+| GET | `/watchlists/{id}/export` | Export watchlist |
 | GET | `/export/contract-docs` | The advisor contract docs (`handoff-schema.md`, `advisor-actions.md`) as deployed |
 
 **GET /export/contract-docs**
@@ -263,26 +263,59 @@ Same auth as the pack: a login session, or an API token with `pack:read`.
 still served) if it differs from the pack's version constant. Answers 503 if a
 doc is not available on the deployment.
 
-**POST /import/watchlist**
+**POST /watchlists/import**
 ```
-Content-Type: multipart/form-data
-  file: (CSV or JSON file)
-  watchlist_id: int (optional, creates new if not provided)
+Request (WatchlistImport):
+{
+  "name": "Uranium Plays",
+  "description": "Nuclear renaissance thesis",
+  "items": [
+    {
+      "symbol": "CCJ",
+      "notes": "Largest pure-play uranium producer",
+      "target_price": 75.00,
+      "thesis": "Supply deficit"
+    }
+  ]
+}
 
-CSV Format:
-symbol,notes,target_price,thesis
-AAPL,Core holding,200,Long-term compounder
-CCJ,Uranium play,75,Nuclear thesis
-
-Response:
+Response (201, DataResponse of WatchlistResponse):
 {
   "data": {
-    "watchlist_id": 1,
-    "imported": 10,
-    "skipped": 2,
-    "errors": [
-      {"symbol": "INVALID", "error": "Symbol not found"}
-    ]
+    "id": 1,
+    "name": "Uranium Plays",
+    "description": "Nuclear renaissance thesis",
+    "is_default": false,
+    "items": [
+      {
+        "id": 1,
+        "watchlist_id": 1,
+        "equity_id": 1,
+        "notes": "Largest pure-play uranium producer",
+        "target_price": 75.00,
+        "thesis": "Supply deficit",
+        "track_calendar": true,
+        "entry_zones": [],
+        "zone_statuses": [],
+        "catalyst_tags": [],
+        "added_at": "2025-01-31T12:00:00Z",
+        "equity": {
+          "id": 1,
+          "symbol": "CCJ",
+          "name": "Cameco Corporation",
+          "exchange": null,
+          "sector": null
+        },
+        "quote": null,
+        "latest_close": null,
+        "latest_close_at": null
+      }
+    ],
+    "created_at": "2025-01-31T12:00:00Z",
+    "updated_at": "2025-01-31T12:00:00Z"
+  },
+  "meta": {
+    "timestamp": "2025-01-31T12:00:00Z"
   }
 }
 ```

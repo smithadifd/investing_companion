@@ -11,7 +11,7 @@ from app.core.api_token_access import (
     API_TOKEN_ROUTE_DENIED_DETAIL,
     SCOPE_ADVISOR_WRITE,
     SCOPE_PACK_READ,
-    required_scope,
+    accepted_scopes,
 )
 from app.schemas.equity import QuoteResponse
 from app.services.auth import AuthService
@@ -138,7 +138,7 @@ async def test_symbol_on_no_watchlist_is_empty(
 
 
 def test_route_is_not_on_the_api_token_allow_list():
-    assert required_scope("GET", f"{URL}/AAPL") is None
+    assert accepted_scopes("GET", f"{URL}/AAPL") is None
 
 
 async def test_api_token_is_refused(client: AsyncClient, db: AsyncSession, test_user):

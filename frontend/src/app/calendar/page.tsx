@@ -578,7 +578,7 @@ export default function CalendarPage() {
                 <div
                   role="group"
                   aria-label="Calendar view"
-                  className="flex items-center gap-1 bg-neutral-100 dark:bg-neutral-700 rounded-lg p-1 flex-shrink-0"
+                  className="flex items-center gap-1 bg-neutral-100 dark:bg-base rounded-lg p-1 flex-shrink-0"
                 >
                   <button
                     type="button"

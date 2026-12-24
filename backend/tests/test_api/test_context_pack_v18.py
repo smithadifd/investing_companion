@@ -13,10 +13,12 @@ from app.db.models.watchlist import WatchlistItem
 from app.schemas.context_pack import SCHEMA_VERSION, ContextPack
 from app.schemas.trigger import TriggerCreate
 from app.services.context_pack import ContextPackService
+from app.services.equity import EquityService
 from app.services.trigger import TriggerService
 from tests.factories import (
     create_test_alert,
     create_test_equity,
+    create_test_trade,
     create_test_watchlist,
     create_test_watchlist_item,
 )
@@ -203,6 +205,42 @@ class TestPack18Fields:
         assert zone.id == seeded["zone_item"].id
         assert zone.latest_close is None
         assert zone.latest_close_at is None
+
+    async def test_closes_signal_and_totals_of_ones_own_data(
+        self, db: AsyncSession, test_user, monkeypatch
+    ):
+        """The whole target, playbook and totals parts, value by value."""
+
+        async def no_quote(self, symbol):
+            return None
+
+        monkeypatch.setattr(EquityService, "get_quote", no_quote)
+        seeded = await _seed(db, test_user)
+        held = await create_test_equity(db, symbol="V18P")
+        await create_test_trade(db, held, test_user)
+
+        pack = (await ContextPackService(db).build(test_user.id)).model_dump(
+            mode="json"
+        )
+
+        closes = {
+            t["symbol"]: (
+                t["latest_close"],
+                t["latest_close_at"],
+                t["percent_to_target"],
+                [z["status"] for z in t["entry_zones"]],
+            )
+            for t in pack["watchlist_targets"]
+        }
+        assert closes == {
+            "V18T": ("100.000000", "2026-01-14T21:00:00Z", "20.0", []),
+            "V18Z": (None, None, None, ["unknown"]),
+        }
+        playbook = [(t["signal"], t["linked_alert_ids"]) for t in pack["triggers"]]
+        assert playbook == [("armed", [seeded["alert"].id])]
+        assert Decimal(pack["total_invested"]) == Decimal("1000")
+        assert Decimal(pack["portfolio_value"]) == 0
+        assert Decimal(pack["trade_summary"]["total_unrealized_pnl"]) == 0
 
     async def test_latest_close_at_belongs_to_the_newest_close(
         self, db: AsyncSession, test_user

@@ -546,14 +546,16 @@ class TradeService:
         return [p for p in positions if p.quantity != 0]
 
     async def get_portfolio(
-        self, user_id: UUID, by_account: bool = False
+        self, user_id: UUID, by_account: bool = False, with_quotes: bool = True
     ) -> PortfolioSummary:
         """Get portfolio summary with all positions.
 
         With ``by_account`` the positions list is split per (account, equity);
         the rollup totals are summed from those disjoint partitions.
         """
-        positions = await self._calculate_positions(user_id, by_account=by_account)
+        positions = await self._calculate_positions(
+            user_id, with_quotes=with_quotes, by_account=by_account
+        )
 
         # Sum up totals
         total_invested = sum(p.total_cost for p in positions)
@@ -585,17 +587,23 @@ class TradeService:
         )
 
     async def get_portfolio_view(
-        self, user_id: UUID, by_account: bool = False
+        self, user_id: UUID, by_account: bool = False, with_quotes: bool = True
     ) -> PortfolioSummary:
         """The portfolio as the app shows it: with no price at all, no total.
 
         ``get_portfolio`` totals to 0 when no open position has a price, and the
-        context pack exports that total, so it stays as it is there. On screen a
-        0 would read as a worthless portfolio.
+        context pack exports those totals, so they stay as they are there. On
+        screen a 0 would read as a worthless portfolio, or as one without a gain.
+
+        Without quotes no price is asked for, and no total that needs one is
+        given.
         """
-        portfolio = await self.get_portfolio(user_id, by_account=by_account)
-        if 0 < portfolio.position_count == portfolio.unpriced_count:
+        portfolio = await self.get_portfolio(
+            user_id, by_account=by_account, with_quotes=with_quotes
+        )
+        if not with_quotes or 0 < portfolio.position_count == portfolio.unpriced_count:
             portfolio.current_value = None
+            portfolio.total_unrealized_pnl = None
         return portfolio
 
     async def get_performance(

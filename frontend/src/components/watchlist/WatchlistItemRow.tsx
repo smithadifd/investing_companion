@@ -50,7 +50,7 @@ export function WatchlistItemRow({
       <td className="p-4">
         <Link
           href={`/equity/${item.equity.symbol}`}
-          className="hover:text-blue-500 transition-colors"
+          className="block hover:text-blue-500 transition-colors"
         >
           <div className="flex items-center gap-1.5">
             <span className="font-semibold text-neutral-900 dark:text-neutral-50">
@@ -142,8 +142,10 @@ export function WatchlistItemRow({
       className={`sm:hidden border-b border-neutral-200 dark:border-neutral-700 last:border-0 ${rowBgClass}`}
     >
       <td colSpan={TABLE_COLUMNS} className="px-4 pb-3 pt-0">
-        {/* Keep phone content inside the scrollport: page gutters + cell padding + borders. */}
-        <div className="sticky left-0 w-full max-w-[calc(100vw-4rem-2px)]">
+        {/* Keep phone content inside the scrollport: page gutters + cell padding + borders.
+            It sticks at the cell padding, where it starts, so that the card does not cut
+            off the button's focus ring once the table has scrolled sideways. */}
+        <div className="sticky left-4 w-full max-w-[calc(100vw-4rem-2px)]">
           {zones.length > 0 && (
             <div className="mb-1">
               <ZoneStatusChips zones={zones} />

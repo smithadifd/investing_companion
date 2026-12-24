@@ -64,7 +64,9 @@ export function AlertHistoryList({ history }: AlertHistoryListProps) {
 
   return (
     <div className="bg-white dark:bg-neutral-800 rounded-lg border border-neutral-200 dark:border-neutral-700 overflow-hidden">
-      <div className="overflow-x-auto">
+      {/* No control inside, so the box itself takes the focus when it scrolls. The
+          card cuts off what is outside; the ring is drawn inside. */}
+      <div className="overflow-x-auto [--focus-offset:-2px]">
         <table className="w-full">
           <thead>
             <tr className="border-b border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-700/50">

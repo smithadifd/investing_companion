@@ -19,10 +19,15 @@ body:has(dialog[open]) {
  * The one focus ring of the app: the accent, 2px away from the control. Tailwind
  * draws `focus:ring-*` and its offset as shadows through the two variables, so
  * emptying them keeps a control from showing a second ring.
+ *
+ * A list that scrolls or clips cuts off a ring outside its full-width rows. Give
+ * that list the class `[--focus-offset:-2px]`, and its rows draw the ring inside.
+ * Not where a control can be blue: the ring would vanish on it. Such a row gets
+ * 4px of padding instead.
  */
 :focus-visible {
   outline: 2px solid #2563eb !important;
-  outline-offset: 2px !important;
+  outline-offset: var(--focus-offset, 2px) !important;
   --tw-ring-offset-shadow: 0 0 #0000 !important;
   --tw-ring-shadow: 0 0 #0000 !important;
 }

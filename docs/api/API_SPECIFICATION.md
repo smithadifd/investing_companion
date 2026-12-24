@@ -177,6 +177,10 @@ Response:
 | PUT | `/watchlists/{id}/items/{item_id}` | Update watchlist item |
 | DELETE | `/watchlists/{id}/items/{item_id}` | Remove item |
 
+Every answer that shows a watchlist item carries `latest_close` and
+`latest_close_at`: the newest stored daily close and its time, both null when no
+price is stored.
+
 **POST /watchlists**
 ```
 Request:
@@ -445,6 +449,7 @@ Response:
 | DELETE | `/alerts/{id}` | Delete alert |
 | POST | `/alerts/{id}/toggle` | Toggle active status |
 | GET | `/alerts/{id}/history` | Get trigger history |
+| GET | `/alerts/history` | Trigger history of all alerts (`limit` 1-500, default 100; `offset` from 0) |
 
 **POST /alerts**
 ```
@@ -606,6 +611,7 @@ Query Params:
 | GET | `/portfolio/positions` | Get current positions |
 | GET | `/portfolio/summary` | Get P&L summary |
 | GET | `/portfolio/performance` | Get performance metrics |
+| GET | `/trades/portfolio` | Positions and totals; `include_quotes=false` asks for no price and leaves every field that needs one null |
 
 **GET /portfolio/positions**
 ```

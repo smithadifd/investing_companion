@@ -125,6 +125,7 @@ async def get_portfolio(
     by_account: bool = Query(
         False, description="Split positions per (account, equity) with account context"
     ),
+    include_quotes: bool = Query(True, description="Include current prices"),
     current_user: User = Depends(get_current_user),
     service: TradeService = Depends(get_trade_service),
 ) -> DataResponse[PortfolioSummary]:
@@ -135,9 +136,13 @@ async def get_portfolio(
     Current prices are fetched for unrealized P&L calculation. With
     `by_account`, the same ticker in two accounts is two distinct positions.
     `unpriced_count` says how many open positions the totals leave out; when no
-    open position has a price, `current_value` and `day_change` are null.
+    open position has a price, `current_value`, `total_unrealized_pnl` and
+    `day_change` are null. With `include_quotes=false` no price is asked for, and
+    every field that needs one is null.
     """
-    portfolio = await service.get_portfolio_view(current_user.id, by_account=by_account)
+    portfolio = await service.get_portfolio_view(
+        current_user.id, by_account=by_account, with_quotes=include_quotes
+    )
     return DataResponse(data=portfolio, meta=ResponseMeta.now())
 
 

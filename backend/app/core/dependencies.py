@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.api_token_access import (
     API_TOKEN_ROUTE_DENIED_DETAIL,
     is_api_token,
+    loggable_method,
     redact_tokens,
     required_scope,
     route_path,
@@ -83,7 +84,7 @@ async def _principal_from_api_token(
             "API token id=%s prefix=%s lacks the scope for %s %s",
             api_token.id,
             api_token.token_prefix,
-            request.method,
+            loggable_method(request.method),
             redact_tokens(route_path(request.scope)),
         )
         raise HTTPException(
@@ -100,7 +101,7 @@ async def _principal_from_api_token(
         api_token.id,
         api_token.token_prefix,
         user.id,
-        request.method,
+        loggable_method(request.method),
         redact_tokens(route_path(request.scope)),
     )
     return Principal(user=user, api_token=api_token)
@@ -260,10 +261,9 @@ def _is_trusted_proxy(ip: str | None) -> bool:
             if addr in ipaddress.ip_network(entry, strict=False):
                 return True
         except ValueError:
-            # The position in the parsed list: empty parts of a comma-separated
-            # value are dropped before this and are not counted.
             logger.warning(
-                "Ignoring malformed TRUSTED_PROXIES entry %d: not an address or network",
+                "Ignoring malformed TRUSTED_PROXIES entry %d: not an address or network "
+                "(empty parts of a comma-separated value are not counted)",
                 position,
             )
     return False

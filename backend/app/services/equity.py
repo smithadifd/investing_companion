@@ -3,6 +3,7 @@
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.api_token_access import redact_tokens
 from app.core.config import settings
 from app.db.models.equity import Equity
 from app.schemas.equity import (
@@ -153,6 +154,8 @@ class EquityService:
         import logging
 
         logger = logging.getLogger(__name__)
+        # A caller can send any text as the symbol, an API token included.
+        safe_symbol = redact_tokens(symbol)
 
         try:
             stmt = select(Equity).where(Equity.symbol == symbol.upper())
@@ -160,14 +163,14 @@ class EquityService:
             equity = result.scalar_one_or_none()
 
             if equity:
-                logger.info(f"Found existing equity: {equity.symbol}")
+                logger.info(f"Found existing equity: {redact_tokens(equity.symbol)}")
                 return equity
 
             # Fetch from Yahoo and create
-            logger.info(f"Fetching equity info from Yahoo for: {symbol}")
+            logger.info(f"Fetching equity info from Yahoo for: {safe_symbol}")
             info = await self.yahoo.get_info(symbol)
             if not info or not info.get("symbol"):
-                logger.warning(f"No info found for symbol: {symbol}")
+                logger.warning(f"No info found for symbol: {safe_symbol}")
                 return None
 
             equity = Equity(
@@ -184,10 +187,13 @@ class EquityService:
             await self.db.commit()
             await self.db.refresh(equity)
 
-            logger.info(f"Created new equity: {equity.symbol}")
+            logger.info(f"Created new equity: {redact_tokens(equity.symbol)}")
             return equity
         except Exception as e:
-            logger.error(f"Error in get_or_create_equity for {symbol}: {e}")
+            # The class only: the exception's text can repeat the symbol.
+            logger.error(
+                f"Error in get_or_create_equity for {safe_symbol}: {type(e).__name__}"
+            )
             # Database not available, return None
             return None
 

@@ -4,8 +4,9 @@
 An API token lets a script or external tool call a short allow-list of
 endpoints without a login session. Scope ``pack:read`` (the default) fetches the
 context pack (``GET /api/v1/export/context-pack``) and the outbox status;
-scope ``advisor:write`` additionally allows the advisor-action write endpoints
-(see ``app/core/api_token_access.py``). It is sent as
+scope ``app:read`` reads the app's live data and changes none of it; scope
+``advisor:write`` allows the advisor-action write endpoints (see
+``app/core/api_token_access.py`` for the routes of each). It is sent as
 ``Authorization: Bearer ict_...`` and is refused (403) on every other endpoint.
 
 The plaintext token is printed ONCE, alone, on stdout - capture it then; only
@@ -19,6 +20,10 @@ Usage::
     # mint (scope defaults to pack:read)
     python -m scripts.mint_api_token mint --user you@example.com --name "advisor pull"
     python -m scripts.mint_api_token mint --user <user-uuid> --name ci --expires-days 90
+
+    # read the app's live data
+    python -m scripts.mint_api_token mint --user you@example.com --name "reader" \\
+        --scope app:read --expires-days 90
 
     # read + direct advisor writes (repeat --scope)
     python -m scripts.mint_api_token mint --user you@example.com --name "hub" \\

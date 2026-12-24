@@ -111,14 +111,14 @@ def test_event_refresh_routes_are_guarded():
 
 
 # ---------------------------------------------------------------------------
-# API-token route guard: deny by default, a short allow-list of pack reads.
+# API-token route guard: deny by default, a short allow-list per scope.
 # ---------------------------------------------------------------------------
 
 import logging  # noqa: E402
 import re  # noqa: E402
 from datetime import datetime, timedelta, timezone  # noqa: E402
 
-from fastapi import Depends, FastAPI  # noqa: E402
+from fastapi import Depends, FastAPI, HTTPException, Request  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 from starlette.routing import Route  # noqa: E402
@@ -128,13 +128,16 @@ from starlette.websockets import WebSocket, WebSocketDisconnect  # noqa: E402
 from app.core.api_token_access import (  # noqa: E402
     API_TOKEN_ROUTE_ALLOWLIST,
     API_TOKEN_ROUTE_DENIED_DETAIL,
-    SCOPE_ADVISOR_WRITE,
+    KNOWN_SCOPES,
     SCOPE_PACK_READ,
     ApiTokenRouteGuardMiddleware,
+    accepted_scopes,
     normalize_template,
-    required_scope,
 )
-from app.core.dependencies import get_current_user  # noqa: E402
+from app.core.dependencies import (  # noqa: E402
+    _principal_from_api_token,
+    get_current_user,
+)
 from app.db.models.api_token import ApiToken  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 from app.services.api_token import (  # noqa: E402
@@ -213,12 +216,15 @@ def _bearer(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
+MISSING_SCOPE_DETAIL = "API token lacks the required scope"
+
+
 def test_allowlist_grants_only_known_scopes():
     assert API_TOKEN_ROUTE_ALLOWLIST, "the allow-list must not be empty"
-    assert set(API_TOKEN_ROUTE_ALLOWLIST.values()) == {
-        SCOPE_PACK_READ,
-        SCOPE_ADVISOR_WRITE,
-    }
+    for route, scopes in API_TOKEN_ROUTE_ALLOWLIST.items():
+        assert isinstance(scopes, frozenset) and scopes, route
+        assert scopes <= KNOWN_SCOPES, route
+    assert frozenset().union(*API_TOKEN_ROUTE_ALLOWLIST.values()) == KNOWN_SCOPES
 
 
 def test_allowlisted_routes_exist():
@@ -229,17 +235,28 @@ def test_allowlisted_routes_exist():
     )
 
 
-async def test_api_token_sweep_every_route_denied_except_allowlist(
-    client, db, test_user
-):
-    """Every registered route NOT in the allow-list answers 403 to a token.
-    Each allow-listed route answers 403 (missing scope) to a token holding only
-    the wrong scope; pack:read routes answer 200 to a pack:read token.
-    A route added later is covered automatically because this enumerates the
-    live route table."""
-    _, pack_token = await _mint(db, test_user)
-    _, write_token = await _mint(db, test_user, scopes=(SCOPE_ADVISOR_WRITE,))
-    no_scope = await _raw_token(db, test_user, ["other:read"])
+async def _is_let_in(db, method: str, path: str, token: str) -> bool:
+    """Whether the token check passes, without running the endpoint behind it."""
+    request = Request({"type": "http", "method": method, "path": path, "headers": []})
+    try:
+        await _principal_from_api_token(request, token, db)
+    except HTTPException:
+        return False
+    return True
+
+
+async def test_api_token_sweep_every_route_and_scope(client, db, test_user):
+    """For each registered route and each scope: the answer the table gives.
+
+    A route NOT in the allow-list answers 403 to every token. An allow-listed
+    route answers 403 (missing scope) to a token with none of its scopes, and
+    lets a token with one of them in; pack:read routes answer 200. A route added
+    later is covered automatically because this enumerates the live route table."""
+    tokens = {
+        scope: (await _mint(db, test_user, scopes=(scope,)))[1]
+        for scope in sorted(KNOWN_SCOPES)
+    }
+    tokens["other:read"] = await _raw_token(db, test_user, ["other:read"])
     routes = sorted(set(_iter_all_routes(app)))
     assert len(routes) >= MIN_SWEEP_ROUTES, (
         f"only {len(routes)} routes found; the route traversal is likely broken"
@@ -249,36 +266,39 @@ async def test_api_token_sweep_every_route_denied_except_allowlist(
 
     wrong = []
     for method, path in routes:
-        concrete = _concrete(path)
-        needed = required_scope(method, concrete)
         # The sweep fills params with "1"; "1" is a valid {id} and {symbol}.
-        right_token, wrong_token = (
-            (pack_token, write_token)
-            if needed == SCOPE_PACK_READ
-            else (write_token, pack_token)
-        )
-        if needed is None:
-            resp = await client.request(method, concrete, headers=_bearer(pack_token))
+        concrete = _concrete(path)
+        accepted = accepted_scopes(method, concrete)
+        for scope, token in tokens.items():
+            if accepted is not None and scope in accepted:
+                # An advisor:write route changes data or may reach a provider, and
+                # an app:read one needs real rows: here only the token check runs.
+                # The endpoints run in test_advisor_write_scope.py and
+                # test_app_read_scope.py.
+                if not await _is_let_in(db, method, concrete, token):
+                    wrong.append(f"{method} {path}: {scope} is not let in")
+                if scope == SCOPE_PACK_READ:
+                    resp = await client.request(
+                        method, concrete, headers=_bearer(token)
+                    )
+                    if resp.status_code != 200:
+                        wrong.append(
+                            f"{method} {path}: expected 200, got {resp.status_code}"
+                        )
+                continue
+            detail = (
+                API_TOKEN_ROUTE_DENIED_DETAIL
+                if accepted is None
+                else MISSING_SCOPE_DETAIL
+            )
+            resp = await client.request(method, concrete, headers=_bearer(token))
             if resp.status_code != 403 or (
-                method != "HEAD"
-                and resp.json().get("detail") != API_TOKEN_ROUTE_DENIED_DETAIL
+                method != "HEAD" and resp.json().get("detail") != detail
             ):
-                wrong.append(f"{method} {path}: expected 403, got {resp.status_code}")
-            continue
-        for label, tok in (("no scope", no_scope), ("wrong scope", wrong_token)):
-            scoped = await client.request(method, concrete, headers=_bearer(tok))
-            if scoped.status_code != 403:
                 wrong.append(
-                    f"{method} {path}: expected 403 with {label}, got {scoped.status_code}"
+                    f"{method} {path}: expected 403 with {scope}, "
+                    f"got {resp.status_code}"
                 )
-        if needed != SCOPE_PACK_READ:
-            # advisor:write routes mutate data or may reach external providers
-            # (GET /equity/{symbol}); the right-scope path is exercised against
-            # real fixtures in test_advisor_write_scope.py instead.
-            continue
-        resp = await client.request(method, concrete, headers=_bearer(right_token))
-        if resp.status_code != 200:
-            wrong.append(f"{method} {path}: expected 200, got {resp.status_code}")
     assert not wrong, "API-token route policy violated:\n  " + "\n  ".join(wrong)
 
 
@@ -325,6 +345,29 @@ async def test_expired_api_token_is_401(client, db, test_user):
     )
     resp = await client.get("/api/v1/export/context-pack", headers=_bearer(token))
     assert resp.status_code == 401
+
+
+async def test_an_invalid_token_is_401_on_every_allowlisted_route(
+    client, db, test_user
+):
+    """Also where a visitor without a login gets an answer."""
+    every_scope = tuple(sorted(KNOWN_SCOPES))
+    revoked_row, revoked = await _mint(db, test_user, scopes=every_scope)
+    await ApiTokenService(db).revoke(revoked_row)
+    invalid = {
+        "made up": "ict_x",
+        "revoked": revoked,
+        "expired": await _raw_token(
+            db,
+            test_user,
+            every_scope,
+            expires_at=datetime.now(timezone.utc) - timedelta(seconds=1),
+        ),
+    }
+    for method, path in sorted(API_TOKEN_ROUTE_ALLOWLIST):
+        for kind, token in invalid.items():
+            resp = await client.request(method, _concrete(path), headers=_bearer(token))
+            assert resp.status_code == 401, (kind, method, path)
 
 
 async def test_unexpired_api_token_with_expiry_is_accepted(client, db, test_user):

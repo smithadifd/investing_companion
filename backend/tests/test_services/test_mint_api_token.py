@@ -145,6 +145,16 @@ async def test_list_shows_expired_and_revoked_state(db, test_user, capsys):
     }
 
 
+async def test_mint_with_app_read_scope(db, test_user, capsys):
+    argv = ["mint", "--user", test_user.email, "--name", "reader"]
+    assert await mint_api_token.run(db, [*argv, "--scope", "app:read"]) == 0
+    capsys.readouterr()
+    row = (
+        await db.execute(select(ApiToken).where(ApiToken.user_id == test_user.id))
+    ).scalar_one()
+    assert row.scopes == ["app:read"]
+
+
 async def test_mint_with_pack_read_and_advisor_write_scopes(db, test_user, capsys):
     code = await mint_api_token.run(
         db,

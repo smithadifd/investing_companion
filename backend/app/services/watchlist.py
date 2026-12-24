@@ -32,6 +32,7 @@ from app.schemas.watchlist import (
 )
 from app.services.entry_zones import build_zone_statuses, parse_zones
 from app.services.equity import EquityService
+from app.services.price_history import StoredClose, latest_closes
 
 
 def _zones_to_json(zones: list[EntryZone] | None) -> list | None:
@@ -61,8 +62,14 @@ def _item_response(
     item: WatchlistItem,
     equity: Equity,
     quote: QuoteResponse | None,
+    closes: dict[int, StoredClose],
 ) -> WatchlistItemResponse:
-    """Build an item response with zone statuses from the quote price."""
+    """Build an item response with zone statuses from the quote price.
+
+    ``closes`` must have been read for this equity (``latest_closes``): an
+    empty close in the answer means that no price is stored.
+    """
+    stored = closes.get(equity.id)
     zones = parse_zones(item.entry_zones)
     price = Decimal(str(quote.price)) if quote and quote.price is not None else None
     return WatchlistItemResponse(
@@ -79,6 +86,8 @@ def _item_response(
         added_at=item.added_at,
         equity=WatchlistItemEquity.model_validate(equity),
         quote=quote,
+        latest_close=stored.close if stored else None,
+        latest_close_at=stored.at if stored else None,
     )
 
 
@@ -150,13 +159,16 @@ class WatchlistService:
         if not watchlist:
             return None
 
+        closes = await latest_closes(
+            self.db, {item.equity.id for item in watchlist.items}
+        )
         items = []
         for item in watchlist.items:
             quote = None
             if include_quotes:
                 quote = await self.equity_service.get_quote(item.equity.symbol)
 
-            items.append(_item_response(item, item.equity, quote))
+            items.append(_item_response(item, item.equity, quote, closes))
 
         return WatchlistResponse(
             id=watchlist.id,
@@ -187,11 +199,13 @@ class WatchlistService:
         if not rows:
             return []
 
-        quote = await self.equity_service.get_quote(rows[0][0].equity.symbol)
+        equity = rows[0][0].equity
+        quote = await self.equity_service.get_quote(equity.symbol)
+        closes = await latest_closes(self.db, {equity.id})
         return [
             SymbolWatchlistItem.model_validate(
                 {
-                    **_item_response(item, item.equity, quote).model_dump(),
+                    **_item_response(item, item.equity, quote, closes).model_dump(),
                     "watchlist_name": watchlist_name,
                 }
             )
@@ -306,8 +320,9 @@ class WatchlistService:
             return None
 
         quote = await self.equity_service.get_quote(equity.symbol)
+        closes = await latest_closes(self.db, {equity.id})
 
-        return _item_response(item, equity, quote)
+        return _item_response(item, equity, quote, closes)
 
     async def update_item(
         self, watchlist_id: int, item_id: int, data: WatchlistItemUpdate
@@ -357,8 +372,9 @@ class WatchlistService:
         await self.db.refresh(item)
 
         quote = await self.equity_service.get_quote(item.equity.symbol)
+        closes = await latest_closes(self.db, {item.equity.id})
 
-        return _item_response(item, item.equity, quote)
+        return _item_response(item, item.equity, quote, closes)
 
     async def _drop_tier_state(self, item_id: int, tiers: set[str]) -> None:
         """Drop the stored state of ``tiers`` in every alert on the item.

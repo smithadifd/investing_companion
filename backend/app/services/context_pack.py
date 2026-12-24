@@ -19,7 +19,6 @@ from sqlalchemy.orm import selectinload
 
 from app.db.models.alert import Alert, AlertHistory
 from app.db.models.equity import Equity
-from app.db.models.price_history import PriceHistory
 from app.db.models.watchlist import Watchlist, WatchlistItem
 from app.schemas.context_pack import (
     ContextPack,
@@ -40,6 +39,7 @@ from app.services.entry_zones import build_zone_statuses, parse_zones
 from app.services.exposure import build_catalyst_clusters, catalyst_symbol_map
 from app.services.handoff import HandoffService
 from app.services.lesson import LessonService
+from app.services.price_history import latest_closes
 from app.services.trade import TradeService
 from app.services.trigger import TriggerService, _is_stale
 
@@ -357,20 +357,15 @@ class ContextPackService:
         result = await self.db.execute(stmt)
         rows = result.all()
 
+        closes = await latest_closes(self.db, {equity.id for _, _, equity in rows})
+
         packed: list[PackWatchlistItem] = []
         for item, wl_name, equity in rows:
-            latest = (
-                await self.db.execute(
-                    select(PriceHistory.close, PriceHistory.timestamp)
-                    .where(PriceHistory.equity_id == equity.id)
-                    .order_by(PriceHistory.timestamp.desc())
-                    .limit(1)
-                )
-            ).first()
             # The close and its timestamp come from the same row, or both
             # stay null: a close without its time reads as fresh when it isn't.
-            close = Decimal(str(latest.close)) if latest is not None else None
-            close_at = latest.timestamp if latest is not None else None
+            stored = closes.get(equity.id)
+            close = stored.close if stored else None
+            close_at = stored.at if stored else None
             target = (
                 Decimal(str(item.target_price))
                 if item.target_price is not None

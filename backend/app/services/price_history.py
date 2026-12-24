@@ -10,9 +10,12 @@ it finds no coverage for a symbol.
 
 import asyncio
 import logging
+from collections.abc import Collection
 from datetime import datetime, timezone
+from decimal import Decimal
+from typing import NamedTuple
 
-from sqlalchemy import distinct, func, select
+from sqlalchemy import distinct, func, select, true
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -47,6 +50,40 @@ INCREMENTAL_PERIOD = "1mo"
 
 # Pause between symbol fetches to stay gentle on Yahoo's unofficial API.
 FETCH_DELAY_SECONDS = 0.5
+
+
+class StoredClose(NamedTuple):
+    """A stored daily close and the time of the same row."""
+
+    close: Decimal
+    at: datetime
+
+
+async def latest_closes(
+    db: AsyncSession, equity_ids: Collection[int]
+) -> dict[int, StoredClose]:
+    """The newest stored close of each equity, in one query.
+
+    An equity without a stored price is missing from the result.
+    """
+    if not equity_ids:
+        return {}
+    newest = (
+        select(PriceHistory.close, PriceHistory.timestamp)
+        .where(PriceHistory.equity_id == Equity.id)
+        .order_by(PriceHistory.timestamp.desc())
+        .limit(1)
+        .lateral()
+    )
+    result = await db.execute(
+        select(Equity.id, newest.c.close, newest.c.timestamp)
+        .join(newest, true())
+        .where(Equity.id.in_(equity_ids))
+    )
+    return {
+        equity_id: StoredClose(close=close, at=timestamp)
+        for equity_id, close, timestamp in result.all()
+    }
 
 
 class PriceHistoryService:

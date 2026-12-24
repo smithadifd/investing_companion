@@ -210,7 +210,7 @@ class NavService:
         it. The portfolio hot path is deliberately left alone, so this is a
         real difference between two surfaces, not a rounding artefact.
 
-        Fees ride along the same way ``_recalculate_pairs`` treats them: the
+        Fees ride along the same way ``_rebuild_pairs`` treats them: the
         matched share of the opening commission is netted out, so an open lot
         carries its own unamortised fee.
         """

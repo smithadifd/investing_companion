@@ -63,16 +63,16 @@ def _fee_per_share(trade: Trade) -> Decimal:
 
 
 # Each open lot: (trade_id, remaining_qty, price, executed_at, fee_per_share) -
-# the same tuple shape _recalculate_pairs' FIFO queues carry.
+# the same tuple shape _rebuild_pairs' FIFO queues carry.
 OpenLot = tuple[int, Decimal, Decimal, datetime, Decimal]
 
 
 def split_adjusted_lots(lots: list[OpenLot], ratio: Decimal) -> list[OpenLot]:
     """Re-denominate open FIFO lots across a stock split. Pure; returns a new list.
 
-    THE SHARED LOT-MUTATION SEAM. ``_recalculate_pairs`` (the mutating walk)
+    THE SHARED LOT-MUTATION SEAM. ``_rebuild_pairs`` (the mutating walk)
     and ``_get_open_lots`` (its read-only clone) are a deliberate clone pair
-    whose spec-pinned differences are documented at :meth:`_get_open_lots`.
+    whose spec-pinned difference is documented at :meth:`_get_open_lots`.
     A split branch would be a *third* place they must agree, and drift there is
     a live correctness risk: ``_get_open_lots().basis()`` feeds the Schwab
     basis reconciliation, where a split-unaware basis reports false broker
@@ -150,7 +150,7 @@ def _fold_position(rows: list[Trade]) -> tuple[Decimal, Decimal]:
 @dataclass
 class OpenLots:
     """The leftover (still-open) FIFO lots for one (account, equity), as read
-    off the end of a walk cloned from ``_recalculate_pairs`` (§3).
+    off the end of a walk cloned from ``_rebuild_pairs`` (§3).
 
     A normal position populates exactly one side. ``ledger_inconsistent`` is
     set when the walk saw more close quantity than the queue could match (a
@@ -270,7 +270,9 @@ class TradeService:
         partial unique index (a concurrent re-adopt against the same run) raises
         IntegrityError from the insert for the caller to treat as idempotent.
 
-        On any error neither the trade nor its matches are stored.
+        On an error neither the trade nor its matches are stored, except that
+        when the connection breaks during the commit itself the caller cannot
+        know whether both were stored or neither.
         """
         # Resolve equity
         equity = None
@@ -343,7 +345,8 @@ class TradeService:
     ) -> TradeResponse | None:
         """Update a trade and recalculate P&L pairs.
 
-        On any error neither the edit nor the new matches are stored.
+        On an error neither the edit nor the new matches are stored, with the
+        one exception named at :meth:`create_trade`.
         """
         equity_id = await self.db.scalar(
             select(Trade.equity_id).where(
@@ -460,7 +463,8 @@ class TradeService:
     async def delete_trade(self, trade_id: int, user_id: UUID) -> bool:
         """Delete a trade and recalculate P&L pairs.
 
-        On any error the trade and its matches stay as they were.
+        On an error the trade and its matches stay as they were, with the one
+        exception named at :meth:`create_trade`.
         """
         owned = (Trade.id == trade_id, Trade.user_id == user_id)
         equity_id = await self.db.scalar(select(Trade.equity_id).where(*owned))
@@ -940,15 +944,14 @@ class TradeService:
         account_id: int | None,
     ) -> OpenLots:
         """The still-open FIFO lots for one ``(account_id, equity)`` - the same
-        walk as :meth:`_recalculate_pairs`, but READ-ONLY and returning the
+        walk as :meth:`_rebuild_pairs`, but READ-ONLY and returning the
         leftover queues instead of writing pairs (§3).
 
-        STRICTLY read-only: it never deletes pairs, adds rows, or commits. Two
-        spec-pinned differences from the mutating walk:
+        STRICTLY read-only: it never deletes pairs, adds rows, or commits. Both
+        walks order by ``(executed_at, id)``; the ``id`` tiebreaker makes the
+        open-lot state reproducible. One spec-pinned difference from the
+        mutating walk:
 
-        * **Deterministic ordering** by ``(executed_at, id)`` - the mutating
-          walk orders by ``executed_at`` alone, so same-timestamp trades sort
-          unstably; the ``id`` tiebreaker makes the open-lot state reproducible.
         * **Malformed-ledger detection** - the mutating walk silently drops a
           SELL/COVER's unmatched quantity; here that sets
           ``ledger_inconsistent`` so the caller reports the flag instead of a

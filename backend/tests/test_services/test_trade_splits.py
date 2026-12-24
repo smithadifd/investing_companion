@@ -3,7 +3,7 @@
 SEAMS UNDER TEST (two, one internal and one external):
 
 * ``split_adjusted_lots`` - the **shared lot-mutation seam**, a pure
-  module-level function. Two adapters cross it (``_recalculate_pairs``, the
+  module-level function. Two adapters cross it (``_rebuild_pairs``, the
   mutating walk, and ``_get_open_lots``, its read-only clone), which is what
   makes it a real seam rather than a hypothetical one. Its interface carries
   the correctness property: **lot value is invariant** across a split.
@@ -17,7 +17,7 @@ Realized P&L is observed through the public ``get_trade_pairs`` interface, not
 by reading ``trade_pairs`` rows behind it.
 
 No backfill pass over stored ``trade_pairs`` exists or is needed:
-``_recalculate_pairs`` deletes every pair for the equity and rebuilds from a
+``_rebuild_pairs`` deletes every pair for the equity and rebuilds from a
 fresh ordered walk on every create/update/delete, so entering a split
 retroactively re-derives the whole history through the corrected walk.
 """
@@ -287,7 +287,7 @@ class TestSplitThroughTheReadOnlyWalk:
     async def test_the_two_walks_agree_on_open_lots_after_a_split(
         self, db: AsyncSession, test_user
     ):
-        """CLONE-PAIR DRIFT GUARD. ``_recalculate_pairs`` and ``_get_open_lots``
+        """CLONE-PAIR DRIFT GUARD. ``_rebuild_pairs`` and ``_get_open_lots``
         are a deliberate clone pair; the split branch is a third place they
         must agree. Observed through both: leftover open-lot quantity/basis
         from the read-only walk against net quantity/average cost from the

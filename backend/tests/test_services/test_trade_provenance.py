@@ -317,7 +317,7 @@ class TestAdoptionIntegrityRace:
     ):
         """Simulate a concurrent adopt that committed first: a synthetic trade
         for (user, account, equity, run) already exists, but our recomputed
-        delta is still non-zero (a stale read). create_trade's commit hits the
+        delta is still non-zero (a stale read). create_trade's insert hits the
         partial unique index; AdoptionService catches it and reports
         already_adopted rather than raising a 500."""
         equity = await create_test_equity(db, symbol="RACE")
@@ -385,7 +385,7 @@ class TestAdoptionIntegrityRace:
         """A constraint failure that is NOT the idempotency-index collision (no
         existing synthetic row for this key) must re-raise, never be dressed up
         as ``already_adopted``. Here a bad ``source_import_run_id`` (no such
-        BrokerImportRun) makes create_trade's commit raise an FK IntegrityError;
+        BrokerImportRun) makes create_trade's insert raise an FK IntegrityError;
         because no matching synthetic row exists, _adopt_one re-raises rather
         than reporting a false replay success with a null trade_id."""
         equity = await create_test_equity(db, symbol="FKVIOL")

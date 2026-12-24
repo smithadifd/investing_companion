@@ -70,7 +70,7 @@ export function StockCard({
   );
 
   if (linkToEquity) {
-    return <Link href={`/equity/${symbol}`}>{content}</Link>;
+    return <Link href={`/equity/${symbol}`} className="block">{content}</Link>;
   }
 
   return content;
@@ -116,7 +116,7 @@ export function StockCardCompact({
   );
 
   if (linkToEquity) {
-    return <Link href={`/equity/${symbol}`}>{content}</Link>;
+    return <Link href={`/equity/${symbol}`} className="block">{content}</Link>;
   }
 
   return content;

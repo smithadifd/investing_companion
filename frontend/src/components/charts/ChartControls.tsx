@@ -77,7 +77,7 @@ export function ChartControls({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {/* Chart Type Toggle */}
-      <div className="flex items-center gap-1 bg-neutral-100 dark:bg-neutral-700 rounded-lg p-1">
+      <div className="flex items-center gap-1 bg-neutral-100 dark:bg-base rounded-lg p-1">
         <button
           onClick={() => onChartTypeChange('candlestick')}
           className={`p-1.5 rounded-md transition-all ${
@@ -103,7 +103,7 @@ export function ChartControls({
       </div>
 
       {/* Interval Selector */}
-      <div className="flex items-center gap-1 bg-neutral-100 dark:bg-neutral-700 rounded-lg p-1">
+      <div className="flex items-center gap-1 bg-neutral-100 dark:bg-base rounded-lg p-1">
         {INTERVALS.map((int) => (
           <button
             key={int.value}

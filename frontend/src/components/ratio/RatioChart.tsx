@@ -15,7 +15,7 @@ const PERIODS = [
 ];
 
 const CHART_COLORS = {
-  background: '#262626',
+  background: '#171717',
   text: '#a3a3a3',
   grid: '#404040',
   border: '#404040',

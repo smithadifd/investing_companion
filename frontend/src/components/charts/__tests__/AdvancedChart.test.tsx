@@ -139,7 +139,7 @@ describe('AdvancedChart series construction', () => {
       expect(new Set(calls.map(([container]) => container)).size).toBe(3);
       for (const [, options] of calls) {
         expect(options).toMatchObject({
-          layout: { background: { color: '#1f2937' }, textColor: '#9ca3af' },
+          layout: { background: { color: '#171717' }, textColor: '#9ca3af' },
           grid: { vertLines: { color: '#374151' }, horzLines: { color: '#374151' } },
           rightPriceScale: { borderColor: '#374151' },
           timeScale: { borderColor: '#374151' },

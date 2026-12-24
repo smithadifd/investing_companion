@@ -56,3 +56,17 @@ describe('NotificationsFeed provenance', () => {
     expect(screen.getByText(/Triggered: \$205\.00/)).toBeInTheDocument();
   });
 });
+
+describe('the focus ring of a recent alert', () => {
+  // jsdom draws nothing: these prove the classes, not the picture.
+  it('has a box to go around: the link is a block', () => {
+    render(<NotificationsFeed />);
+    expect(screen.getByRole('link', { name: /AAPL/ })).toHaveClass('block');
+  });
+
+  it('is drawn inside the row, because the list cuts off what is outside', () => {
+    render(<NotificationsFeed />);
+    const row = screen.getByRole('link', { name: /AAPL/ });
+    expect(row.closest('.overflow-y-auto')).toHaveClass('[--focus-offset:-2px]');
+  });
+});

@@ -121,7 +121,7 @@ export function WatchlistMovers() {
       </div>
 
       {/* View mode tabs */}
-      <div className="flex gap-1 mb-4 bg-neutral-100 dark:bg-neutral-700 rounded-lg p-1">
+      <div className="flex gap-1 mb-4 bg-neutral-100 dark:bg-base rounded-lg p-1">
         <button
           onClick={() => setViewMode('all')}
           className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${

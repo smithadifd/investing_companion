@@ -40,6 +40,7 @@ import {
   usePublishContextPack,
   useOutboxStatus,
 } from '@/lib/hooks/useExport';
+import { showFocusedInRow } from '@/lib/utils/scrollRow';
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -244,8 +245,12 @@ export default function SettingsPage() {
         </div>
 
         <div className="flex flex-col md:flex-row gap-6">
-          {/* Sidebar tabs */}
-          <div className="md:w-48 flex md:flex-col gap-2 overflow-x-auto md:overflow-x-visible pb-2 md:pb-0">
+          {/* Sidebar tabs. While they scroll sideways, the padding is room for the focus
+              ring, which would be cut off; the negative margin takes it back. */}
+          <div
+            ref={showFocusedInRow}
+            className="-mx-1 -mt-1 md:m-0 md:w-48 flex md:flex-col gap-2 overflow-x-auto md:overflow-x-visible px-1 pt-1 pb-2 md:p-0"
+          >
             {tabs.map((tab) => (
               <button
                 key={tab.id}

@@ -4,7 +4,6 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  TrendingUp,
   User,
   Settings,
   LogOut,
@@ -26,6 +25,7 @@ import {
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { useDebounce } from '@/lib/hooks/useDebounce';
 import { useEquitySearch } from '@/lib/hooks/useEquity';
+import { BrandMark } from './BrandMark';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -153,8 +153,13 @@ export function Header() {
               <Menu className="h-5 w-5" />
             </button>
 
-            <Link href="/" className="flex items-center gap-2.5 font-semibold text-neutral-900 dark:text-neutral-50">
-              <TrendingUp className="h-6 w-6 text-blue-500" />
+            {/* The words are hidden on narrow screens, so the link carries its own name. */}
+            <Link
+              href="/"
+              aria-label="Investing Companion"
+              className="flex items-center gap-2.5 font-semibold text-neutral-900 dark:text-neutral-50"
+            >
+              <BrandMark className="h-6 w-6" />
               <span className="hidden sm:inline text-lg">Investing Companion</span>
             </Link>
 
@@ -202,7 +207,7 @@ export function Header() {
                       setSearchQuery('');
                       setSearchOpen(false);
                     }}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 [--focus-offset:-2px] focus-visible:rounded focus-visible:bg-base"
                   >
                     {searchLoading ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -213,12 +218,12 @@ export function Header() {
 
                   {/* Search Results Dropdown */}
                   {searchOpen && searchResults && searchResults.length > 0 && (
-                    <div className="absolute top-full right-0 mt-1 w-72 bg-white dark:bg-neutral-800 rounded-lg shadow-lg border border-neutral-200 dark:border-neutral-700 max-h-64 overflow-auto z-50">
+                    <div className="absolute top-full right-0 mt-1 w-72 bg-white dark:bg-neutral-800 rounded-lg shadow-lg border border-neutral-200 dark:border-neutral-700 max-h-64 overflow-auto [--focus-offset:-2px] z-50">
                       {searchResults.map((result) => (
                         <button
                           key={result.symbol}
                           onClick={() => handleSearchSelect(result.symbol)}
-                          className="w-full px-4 py-2.5 text-left hover:bg-neutral-50 dark:hover:bg-neutral-700 flex justify-between items-center border-b border-neutral-100 dark:border-neutral-700 last:border-b-0 transition-colors"
+                          className="w-full px-4 py-2.5 text-left hover:bg-neutral-50 dark:hover:bg-base flex justify-between items-center border-b border-neutral-100 dark:border-neutral-700 last:border-b-0 transition-colors"
                         >
                           <div className="flex items-center gap-3">
                             <span className="font-semibold text-neutral-900 dark:text-neutral-50">{result.symbol}</span>
@@ -322,7 +327,7 @@ export function Header() {
                 className="flex items-center gap-2 font-semibold text-neutral-900 dark:text-neutral-50"
                 onClick={() => setShowMobileMenu(false)}
               >
-                <TrendingUp className="h-6 w-6 text-blue-500" />
+                <BrandMark className="h-6 w-6" />
                 <span>Investing Companion</span>
               </Link>
               <button

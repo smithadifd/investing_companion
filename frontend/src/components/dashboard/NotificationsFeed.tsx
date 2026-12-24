@@ -61,7 +61,7 @@ function NotificationCard({ notification }: { notification: NotificationItem }) 
     notification.conditionType === 'percent_down';
 
   return (
-    <Link href={`/equity/${notification.symbol}`}>
+    <Link href={`/equity/${notification.symbol}`} className="block">
       <div className="flex items-start gap-3 p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-600 transition-all hover:shadow-sm">
         <div
           className={`flex-shrink-0 w-2 h-2 mt-2 rounded-full ${
@@ -196,7 +196,7 @@ export function NotificationsFeed() {
           View All
         </Link>
       </div>
-      <div className="space-y-2 max-h-[400px] overflow-y-auto">
+      <div className="space-y-2 max-h-[400px] overflow-y-auto [--focus-offset:-2px]">
         {notifications.map((notification) => (
           <NotificationCard key={notification.id} notification={notification} />
         ))}

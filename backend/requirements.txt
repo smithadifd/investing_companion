@@ -254,7 +254,7 @@ redis==8.2.1
     #   kombu
 requests==2.34.2
     # via yfinance
-ruff==0.17.7
+ruff==0.17.8
     # via -r requirements.in
 schwab-py==1.6.0
     # via -r requirements.in
@@ -338,5 +338,5 @@ werkzeug==3.1.9
     # via flask
 yarl==1.25.1
     # via aiohttp
-yfinance==1.8.0
+yfinance==1.9.0
     # via -r requirements.in

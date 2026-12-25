@@ -106,6 +106,7 @@ backups/
 # ===========================================
 .claude/*
 !.claude/workflows/
+!.claude/settings.json
 .claude/workflows/*
 !.claude/workflows/audit-sweep.js
 CLAUDE.local.md

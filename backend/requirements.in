@@ -9,7 +9,7 @@
 # Core Framework
 # ===========================================
 fastapi>=0.168.0
-uvicorn[standard]>=0.56.0
+uvicorn[standard]>=0.58.0
 python-multipart>=0.0.34
 python-dotenv>=1.2.2
 

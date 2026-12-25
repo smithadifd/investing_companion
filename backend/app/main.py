@@ -24,7 +24,7 @@ set_http_client_log_level()
 app = FastAPI(
     title="Investing Companion API",
     description="Self-hosted investing companion with analysis, watchlists, and alerts",
-    version="0.1.0",  # x-release-please-version
+    version="0.2.0",  # x-release-please-version
     docs_url="/docs" if app_settings.ENVIRONMENT != "production" else None,
     redoc_url="/redoc" if app_settings.ENVIRONMENT != "production" else None,
     # On the app, so that every route has it, also one added later.
@@ -66,7 +66,7 @@ async def health_check(
     start = time.time()
     response = {
         "status": "healthy",
-        "version": "0.1.0",  # x-release-please-version
+        "version": "0.2.0",  # x-release-please-version
         "environment": app_settings.ENVIRONMENT,
     }
 

@@ -318,7 +318,7 @@ export default function PlaybookPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-[calc(100vh-4rem)] bg-neutral-50 dark:bg-neutral-900">
+      <div className="min-h-page bg-neutral-50 dark:bg-neutral-900">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
           <div className="animate-pulse space-y-6">
             <div className="h-8 w-32 bg-neutral-200 dark:bg-neutral-700 rounded"></div>
@@ -334,7 +334,7 @@ export default function PlaybookPage() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-neutral-50 dark:bg-neutral-900">
+    <div className="min-h-page bg-neutral-50 dark:bg-neutral-900">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">

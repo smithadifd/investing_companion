@@ -29,9 +29,9 @@ On submit, `CreateTradeModal` sends `POST /api/v1/trades` with a `TradeCreate` b
 
 ## What happens after submit
 
-`TradeService.create_trade` inserts the `trades` row, commits, then immediately calls `_recalculate_pairs(user_id, equity_id)` before returning. The same recalculation runs after `update_trade` and `delete_trade`. It is synchronous within the request: the response you get back already reflects the updated pair state.
+`TradeService.create_trade` inserts the `trades` row, rebuilds the matches with `_rebuild_pairs(user_id, equity_id)`, and then commits once: a trade and its matches are stored together or not at all. `update_trade` and `delete_trade` store an edit or a deletion with its new matches in the same way. It is synchronous within the request: the response you get back already reflects the updated pair state.
 
-`_recalculate_pairs` deletes all existing `trade_pairs` rows for that user/equity combination and rebuilds them from scratch by replaying the full trade history in chronological order. A FIFO queue tracks open long lots (for buy/sell) and a separate queue tracks open short lots (for short/cover). Each time a closing trade is processed, it drains the queue from the front and emits one `TradePair` row per matched lot.
+`_rebuild_pairs` deletes all existing `trade_pairs` rows for that user/equity combination and rebuilds them from scratch by replaying the full trade history in chronological order. A FIFO queue tracks open long lots (for buy/sell) and a separate queue tracks open short lots (for short/cover). Each time a closing trade is processed, it drains the queue from the front and emits one `TradePair` row per matched lot.
 
 The full algorithm is described in [FIFO matching](/design-decisions/fifo-matching/).
 
@@ -90,6 +90,6 @@ Inputs: account size, risk percent (defaults to 2 in the UI), entry price, stop 
 
 ## Editing and deleting trades
 
-`PUT /api/v1/trades/{trade_id}` accepts a `TradeUpdate` body — all fields are optional, so you can patch just the price without resending everything. `DELETE /api/v1/trades/{trade_id}` removes the row. Both endpoints trigger `_recalculate_pairs` before responding, so the pair history is always consistent with the current trade set.
+`PUT /api/v1/trades/{trade_id}` accepts a `TradeUpdate` body — all fields are optional, so you can patch just the price without resending everything. `DELETE /api/v1/trades/{trade_id}` removes the row. Both endpoints run `_rebuild_pairs` before responding and store the change and the new matches in one commit.
 
 Both mutation endpoints are blocked in demo mode.

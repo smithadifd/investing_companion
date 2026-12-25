@@ -512,7 +512,7 @@ export default function CalendarPage() {
   };
 
   return (
-    <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900">
+    <div className="min-h-page bg-neutral-50 dark:bg-neutral-900">
       <div className="max-w-7xl mx-auto px-4 py-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
@@ -578,7 +578,7 @@ export default function CalendarPage() {
                 <div
                   role="group"
                   aria-label="Calendar view"
-                  className="flex items-center gap-1 bg-neutral-100 dark:bg-neutral-700 rounded-lg p-1 flex-shrink-0"
+                  className="flex items-center gap-1 bg-neutral-100 dark:bg-base rounded-lg p-1 flex-shrink-0"
                 >
                   <button
                     type="button"

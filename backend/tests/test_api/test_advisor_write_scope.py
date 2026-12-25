@@ -9,11 +9,12 @@ from app.core.api_token_access import (
     KNOWN_SCOPES,
     SCOPE_ADVISOR_WRITE,
     SCOPE_PACK_READ,
-    required_scope,
+    accepted_scopes,
     route_path,
 )
 from app.db.models.alert import Alert
 from app.db.models.watchlist import WatchlistItem
+from app.services.equity import EquityService
 from tests.factories import (
     create_test_alert,
     create_test_equity,
@@ -59,7 +60,10 @@ def test_scope_is_known():
     ],
 )
 def test_allowed_paths_need_advisor_write(method, path):
-    assert required_scope(method, path) == W
+    accepted = accepted_scopes(method, path)
+    assert W in accepted and SCOPE_PACK_READ not in accepted
+    if method != "GET":
+        assert accepted == {W}
 
 
 @pytest.mark.parametrize(
@@ -122,13 +126,13 @@ def test_allowed_paths_need_advisor_write(method, path):
     ],
 )
 def test_denied_paths(method, path):
-    assert required_scope(method, path) is None
+    assert accepted_scopes(method, path) is None
 
 
 def test_literal_scope_assignments_unchanged():
-    assert required_scope("GET", f"{A}/export/context-pack") == SCOPE_PACK_READ
-    assert required_scope("GET", f"{A}/export/outbox-status") == SCOPE_PACK_READ
-    assert required_scope("GET", f"{A}/export/contract-docs") == SCOPE_PACK_READ
+    assert accepted_scopes("GET", f"{A}/export/context-pack") == {SCOPE_PACK_READ}
+    assert accepted_scopes("GET", f"{A}/export/outbox-status") == {SCOPE_PACK_READ}
+    assert accepted_scopes("GET", f"{A}/export/contract-docs") == {SCOPE_PACK_READ}
 
 
 def test_no_trade_mutation_or_account_creation_in_table():
@@ -144,10 +148,10 @@ def test_no_trade_mutation_or_account_creation_in_table():
 
 def test_route_path_root_path_then_template_match():
     scope = {"path": f"/invest{A}/alerts/5", "root_path": "/invest"}
-    assert required_scope("PUT", route_path(scope)) == W
+    assert accepted_scopes("PUT", route_path(scope)) == {W}
     # a root_path that is not a segment-boundary prefix is not stripped
     scope = {"path": f"/investx{A}/alerts/5", "root_path": "/invest"}
-    assert required_scope("PUT", route_path(scope)) is None
+    assert accepted_scopes("PUT", route_path(scope)) is None
 
 
 # ---------------------------------------------------------------------------
@@ -228,7 +232,16 @@ async def test_advisor_write_token_cannot_touch_another_users_alert(
     assert resp.status_code == 404
 
 
-async def test_advisor_write_token_updates_watchlist_item(client, db, test_user):
+async def test_advisor_write_token_updates_watchlist_item(
+    client, db, test_user, monkeypatch
+):
+    asked: list[str] = []
+
+    async def no_quote(self, symbol: str):
+        asked.append(symbol)
+        return None
+
+    monkeypatch.setattr(EquityService, "get_quote", no_quote)
     equity = await create_test_equity(db, symbol="MSFT")
     watchlist = await create_test_watchlist(db, user_id=test_user.id)
     item = await create_test_watchlist_item(db, watchlist, equity)
@@ -248,6 +261,7 @@ async def test_advisor_write_token_updates_watchlist_item(client, db, test_user)
 
     got = await client.get(f"{A}/watchlists/{watchlist.id}", headers=_bearer(token))
     assert got.status_code == 200
+    assert asked == ["MSFT", "MSFT"]  # both routes read their quote from the stub
 
 
 async def test_advisor_write_token_still_refused_elsewhere(client, db, test_user):
@@ -295,4 +309,4 @@ async def test_advisor_write_token_blocked_in_demo_mode(
     ],
 )
 def test_event_uuid_template_matches_canonical_uuids_only(path):
-    assert required_scope("PUT", path) is None
+    assert accepted_scopes("PUT", path) is None

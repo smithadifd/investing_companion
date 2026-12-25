@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.schemas.context_pack import SCHEMA_VERSION
 from app.schemas.watchlist import WatchlistItemCreate, WatchlistItemUpdate
 from app.services.context_pack import UNSUPPORTED_FEATURES, ContextPackService
+from app.services.equity import EquityService
 from app.services.exposure import build_catalyst_clusters, catalyst_symbol_map
 from app.services.trade import TradeService
 from app.schemas.trade import TradeCreate
@@ -19,6 +20,19 @@ from tests.factories import (
     create_test_watchlist,
     create_test_watchlist_item,
 )
+
+
+def _stub_no_quotes(equity_service: EquityService) -> list[str]:
+    """Pin the quote boundary: every lookup finds no quote.
+    Returns the list of symbols asked for, which grows as they are."""
+    asked: list[str] = []
+
+    async def _get_quote(symbol: str):
+        asked.append(symbol)
+        return None
+
+    equity_service.get_quote = _get_quote  # type: ignore[method-assign]
+    return asked
 
 
 class TestCatalystBuilder:
@@ -72,6 +86,7 @@ class TestWatchlistCatalystTags:
         await create_test_equity(db, symbol="WCT1")
         wl = await create_test_watchlist(db, name="Tags")
         service = WatchlistService(db)
+        asked = _stub_no_quotes(service.equity_service)
 
         created = await service.add_item(
             wl.id,
@@ -98,6 +113,7 @@ class TestWatchlistCatalystTags:
             wl.id, created.id, WatchlistItemUpdate(notes="just a note")
         )
         assert unchanged.catalyst_tags == ["natgas"]
+        assert asked == ["WCT1"] * 4  # one quote per write, all from the stub
 
     def test_dedup_runs_before_count_cap(self):
         # 12 raw tags that dedupe to 2 must not 422 on the raw count.
@@ -141,7 +157,10 @@ class TestContextPackV15:
             ),
         )
 
-        pack = await ContextPackService(db).build(test_user.id)
+        pack_service = ContextPackService(db)
+        asked = _stub_no_quotes(pack_service.trade_service.equity_service)
+        pack = await pack_service.build(test_user.id)
+        assert asked == ["PKV15"]  # the pack read its quote from the stub
         assert pack.schema_version == SCHEMA_VERSION == "1.8"
         # Position carries account context
         pos = next(p for p in pack.positions if p.symbol == "PKV15")

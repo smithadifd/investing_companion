@@ -69,7 +69,7 @@ export default function EquityPage() {
 
   if (equityLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[calc(100vh-4rem)] bg-neutral-50 dark:bg-neutral-900">
+      <div className="flex items-center justify-center min-h-page bg-neutral-50 dark:bg-neutral-900">
         <div className="flex flex-col items-center gap-4">
           <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
           <span className="text-neutral-500 dark:text-neutral-400">Loading {symbol}...</span>
@@ -80,7 +80,7 @@ export default function EquityPage() {
 
   if (equityError || !equity) {
     return (
-      <div className="flex items-center justify-center min-h-[calc(100vh-4rem)] bg-neutral-50 dark:bg-neutral-900">
+      <div className="flex items-center justify-center min-h-page bg-neutral-50 dark:bg-neutral-900">
         <div className="text-center">
           <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">Symbol Not Found</h1>
           <p className="text-neutral-500 dark:text-neutral-400 mt-2">
@@ -99,7 +99,7 @@ export default function EquityPage() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-neutral-50 dark:bg-neutral-900">
+    <div className="min-h-page bg-neutral-50 dark:bg-neutral-900">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
         {/* Back link */}
         <Link

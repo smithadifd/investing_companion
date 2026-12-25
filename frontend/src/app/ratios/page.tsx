@@ -10,6 +10,7 @@ import {
   useCreateRatio,
   useInitializeRatios,
 } from '@/lib/hooks/useRatio';
+import { showFocusedInRow } from '@/lib/utils/scrollRow';
 import type { Ratio, RatioQuote, RatioCreate } from '@/lib/api/types';
 import { RatioChart } from '@/components/ratio/RatioChart';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
@@ -318,7 +319,7 @@ export default function RatiosPage() {
 
   if (ratiosLoading) {
     return (
-      <div className="min-h-[calc(100vh-4rem)] bg-neutral-50 dark:bg-neutral-900">
+      <div className="min-h-page bg-neutral-50 dark:bg-neutral-900">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
           <div className="animate-pulse space-y-6">
             <div className="h-8 w-32 bg-neutral-200 dark:bg-neutral-700 rounded"></div>
@@ -334,7 +335,7 @@ export default function RatiosPage() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-neutral-50 dark:bg-neutral-900">
+    <div className="min-h-page bg-neutral-50 dark:bg-neutral-900">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
@@ -355,8 +356,12 @@ export default function RatiosPage() {
           </button>
         </div>
 
-        {/* Category Filter */}
-        <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
+        {/* Category Filter. The padding is room for the focus ring, which the
+            scrolling row would cut off; the negative margin takes it back. */}
+        <div
+          ref={showFocusedInRow}
+          className="flex gap-2 -mx-1 -mt-1 mb-6 overflow-x-auto px-1 pt-1 pb-2"
+        >
           {categories.map((cat) => (
             <button
               key={cat}

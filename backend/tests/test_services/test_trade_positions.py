@@ -210,6 +210,7 @@ class TestAggregateUnchanged:
         self, db: AsyncSession, test_user
     ):
         service = TradeService(db)
+        asked = _stub_quotes(service)
         equity = await create_test_equity(db, symbol="AGG")
         roth = await create_test_account(db, test_user, name="Roth")
         taxable = await create_test_account(
@@ -227,6 +228,7 @@ class TestAggregateUnchanged:
         # Aggregate = one position; per-account = two
         assert len(agg.positions) == 1
         assert len(per.positions) == 2
+        assert asked == ["AGG"] * 3  # one quote per position, all from the stub
 
 
 def _quote(symbol, price, change, percent, previous_close="100", stale=False):
@@ -316,8 +318,59 @@ class TestDayChange:
         portfolio = await service.get_portfolio_view(test_user.id)
 
         assert portfolio.current_value is None
+        assert portfolio.total_unrealized_pnl is None
         assert portfolio.day_change is None
         assert portfolio.unpriced_count == portfolio.position_count == 2
+
+    async def test_without_quotes_nothing_is_asked_and_no_gap_reads_as_zero(
+        self, db: AsyncSession, test_user
+    ):
+        service = TradeService(db)
+        await self._hold(db, test_user, service, LONG=10, SHRT=-4)
+        asked = _stub_quotes(
+            service,
+            _quote("LONG", "102", "2", "2"),
+            _quote("SHRT", "103", "3", "3"),
+        )
+
+        portfolio = await service.get_portfolio_view(test_user.id, with_quotes=False)
+
+        assert asked == []
+        for position in portfolio.positions:
+            assert (
+                position.current_price,
+                position.current_value,
+                position.unrealized_pnl,
+                position.unrealized_pnl_percent,
+                position.day_change,
+                position.day_change_percent,
+                position.quote_stale,
+            ) == (None,) * 7
+        assert portfolio.current_value is None
+        assert portfolio.total_unrealized_pnl is None
+        assert portfolio.day_change is None
+        assert portfolio.unpriced_count == portfolio.position_count == 2
+        # What needs no price is complete.
+        assert {p.equity.symbol: p.quantity for p in portfolio.positions} == {
+            "LONG": Decimal("10"),
+            "SHRT": Decimal("-4"),
+        }
+        assert portfolio.total_invested == Decimal("1260")
+
+    async def test_without_quotes_a_closed_position_gives_no_total_either(
+        self, db: AsyncSession, test_user
+    ):
+        service = TradeService(db)
+        equities = await self._hold(db, test_user, service, DONE=10)
+        await _sell(service, test_user.id, equities["DONE"].id, 10, 110, None, 1)
+        _stub_quotes(service)
+
+        portfolio = await service.get_portfolio_view(test_user.id, with_quotes=False)
+
+        assert portfolio.position_count == 0
+        assert portfolio.current_value is None
+        assert portfolio.total_unrealized_pnl is None
+        assert portfolio.total_realized_pnl == Decimal("200")
 
     async def test_context_pack_total_stays_zero_when_nothing_is_priced(
         self, db: AsyncSession, test_user
@@ -331,6 +384,7 @@ class TestDayChange:
         pack = await pack_service.build(test_user.id)
 
         assert pack.portfolio_value == Decimal("0")
+        assert pack.trade_summary.total_unrealized_pnl == Decimal("0")
         assert "day_change" not in pack.positions[0].model_dump()
 
     async def test_stale_quote_is_marked(self, db: AsyncSession, test_user):

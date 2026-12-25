@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useTheme } from 'next-themes';
 import {
   createChart,
   IChartApi,
@@ -54,13 +53,6 @@ interface AdvancedChartProps {
   showMACD?: boolean;
 }
 
-interface ChartColors {
-  background: string;
-  text: string;
-  grid: string;
-  border: string;
-}
-
 const INDICATOR_COLORS = {
   sma20: '#f59e0b', // amber
   sma50: '#3b82f6', // blue
@@ -77,15 +69,12 @@ const INDICATOR_COLORS = {
   macdHistogramNegative: '#ef4444',
 };
 
-function getColors(resolvedTheme: string | undefined): ChartColors {
-  const isDark = resolvedTheme === 'dark';
-  return {
-    background: isDark ? '#1f2937' : '#ffffff',
-    text: isDark ? '#9ca3af' : '#333333',
-    grid: isDark ? '#374151' : '#f0f0f0',
-    border: isDark ? '#374151' : '#e0e0e0',
-  };
-}
+const CHART_COLORS = {
+  background: '#171717',
+  text: '#9ca3af',
+  grid: '#374151',
+  border: '#374151',
+};
 
 export function AdvancedChart({
   data,
@@ -106,28 +95,25 @@ export function AdvancedChart({
   const rsiChartRef = useRef<IChartApi | null>(null);
   const macdChartRef = useRef<IChartApi | null>(null);
 
-  const { resolvedTheme } = useTheme();
-
   // Main price chart
   useEffect(() => {
     if (!mainContainerRef.current || data.length === 0) return;
 
-    const colors = getColors(resolvedTheme);
     const chart = createChart(mainContainerRef.current, {
       width: mainContainerRef.current.clientWidth,
       height,
       layout: {
-        background: { type: ColorType.Solid, color: colors.background },
-        textColor: colors.text,
+        background: { type: ColorType.Solid, color: CHART_COLORS.background },
+        textColor: CHART_COLORS.text,
       },
       grid: {
-        vertLines: { color: colors.grid },
-        horzLines: { color: colors.grid },
+        vertLines: { color: CHART_COLORS.grid },
+        horzLines: { color: CHART_COLORS.grid },
       },
       crosshair: { mode: 1 },
-      rightPriceScale: { borderColor: colors.border },
+      rightPriceScale: { borderColor: CHART_COLORS.border },
       timeScale: {
-        borderColor: colors.border,
+        borderColor: CHART_COLORS.border,
         timeVisible: true,
         secondsVisible: false,
         tickMarkFormatter: (time: UTCTimestamp) => {
@@ -245,31 +231,30 @@ export function AdvancedChart({
       window.removeEventListener('resize', handleResize);
       chart.remove();
     };
-  }, [data, technicals, height, chartType, showSMA, showEMA, showBollingerBands, resolvedTheme]);
+  }, [data, technicals, height, chartType, showSMA, showEMA, showBollingerBands]);
 
   // RSI sub-chart
   useEffect(() => {
     if (!rsiContainerRef.current || !technicals || !showRSI) return;
 
-    const colors = getColors(resolvedTheme);
     const chart = createChart(rsiContainerRef.current, {
       width: rsiContainerRef.current.clientWidth,
       height: 120,
       layout: {
-        background: { type: ColorType.Solid, color: colors.background },
-        textColor: colors.text,
+        background: { type: ColorType.Solid, color: CHART_COLORS.background },
+        textColor: CHART_COLORS.text,
       },
       grid: {
-        vertLines: { color: colors.grid },
-        horzLines: { color: colors.grid },
+        vertLines: { color: CHART_COLORS.grid },
+        horzLines: { color: CHART_COLORS.grid },
       },
       crosshair: { mode: 1 },
       rightPriceScale: {
-        borderColor: colors.border,
+        borderColor: CHART_COLORS.border,
         scaleMargins: { top: 0.1, bottom: 0.1 },
       },
       timeScale: {
-        borderColor: colors.border,
+        borderColor: CHART_COLORS.border,
         timeVisible: true,
         secondsVisible: false,
         visible: !showMACD, // Only show time scale on bottom chart
@@ -328,31 +313,30 @@ export function AdvancedChart({
       window.removeEventListener('resize', handleResize);
       chart.remove();
     };
-  }, [technicals, showRSI, showMACD, resolvedTheme]);
+  }, [technicals, showRSI, showMACD]);
 
   // MACD sub-chart
   useEffect(() => {
     if (!macdContainerRef.current || !technicals || !showMACD) return;
 
-    const colors = getColors(resolvedTheme);
     const chart = createChart(macdContainerRef.current, {
       width: macdContainerRef.current.clientWidth,
       height: 120,
       layout: {
-        background: { type: ColorType.Solid, color: colors.background },
-        textColor: colors.text,
+        background: { type: ColorType.Solid, color: CHART_COLORS.background },
+        textColor: CHART_COLORS.text,
       },
       grid: {
-        vertLines: { color: colors.grid },
-        horzLines: { color: colors.grid },
+        vertLines: { color: CHART_COLORS.grid },
+        horzLines: { color: CHART_COLORS.grid },
       },
       crosshair: { mode: 1 },
       rightPriceScale: {
-        borderColor: colors.border,
+        borderColor: CHART_COLORS.border,
         scaleMargins: { top: 0.1, bottom: 0.1 },
       },
       timeScale: {
-        borderColor: colors.border,
+        borderColor: CHART_COLORS.border,
         timeVisible: true,
         secondsVisible: false,
       },
@@ -421,7 +405,7 @@ export function AdvancedChart({
       window.removeEventListener('resize', handleResize);
       chart.remove();
     };
-  }, [technicals, showMACD, resolvedTheme]);
+  }, [technicals, showMACD]);
 
   // Sync time scales
   useEffect(() => {

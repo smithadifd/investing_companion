@@ -1,6 +1,6 @@
 """Alert endpoints."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_current_user, require_not_demo
@@ -121,8 +121,8 @@ async def get_alert_delivery_health(
 
 @router.get("/history", response_model=DataResponse[list[AlertHistoryResponse]])
 async def get_all_alert_history(
-    limit: int = 100,
-    offset: int = 0,
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
     service: AlertService = Depends(get_alert_service),
 ) -> DataResponse[list[AlertHistoryResponse]]:

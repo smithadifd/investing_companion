@@ -158,6 +158,12 @@ class WatchlistItemResponse(BaseModel):
     added_at: datetime
     equity: WatchlistItemEquity
     quote: QuoteResponse | None = None
+    latest_close: Decimal | None = Field(
+        None, description="Newest stored daily close; null when no price is stored"
+    )
+    latest_close_at: datetime | None = Field(
+        None, description="Time of the row latest_close comes from; null without one"
+    )
 
     model_config = ConfigDict(from_attributes=True)
 

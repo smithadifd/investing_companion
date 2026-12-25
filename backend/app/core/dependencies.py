@@ -10,9 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.api_token_access import (
     API_TOKEN_ROUTE_DENIED_DETAIL,
+    accepted_scopes,
     is_api_token,
+    loggable_method,
     redact_tokens,
-    required_scope,
     route_path,
 )
 from app.core.config import settings
@@ -41,21 +42,21 @@ class Principal:
         return self.api_token is not None
 
 
-def _reject_api_token_route(request: Request) -> str:
-    """403 unless (method, path) is allow-listed for API tokens; return its scope."""
-    scope = required_scope(request.method, route_path(request.scope))
-    if scope is None:
+def _reject_api_token_route(request: Request) -> frozenset[str]:
+    """403 unless (method, path) is allow-listed for API tokens; else its scopes."""
+    scopes = accepted_scopes(request.method, route_path(request.scope))
+    if scopes is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=API_TOKEN_ROUTE_DENIED_DETAIL,
         )
-    return scope
+    return scopes
 
 
 async def _principal_from_api_token(
     request: Request, token: str, db: AsyncSession
 ) -> Principal:
-    needed_scope = _reject_api_token_route(request)
+    route_scopes = _reject_api_token_route(request)
 
     api_token = await ApiTokenService(db).authenticate(token)
     if api_token is None:
@@ -78,12 +79,12 @@ async def _principal_from_api_token(
             detail="User account is disabled",
         )
 
-    if needed_scope not in (api_token.scopes or []):
+    if route_scopes.isdisjoint(api_token.scopes or []):
         logger.warning(
             "API token id=%s prefix=%s lacks the scope for %s %s",
             api_token.id,
             api_token.token_prefix,
-            request.method,
+            loggable_method(request.method),
             redact_tokens(route_path(request.scope)),
         )
         raise HTTPException(
@@ -100,7 +101,7 @@ async def _principal_from_api_token(
         api_token.id,
         api_token.token_prefix,
         user.id,
-        request.method,
+        loggable_method(request.method),
         redact_tokens(route_path(request.scope)),
     )
     return Principal(user=user, api_token=api_token)
@@ -115,8 +116,8 @@ async def get_current_principal(
 
     A JWT (the normal login session) behaves exactly as before. An API token
     (``ict_...``) is honoured only on routes in
-    ``app.core.api_token_access.API_TOKEN_ROUTE_ALLOWLIST`` and only with the
-    scope that entry requires; anything else is 403. Unknown, revoked or
+    ``app.core.api_token_access.API_TOKEN_ROUTE_ALLOWLIST`` and only with one of
+    the scopes that entry names; anything else is 403. Unknown, revoked or
     expired API tokens are 401.
 
     For a method other than GET it also tells the database who is writing, for
@@ -178,16 +179,24 @@ async def get_current_user(
 
 
 async def get_current_user_optional(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
     db: AsyncSession = Depends(get_db),
 ) -> User | None:
     """Get the current user if authenticated, None otherwise.
 
-    Does not raise exceptions - returns None for unauthenticated requests.
-    Useful for endpoints that work with or without authentication.
+    For endpoints that work with or without a login: no login, or one that is no
+    longer valid, is None. An API token is never "no login": it passes the same
+    check as on every other route, or the request ends with 401 or 403.
     """
     if not credentials:
         return None
+
+    if is_api_token(credentials.credentials):
+        principal = await _principal_from_api_token(
+            request, credentials.credentials, db
+        )
+        return principal.user
 
     auth_service = AuthService(db)
     user_id = auth_service.decode_access_token(credentials.credentials)
@@ -260,10 +269,9 @@ def _is_trusted_proxy(ip: str | None) -> bool:
             if addr in ipaddress.ip_network(entry, strict=False):
                 return True
         except ValueError:
-            # The position in the parsed list: empty parts of a comma-separated
-            # value are dropped before this and are not counted.
             logger.warning(
-                "Ignoring malformed TRUSTED_PROXIES entry %d: not an address or network",
+                "Ignoring malformed TRUSTED_PROXIES entry %d: not an address or network "
+                "(empty parts of a comma-separated value are not counted)",
                 position,
             )
     return False

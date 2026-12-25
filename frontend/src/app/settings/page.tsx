@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useTheme } from 'next-themes';
 import {
   Settings,
   Key,
@@ -16,10 +15,6 @@ import {
   Eye,
   EyeOff,
   Link2,
-  Palette,
-  Sun,
-  Moon,
-  Monitor,
   Bot,
   Copy,
   Download,
@@ -45,6 +40,7 @@ import {
   usePublishContextPack,
   useOutboxStatus,
 } from '@/lib/hooks/useExport';
+import { showFocusedInRow } from '@/lib/utils/scrollRow';
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -54,9 +50,8 @@ export default function SettingsPage() {
   const changePasswordMutation = useChangePassword();
   const { data: sessions } = useSessions();
   const logoutAllMutation = useLogoutAll();
-  const { theme, setTheme } = useTheme();
 
-  const [activeTab, setActiveTab] = useState<'api-keys' | 'notifications' | 'agents' | 'appearance' | 'account' | 'sessions' | 'advisor'>('api-keys');
+  const [activeTab, setActiveTab] = useState<'api-keys' | 'notifications' | 'agents' | 'account' | 'sessions' | 'advisor'>('api-keys');
 
   // Advisor context pack state
   const contextPackMarkdown = useContextPackMarkdown();
@@ -112,7 +107,7 @@ export default function SettingsPage() {
 
   if (isLoading || settingsLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-900">
+      <div className="min-h-page flex items-center justify-center bg-neutral-50 dark:bg-neutral-900">
         <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
       </div>
     );
@@ -235,13 +230,12 @@ export default function SettingsPage() {
     { id: 'notifications', label: 'Notifications', icon: Bell },
     { id: 'agents', label: 'Agents', icon: Cpu },
     { id: 'advisor', label: 'Advisor', icon: Bot },
-    { id: 'appearance', label: 'Appearance', icon: Palette },
     { id: 'account', label: 'Account', icon: User },
     { id: 'sessions', label: 'Sessions', icon: Shield },
   ] as const;
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-neutral-50 dark:bg-neutral-900">
+    <div className="min-h-page bg-neutral-50 dark:bg-neutral-900">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         <div className="flex items-center gap-3 mb-8">
           <Settings className="h-8 w-8 text-blue-500" />
@@ -251,8 +245,12 @@ export default function SettingsPage() {
         </div>
 
         <div className="flex flex-col md:flex-row gap-6">
-          {/* Sidebar tabs */}
-          <div className="md:w-48 flex md:flex-col gap-2 overflow-x-auto md:overflow-x-visible pb-2 md:pb-0">
+          {/* Sidebar tabs. While they scroll sideways, the padding is room for the focus
+              ring, which would be cut off; the negative margin takes it back. */}
+          <div
+            ref={showFocusedInRow}
+            className="-mx-1 -mt-1 md:m-0 md:w-48 flex md:flex-col gap-2 overflow-x-auto md:overflow-x-visible px-1 pt-1 pb-2 md:p-0"
+          >
             {tabs.map((tab) => (
               <button
                 key={tab.id}
@@ -660,70 +658,6 @@ export default function SettingsPage() {
                       using your positions, watchlist, and calendar.
                     </span>
                   </label>
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'appearance' && (
-              <div className="space-y-6">
-                <div>
-                  <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-50 mb-1">
-                    Appearance
-                  </h2>
-                  <p className="text-sm text-neutral-500 dark:text-neutral-400">
-                    Customize how the app looks and feels.
-                  </p>
-                </div>
-
-                {/* Theme Selection */}
-                <div className="space-y-3">
-                  <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300">
-                    Theme
-                  </label>
-                  <div className="grid grid-cols-3 gap-3">
-                    <button
-                      onClick={() => setTheme('light')}
-                      className={`flex flex-col items-center gap-2 p-4 rounded-lg border-2 transition-all ${
-                        theme === 'light'
-                          ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                          : 'border-neutral-200 dark:border-neutral-700 hover:border-neutral-300 dark:hover:border-neutral-600'
-                      }`}
-                    >
-                      <Sun className={`h-6 w-6 ${theme === 'light' ? 'text-blue-500' : 'text-neutral-500 dark:text-neutral-400'}`} />
-                      <span className={`text-sm font-medium ${theme === 'light' ? 'text-blue-600 dark:text-blue-400' : 'text-neutral-700 dark:text-neutral-300'}`}>
-                        Light
-                      </span>
-                    </button>
-                    <button
-                      onClick={() => setTheme('dark')}
-                      className={`flex flex-col items-center gap-2 p-4 rounded-lg border-2 transition-all ${
-                        theme === 'dark'
-                          ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                          : 'border-neutral-200 dark:border-neutral-700 hover:border-neutral-300 dark:hover:border-neutral-600'
-                      }`}
-                    >
-                      <Moon className={`h-6 w-6 ${theme === 'dark' ? 'text-blue-500' : 'text-neutral-500 dark:text-neutral-400'}`} />
-                      <span className={`text-sm font-medium ${theme === 'dark' ? 'text-blue-600 dark:text-blue-400' : 'text-neutral-700 dark:text-neutral-300'}`}>
-                        Dark
-                      </span>
-                    </button>
-                    <button
-                      onClick={() => setTheme('system')}
-                      className={`flex flex-col items-center gap-2 p-4 rounded-lg border-2 transition-all ${
-                        theme === 'system'
-                          ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                          : 'border-neutral-200 dark:border-neutral-700 hover:border-neutral-300 dark:hover:border-neutral-600'
-                      }`}
-                    >
-                      <Monitor className={`h-6 w-6 ${theme === 'system' ? 'text-blue-500' : 'text-neutral-500 dark:text-neutral-400'}`} />
-                      <span className={`text-sm font-medium ${theme === 'system' ? 'text-blue-600 dark:text-blue-400' : 'text-neutral-700 dark:text-neutral-300'}`}>
-                        System
-                      </span>
-                    </button>
-                  </div>
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                    Choose your preferred color scheme. &quot;System&quot; will follow your device&apos;s settings.
-                  </p>
                 </div>
               </div>
             )}

@@ -112,7 +112,7 @@ class TriggerService:
             return None
         return or_(Trigger.user_id == self.user_id, Trigger.user_id.is_(None))
 
-    def _scope(self, stmt):
+    def scope_query(self, stmt):
         predicate = self._owned()
         return stmt if predicate is None else stmt.where(predicate)
 
@@ -128,7 +128,7 @@ class TriggerService:
         )
         if not include_retired:
             stmt = stmt.where(Trigger.status != TriggerLifecycle.RETIRED.value)
-        result = await self.db.execute(self._scope(stmt))
+        result = await self.db.execute(self.scope_query(stmt))
         return [self._to_response(t) for t in result.scalars().all()]
 
     async def get_trigger(self, trigger_id: int) -> TriggerResponse | None:
@@ -235,7 +235,7 @@ class TriggerService:
             )
             .where(Trigger.id == trigger_id)
         )
-        result = await self.db.execute(self._scope(stmt))
+        result = await self.db.execute(self.scope_query(stmt))
         return result.scalar_one_or_none()
 
     async def _set_alert_links(self, trigger: Trigger, alert_ids: list[int]) -> None:
@@ -281,7 +281,7 @@ class TriggerService:
         # expire it: forget the loaded list so that the next read loads it again.
         self.db.expire(trigger, ["alert_links"])
 
-    def _shown_alerts(self, trigger: Trigger) -> list[Alert]:
+    def shown_alerts(self, trigger: Trigger) -> list[Alert]:
         """The linked alerts an entry shows: the reader's own, or all without a user.
 
         This builds a new list: taking links out of ``trigger.alert_links``
@@ -295,7 +295,7 @@ class TriggerService:
 
     def _to_response(self, trigger: Trigger) -> TriggerResponse:
         # The signal is derived from the same alerts as the list shows.
-        alerts = self._shown_alerts(trigger)
+        alerts = self.shown_alerts(trigger)
         # Only a live standing order has a live signal. An executed or retired
         # trigger is closed history, and deriving one anyway had retired
         # trigger 9 reporting "armed" indefinitely (#259). None, not a value

@@ -32,7 +32,7 @@ from app.services.economic_event import EconomicEventService
 from app.services.exposure import catalyst_symbol_map
 from app.services.lesson import LessonService
 from app.services.trade import TradeService
-from app.services.trigger import _alert_distance, derive_signal
+from app.services.trigger import TriggerService, _alert_distance, derive_signal
 
 EVENT_WINDOW_DAYS = 7
 
@@ -41,6 +41,7 @@ async def build_trade_readiness(
     db: AsyncSession, user_id: UUID
 ) -> list[TradeReadinessItem]:
     """Actionable triggers (hit/approaching) with position and event context."""
+    service = TriggerService(db, user_id)
     stmt = (
         select(Trigger)
         .options(
@@ -51,12 +52,12 @@ async def build_trade_readiness(
         .where(Trigger.status == TriggerLifecycle.ACTIVE.value)
         .order_by(Trigger.display_order, Trigger.id)
     )
-    result = await db.execute(stmt)
+    result = await db.execute(service.scope_query(stmt))
     triggers = result.scalars().all()
 
     actionable: list[tuple[Trigger, list[Alert], TriggerSignal]] = []
     for trigger in triggers:
-        alerts = [link.alert for link in trigger.alert_links if link.alert]
+        alerts = service.shown_alerts(trigger)
         # derive_signal reads ACTIVE alerts only (#259), so a trigger whose
         # rungs have all been switched off is DISARMED and drops out of
         # readiness rather than arriving here as HIT off a since-disabled

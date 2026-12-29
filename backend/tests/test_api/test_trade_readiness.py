@@ -7,6 +7,7 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.economic_event import EconomicEvent
+from app.db.models.trigger import Trigger
 from app.schemas.trigger import TriggerCreate, TriggerSignal
 from app.services.trade_readiness import build_trade_readiness
 from app.services.trigger import TriggerService
@@ -15,6 +16,7 @@ from tests.factories import (
     create_test_equity,
     create_test_lesson,
     create_test_trade,
+    create_test_user,
     create_test_watchlist,
     create_test_watchlist_item,
 )
@@ -54,6 +56,214 @@ def _add_event(
 
 
 class TestBuildTradeReadiness:
+    async def test_readiness_uses_the_readers_entries_and_alerts(
+        self, db: AsyncSession
+    ):
+        readers = [
+            await create_test_user(db, email=f"reader-{n}@example.com") for n in (1, 2)
+        ]
+        equities = [
+            await create_test_equity(db, symbol=symbol) for symbol in ("RDA", "RDB")
+        ]
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        alerts = {}
+        lessons = {}
+        for n, (reader, equity) in enumerate(zip(readers, equities, strict=True)):
+            for kind, threshold, active, fired in (
+                ("near", 102 + n, True, None),
+                ("hit", 120 + n, True, now - timedelta(hours=4 - n)),
+                ("far", 150, True, None),
+                ("off", 100, False, now - timedelta(hours=2 - n)),
+            ):
+                alerts[n, kind] = await create_test_alert(
+                    db,
+                    equity,
+                    user_id=reader.id,
+                    name=f"{equity.symbol} {kind}",
+                    threshold_value=threshold,
+                    last_checked_value=100,
+                    last_checked_at=now,
+                    is_active=active,
+                    last_triggered_at=fired,
+                )
+            # Both symbols have context for each reader: an unseen alert must
+            # not pull its symbol's position, event, lesson or catalyst into a row.
+            for context_equity in equities:
+                await create_test_trade(
+                    db,
+                    context_equity,
+                    reader,
+                    quantity=Decimal("10"),
+                    price=Decimal("80"),
+                )
+                _add_event(
+                    db,
+                    context_equity.id,
+                    reader.id,
+                    title=f"{context_equity.symbol} earnings",
+                    days_away=2 + n,
+                )
+                lessons[reader.id, context_equity.symbol] = await create_test_lesson(
+                    db,
+                    context_equity,
+                    reader,
+                    lesson=f"{context_equity.symbol} lesson",
+                )
+            watchlist = await create_test_watchlist(db, name=f"{equity.symbol} theme")
+            await create_test_watchlist_item(
+                db, watchlist, equity, catalyst_tags=[f"{equity.symbol} catalyst"]
+            )
+
+        entries = {}
+        for name, owner, order, linked in (
+            (
+                "owned A",
+                readers[0].id,
+                10,
+                [(0, "near"), (1, "hit"), (1, "off")],
+            ),
+            (
+                "owned B",
+                readers[1].id,
+                20,
+                [(0, "hit"), (0, "off"), (1, "near")],
+            ),
+            (
+                "legacy both",
+                None,
+                50,
+                [(0, "hit"), (0, "off"), (1, "hit"), (1, "off")],
+            ),
+            ("legacy A", None, 10, [(0, "near"), (1, "far")]),
+            ("legacy B", None, 10, [(0, "far"), (1, "hit")]),
+            ("owned A foreign only", readers[0].id, 0, [(1, "hit")]),
+            ("owned B foreign only", readers[1].id, 0, [(0, "hit")]),
+            ("legacy silenced", None, 0, [(0, "off"), (1, "off")]),
+            ("legacy empty", None, 0, []),
+        ):
+            entry = await _make_trigger(
+                db, [alerts[key].id for key in linked], name=name
+            )
+            stored = await db.get(Trigger, entry.id)
+            stored.user_id = owner
+            stored.display_order = order
+            entries[name] = entry.id
+        await db.flush()
+
+        def expected(reader, symbol, name, signal, distance, fired, inactive):
+            lesson = lessons[reader.id, symbol]
+            days_away = 2 if reader.id == readers[0].id else 3
+            return (
+                entries[name],
+                name,
+                signal,
+                [symbol],
+                Decimal(distance),
+                fired,
+                inactive,
+                [(symbol, Decimal("10"), Decimal("80"))],
+                [
+                    (
+                        f"{symbol} earnings",
+                        symbol,
+                        date.today() + timedelta(days=days_away),
+                        days_away,
+                    )
+                ],
+                [(lesson.id, symbol, "wrong", f"{symbol} lesson")],
+                [(f"{symbol} catalyst", [symbol])],
+            )
+
+        for reader, wanted in (
+            (
+                readers[0],
+                [
+                    expected(
+                        readers[0],
+                        "RDA",
+                        "legacy both",
+                        TriggerSignal.HIT,
+                        "20.00",
+                        now - timedelta(hours=2),
+                        1,
+                    ),
+                    expected(
+                        readers[0],
+                        "RDA",
+                        "owned A",
+                        TriggerSignal.APPROACHING,
+                        "2.00",
+                        None,
+                        0,
+                    ),
+                    expected(
+                        readers[0],
+                        "RDA",
+                        "legacy A",
+                        TriggerSignal.APPROACHING,
+                        "2.00",
+                        None,
+                        0,
+                    ),
+                ],
+            ),
+            (
+                readers[1],
+                [
+                    expected(
+                        readers[1],
+                        "RDB",
+                        "legacy B",
+                        TriggerSignal.HIT,
+                        "21.00",
+                        now - timedelta(hours=3),
+                        0,
+                    ),
+                    expected(
+                        readers[1],
+                        "RDB",
+                        "legacy both",
+                        TriggerSignal.HIT,
+                        "21.00",
+                        now - timedelta(hours=1),
+                        1,
+                    ),
+                    expected(
+                        readers[1],
+                        "RDB",
+                        "owned B",
+                        TriggerSignal.APPROACHING,
+                        "3.00",
+                        None,
+                        0,
+                    ),
+                ],
+            ),
+        ):
+            items = await build_trade_readiness(db, reader.id)
+            assert [
+                (
+                    item.trigger_id,
+                    item.name,
+                    item.signal,
+                    item.symbols,
+                    item.distance_percent,
+                    item.last_triggered_at,
+                    item.inactive_alert_count,
+                    [(p.symbol, p.quantity, p.avg_cost_basis) for p in item.positions],
+                    [
+                        (e.title, e.symbol, e.event_date, e.days_away)
+                        for e in item.upcoming_events
+                    ],
+                    [
+                        (les.id, les.symbol, les.thesis_outcome, les.lesson)
+                        for les in item.lessons
+                    ],
+                    [(c.catalyst, c.held_symbols) for c in item.correlations],
+                )
+                for item in items
+            ] == wanted
+
     async def test_empty_without_triggers(self, db: AsyncSession, test_user):
         items = await build_trade_readiness(db, test_user.id)
         assert items == []

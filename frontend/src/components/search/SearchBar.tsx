@@ -86,7 +86,7 @@ export function SearchBar({ inputRef, onSelected }: SearchBarProps) {
   useEffect(() => {
     const pending = pendingEnterRef.current;
     if (pending === null) return;
-    if (!isOpen || pending !== query || isError || document.activeElement !== fieldRef.current) {
+    if (!isOpen || pending !== query || (isError && query === debouncedQuery) || document.activeElement !== fieldRef.current) {
       pendingEnterRef.current = null;
       return;
     }
@@ -135,7 +135,7 @@ export function SearchBar({ inputRef, onSelected }: SearchBarProps) {
       if (e.key === 'Enter' && isOpen && query.length > 0) {
         // Choosing can move the focus to a button, which this key press would then activate.
         e.preventDefault();
-        if (isError) return;
+        if (isError && query === debouncedQuery) return;
         if (query !== debouncedQuery || isLoading) {
           pendingEnterRef.current = query;
         } else if (options.length > 0) {

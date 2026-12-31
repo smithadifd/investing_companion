@@ -106,6 +106,35 @@ describe('an early Enter', () => {
     expect(state.navigate.mock.calls).toEqual([['/equity/BETA']]);
   });
 
+  it('keeps Enter when the old query already failed before the text changed', () => {
+    state.answers.set('AL', { isLoading: false, isError: true });
+    open();
+    change('AL');
+    tick();
+    expect(screen.getByRole('status')).toHaveTextContent('Search failed');
+    change('BE');
+    key('Enter');
+    tick(299);
+    expect(state.navigate).not.toHaveBeenCalled();
+    tick(1);
+    expect(state.navigate.mock.calls).toEqual([['/equity/BETA']]);
+    tick();
+    expect(state.navigate.mock.calls).toEqual([['/equity/BETA']]);
+  });
+
+  it('keeps Enter when the old query fails after Enter for the new text', () => {
+    const view = behind();
+    key('Enter');
+    state.answers.set('AL', { isLoading: false, isError: true });
+    view.rerender(<SearchBar />);
+    tick(299);
+    expect(state.navigate).not.toHaveBeenCalled();
+    tick(1);
+    expect(state.navigate.mock.calls).toEqual([['/equity/BETA']]);
+    tick();
+    expect(state.navigate.mock.calls).toEqual([['/equity/BETA']]);
+  });
+
   it('drops Enter after an edit, even if the text returns to the same value', () => {
     behind();
     key('Enter');

@@ -145,6 +145,14 @@ class EconomicEventService:
                 stmt = stmt.where(EconomicEvent.event_type.in_(type_values))
             if filters.equity_id:
                 stmt = stmt.where(EconomicEvent.equity_id == filters.equity_id)
+            if filters.equity_symbol:
+                stmt = stmt.where(
+                    EconomicEvent.equity_id.in_(
+                        select(Equity.id).where(
+                            Equity.symbol == filters.equity_symbol.upper()
+                        )
+                    )
+                )
             if filters.importance:
                 stmt = stmt.where(EconomicEvent.importance == filters.importance.value)
             if not filters.include_past:

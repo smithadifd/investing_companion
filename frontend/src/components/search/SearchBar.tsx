@@ -24,6 +24,7 @@ export function SearchBar({ inputRef, onSelected }: SearchBarProps) {
   const fieldRef = inputRef ?? ownInputRef;
   const containerRef = useRef<HTMLDivElement>(null);
   const mouseMovedRef = useRef(false);
+  const pendingEnterRef = useRef<string | null>(null);
   const router = useRouter();
 
   const debouncedQuery = useDebounce(query, 300);
@@ -47,6 +48,7 @@ export function SearchBar({ inputRef, onSelected }: SearchBarProps) {
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        pendingEnterRef.current = null;
         setIsOpen(false);
       }
     }
@@ -71,6 +73,7 @@ export function SearchBar({ inputRef, onSelected }: SearchBarProps) {
 
   const handleSelect = useCallback(
     (symbol: string) => {
+      pendingEnterRef.current = null;
       setQuery('');
       setIsOpen(false);
       setActiveIndex(-1);
@@ -80,7 +83,22 @@ export function SearchBar({ inputRef, onSelected }: SearchBarProps) {
     [router, onSelected]
   );
 
+  useEffect(() => {
+    const pending = pendingEnterRef.current;
+    if (pending === null) return;
+    if (!isOpen || pending !== query || (isError && query === debouncedQuery) || document.activeElement !== fieldRef.current) {
+      pendingEnterRef.current = null;
+      return;
+    }
+    if (query !== debouncedQuery || isLoading) return;
+
+    // The old list's highlight does not identify a row in the new answer.
+    pendingEnterRef.current = null;
+    if (options.length > 0) handleSelect(options[0].symbol);
+  }, [isOpen, query, debouncedQuery, isLoading, isError, options, fieldRef, handleSelect]);
+
   const handleClear = useCallback(() => {
+    pendingEnterRef.current = null;
     setQuery('');
     setActiveIndex(-1);
     fieldRef.current?.focus();
@@ -95,10 +113,14 @@ export function SearchBar({ inputRef, onSelected }: SearchBarProps) {
         document.getElementById(optionId(index))?.scrollIntoView({ block: 'nearest' });
       };
       if (e.key === 'Escape') {
+        pendingEnterRef.current = null;
         setIsOpen(false);
         setActiveIndex(-1);
         fieldRef.current?.blur();
         return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        pendingEnterRef.current = null;
       }
       if (e.key === 'ArrowDown' && options.length > 0) {
         e.preventDefault();
@@ -110,14 +132,19 @@ export function SearchBar({ inputRef, onSelected }: SearchBarProps) {
         highlight(activeIndex <= 0 ? options.length - 1 : activeIndex - 1);
         return;
       }
-      if (e.key === 'Enter' && options.length > 0 && query === debouncedQuery) {
+      if (e.key === 'Enter' && isOpen && query.length > 0) {
         // Choosing can move the focus to a button, which this key press would then activate.
         e.preventDefault();
-        const chosen = activeIndex >= 0 ? options[activeIndex] : options[0];
-        handleSelect(chosen.symbol);
+        if (isError && query === debouncedQuery) return;
+        if (query !== debouncedQuery || isLoading) {
+          pendingEnterRef.current = query;
+        } else if (options.length > 0) {
+          const chosen = activeIndex >= 0 ? options[activeIndex] : options[0];
+          handleSelect(chosen.symbol);
+        }
       }
     },
-    [options, activeIndex, handleSelect, fieldRef, query, debouncedQuery]
+    [options, activeIndex, handleSelect, fieldRef, query, debouncedQuery, isOpen, isLoading, isError]
   );
 
   return (
@@ -140,8 +167,12 @@ export function SearchBar({ inputRef, onSelected }: SearchBarProps) {
           }
           aria-busy={isLoading}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            pendingEnterRef.current = null;
+            setQuery(e.target.value);
+          }}
           onFocus={() => setIsOpen(true)}
+          onBlur={() => { pendingEnterRef.current = null; }}
           onKeyDown={handleKeyDown}
           placeholder="Search for a symbol (e.g., AAPL, CCJ)..."
           className="w-full pl-10 pr-10 py-3 rounded-lg border border-ghost bg-raised text-primary placeholder:text-secondary"
@@ -182,7 +213,10 @@ export function SearchBar({ inputRef, onSelected }: SearchBarProps) {
               role="option"
               aria-selected={index === activeIndex}
               onMouseMove={() => {
-                if (mouseMovedRef.current) setActiveIndex(index);
+                if (mouseMovedRef.current && index !== activeIndex) {
+                  pendingEnterRef.current = null;
+                  setActiveIndex(index);
+                }
               }}
               // Keeps the focus in the input while a result is pressed.
               onMouseDown={(e) => e.preventDefault()}
@@ -203,13 +237,13 @@ export function SearchBar({ inputRef, onSelected }: SearchBarProps) {
         </ul>
       )}
 
-      {isOpen && debouncedQuery.length > 0 && isError && (
+      {isOpen && query.length > 0 && debouncedQuery.length > 0 && isError && (
         <div role="status" className="mt-2 p-4 text-center text-sm text-secondary">
           Search failed. Try again.
         </div>
       )}
 
-      {isOpen && debouncedQuery.length > 0 && !isLoading && !isError && results && results.length === 0 && (
+      {isOpen && query.length > 0 && debouncedQuery.length > 0 && !isLoading && !isError && results && results.length === 0 && (
         <div role="status" className="mt-2 break-words p-4 text-center text-sm text-secondary">
           No results found for &quot;{debouncedQuery}&quot;
         </div>

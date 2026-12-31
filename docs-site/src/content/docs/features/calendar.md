@@ -72,7 +72,7 @@ The list endpoint at `GET /api/v1/events` supports several filters:
 - `importance` — `low`, `medium`, or `high`
 - `watchlist_only=true` — restricts results to equities tracked by the authenticated user
 - `watchlist_id` — narrows to a specific watchlist
-- `equity_symbol` — single ticker
+- `equity_symbol` — single ticker; matches any letter case, and an unknown symbol gives an empty list
 - `start_date` / `end_date` — date range
 
 For a quick forward-looking view (dashboard widgets, notification summaries), use:
